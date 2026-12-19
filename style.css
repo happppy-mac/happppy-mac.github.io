@@ -676,6 +676,170 @@ body {
     margin: 0;
 }
 
+/* Contact 页面细节增强 */
+.contact-eyebrow {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: #0071e3;
+    background: rgba(0, 113, 227, 0.08);
+    padding: 6px 14px;
+    border-radius: 99px;
+    margin-bottom: 18px;
+}
+
+.contact-icon svg {
+    width: 24px;
+    height: 24px;
+    color: #0071e3;
+}
+
+.contact-card-wrap {
+    position: relative;
+    display: flex;
+}
+
+.contact-card-wrap .contact-card {
+    flex: 1;
+    padding-right: 104px;
+}
+
+.contact-arrow {
+    margin-left: auto;
+    font-size: 20px;
+    color: #c7c7cc;
+    transition: transform 0.3s ease, color 0.3s ease;
+}
+
+.contact-card:hover .contact-arrow {
+    transform: translateX(4px);
+    color: #0071e3;
+}
+
+.contact-copy {
+    position: absolute;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: #f5f5f7;
+    border: none;
+    color: #1d1d1f;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 99px;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.contact-copy:hover {
+    background: #e8e8ed;
+}
+
+.contact-copy.copied {
+    background: #e8f3ff;
+    color: #0071e3;
+}
+
+.contact-card.is-static {
+    cursor: default;
+}
+
+.contact-card.is-static:hover {
+    transform: none;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+    border-color: rgba(0, 0, 0, 0.04);
+}
+
+.contact-badge {
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 600;
+    color: #86868b;
+    background: #f5f5f7;
+    padding: 6px 12px;
+    border-radius: 99px;
+    white-space: nowrap;
+}
+
+.help-section {
+    margin-top: 70px;
+}
+
+.help-title {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: #1d1d1f;
+    margin: 0 0 20px 0;
+}
+
+.help-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    text-align: left;
+}
+
+.help-card {
+    background: rgba(255, 255, 255, 0.7);
+    border: 1px solid rgba(0, 0, 0, 0.04);
+    border-radius: 20px;
+    padding: 24px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.help-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.07);
+}
+
+.help-emoji {
+    font-size: 24px;
+    margin-bottom: 12px;
+}
+
+.help-card h3 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0 0 8px 0;
+    color: #1d1d1f;
+}
+
+.help-card p {
+    font-size: 14px;
+    line-height: 1.55;
+    color: #86868b;
+    margin: 0;
+}
+
+.contact-note {
+    margin-top: 28px;
+    background: rgba(255, 255, 255, 0.7);
+    border: 1px solid rgba(0, 0, 0, 0.04);
+    border-radius: 16px;
+    padding: 16px 22px;
+}
+
+.contact-note p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #6e6e73;
+}
+
+.contact-note strong {
+    color: #1d1d1f;
+}
+
+@media (max-width: 640px) {
+    .contact-title { font-size: 40px; }
+    .help-grid { grid-template-columns: 1fr; }
+}
+
 /* ===== 12. 数据驱动详情页 / 通用组件 ===== */
 .app-icon-placeholder {
     width: 100%;
