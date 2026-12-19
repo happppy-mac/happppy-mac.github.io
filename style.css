@@ -755,68 +755,24 @@ body {
     margin: 0 0 20px 0;
 }
 
-.help-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
-    text-align: left;
+.help-text {
+    max-width: 620px;
+    margin: 0 auto;
 }
 
-.help-card {
-    background: rgba(255, 255, 255, 0.7);
-    border: 1px solid rgba(0, 0, 0, 0.04);
-    border-radius: 20px;
-    padding: 24px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
-}
-
-.help-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.07);
-}
-
-.help-emoji {
-    font-size: 24px;
-    margin-bottom: 12px;
-}
-
-.help-card h3 {
+.help-text p {
     font-size: 16px;
-    font-weight: 600;
-    margin: 0 0 8px 0;
-    color: #1d1d1f;
-}
-
-.help-card p {
-    font-size: 14px;
-    line-height: 1.55;
-    color: #86868b;
-    margin: 0;
-}
-
-.contact-note {
-    margin-top: 28px;
-    background: rgba(255, 255, 255, 0.7);
-    border: 1px solid rgba(0, 0, 0, 0.04);
-    border-radius: 16px;
-    padding: 16px 22px;
-}
-
-.contact-note p {
-    margin: 0;
-    font-size: 14px;
-    line-height: 1.6;
+    line-height: 1.7;
     color: #6e6e73;
+    margin: 0 0 16px 0;
 }
 
-.contact-note strong {
-    color: #1d1d1f;
+.help-text p:last-child {
+    margin-bottom: 0;
 }
 
 @media (max-width: 640px) {
     .contact-title { font-size: 40px; }
-    .help-grid { grid-template-columns: 1fr; }
 }
 
 /* ===== 12. 数据驱动详情页 / 通用组件 ===== */
