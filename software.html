@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=15">
+    <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
     
@@ -66,10 +66,10 @@
 
         <div class="app-grid">
 
-            <!-- 第一张卡片（真实应用） -->
-            <article class="app-card">
+            <!-- 第一行（真实应用） -->
+            <article class="app-row">
                 <!-- 左侧链接区（包含图标和文字） -->
-                <a href="autoclicker.html" class="app-card-link">
+                <a href="autoclicker.html" class="app-row-link">
                     <div class="app-icon-wrapper">
                         <img src="IYM-AutoClicker.png" alt="IYM Icon">
                     </div>
@@ -89,33 +89,10 @@
                 </a>
             </article>
 
-            <!-- 第二张占位卡片 -->
-            <article class="app-card placeholder-card">
-                <div class="app-card-link">
-                    <div class="app-icon-wrapper placeholder-icon">
-                        <span>?</span>
-                    </div>
-                    <div class="app-info">
-                        <h3>Coming Soon</h3>
-                        <p class="app-tagline">More tools are on the way</p>
-                    </div>
-                </div>
-            </article>
-
-            <!-- 第三张占位卡片 -->
-            <article class="app-card placeholder-card">
-                <a href="contact.html" class="app-card-link">
-                    <div class="app-icon-wrapper placeholder-icon">
-                        <span>+</span>
-                    </div>
-                    <div class="app-info">
-                        <h3>Your App Here</h3>
-                        <p class="app-tagline">Submit your app to MQA</p>
-                    </div>
-                </a>
-            </article>
-
         </div>
+
+        <!-- 原来的占位卡片合并成一行提示 -->
+        <p class="app-more">More tools are on the way — <a href="contact.html">have an app in mind? Submit yours →</a></p>
 
         <!-- 底部开发者寄语 -->
         <div class="developer-note">
@@ -150,8 +127,8 @@
                     if (app.size) chips += '<span class="app-chip">' + esc(app.size) + '</span>';
                     if (app.version) chips += '<span class="app-chip">v' + esc(app.version) + '</span>';
 
-                    return '<article class="app-card">' +
-                        '<a href="app.html?slug=' + encodeURIComponent(app.slug) + '" class="app-card-link">' +
+                    return '<article class="app-row">' +
+                        '<a href="app.html?slug=' + encodeURIComponent(app.slug) + '" class="app-row-link">' +
                             '<div class="app-icon-wrapper">' + icon + '</div>' +
                             '<div class="app-info">' +
                                 '<h3>' + esc(app.name) + '</h3>' +
@@ -163,19 +140,7 @@
                             ? '<a href="' + esc(MQA.resolveUrl(app.file)) + '" class="app-btn" data-download-slug="' + esc(app.slug) + '" download>' + GET_ICON + '<span>GET</span></a>'
                             : '') +
                     '</article>';
-                }).join('') +
-                '<article class="app-card placeholder-card">' +
-                    '<div class="app-card-link">' +
-                        '<div class="app-icon-wrapper placeholder-icon"><span>?</span></div>' +
-                        '<div class="app-info"><h3>Coming Soon</h3><p class="app-tagline">More tools are on the way</p></div>' +
-                    '</div>' +
-                '</article>' +
-                '<article class="app-card placeholder-card">' +
-                    '<a href="contact.html" class="app-card-link">' +
-                        '<div class="app-icon-wrapper placeholder-icon"><span>+</span></div>' +
-                        '<div class="app-info"><h3>Your App Here</h3><p class="app-tagline">Submit your app to MQA</p></div>' +
-                    '</a>' +
-                '</article>';
+                }).join('');
 
                 if (countEl) {
                     countEl.textContent = apps.length + (apps.length === 1 ? ' App Available' : ' Apps Available');
