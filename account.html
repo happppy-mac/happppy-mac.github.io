@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=9">
+    <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 
@@ -38,24 +38,19 @@
 
     <main class="account-container">
 
-        <!-- 已登录：顶部资料条 + 分页设置 -->
+        <!-- 已登录：左侧边栏 + 右侧设置内容 -->
         <section id="profile-view" hidden>
-            <div class="account-card profile-bar">
-                <div class="profile-avatar" id="profile-avatar" aria-hidden="true">M</div>
-                <div class="profile-info">
-                    <span class="contact-eyebrow">SIGNED IN</span>
-                    <h1 class="account-title" id="profile-name">…</h1>
-                    <p class="account-email" id="profile-email">…</p>
-                    <p class="account-meta" id="profile-meta"></p>
+            <aside class="account-card account-sidebar">
+                <div class="sidebar-profile">
+                    <div class="profile-avatar" id="profile-avatar" aria-hidden="true">M</div>
+                    <div class="profile-info">
+                        <h1 class="account-title" id="profile-name">…</h1>
+                        <p class="account-email" id="profile-email">…</p>
+                        <p class="account-meta" id="profile-meta"></p>
+                    </div>
                 </div>
-                <div class="account-actions">
-                    <a href="software.html" class="btn-primary account-btn">Browse apps</a>
-                    <button type="button" class="account-btn-ghost" id="logout-btn">Sign out</button>
-                </div>
-            </div>
 
-            <div class="account-card settings-card">
-                <div class="settings-tabs" role="tablist" aria-label="Account settings">
+                <nav class="settings-nav" role="tablist" aria-orientation="vertical" aria-label="Account settings">
                     <button type="button" role="tab" data-settings-tab="profile" class="active" aria-selected="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6"/></svg>
                         Profile
@@ -68,8 +63,15 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>
                         Danger zone
                     </button>
-                </div>
+                </nav>
 
+                <div class="sidebar-actions">
+                    <a href="software.html" class="btn-primary account-btn">Browse apps</a>
+                    <button type="button" class="account-btn-ghost" id="logout-btn">Sign out</button>
+                </div>
+            </aside>
+
+            <div class="account-card settings-card">
                 <!-- 显示名称 -->
                 <div class="settings-pane" data-settings-pane="profile" role="tabpanel">
                     <h2 class="settings-heading">Display name</h2>
@@ -181,6 +183,6 @@
     <!-- 引入 JS -->
     <script src="script.js"></script>
     <script src="site-content.js"></script>
-    <script src="account.js?v=4"></script>
+    <script src="account.js?v=5"></script>
 </body>
 </html>

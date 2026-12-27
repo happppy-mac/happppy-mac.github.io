@@ -29,7 +29,7 @@
     const passwordStatus = document.getElementById('password-status');
     const deleteForm = document.getElementById('delete-form');
     const deleteStatus = document.getElementById('delete-status');
-    const settingsTabs = Array.prototype.slice.call(document.querySelectorAll('.settings-tabs button'));
+    const settingsTabs = Array.prototype.slice.call(document.querySelectorAll('.settings-nav button'));
     const settingsPanes = Array.prototype.slice.call(document.querySelectorAll('.settings-pane'));
 
     function setStatus(el, text, type) {
