@@ -1,0 +1,377 @@
+// 管理后台：调用 backend/ 提供的 /v1/admin/* 接口，查看留言和下载统计
+(function () {
+    'use strict';
+
+    const MQA = window.MQA;
+    if (!MQA) return;
+    const esc = MQA.escapeHtml;
+
+    const STORAGE_KEY = 'mqa_admin_session';
+    const API_HINT_KEY = 'mqa_admin_api';
+    const AUTO_REFRESH_MS = 60000;
+
+    const loginView = document.getElementById('login-view');
+    const dashView = document.getElementById('dashboard-view');
+    const loginForm = document.getElementById('login-form');
+    const loginApi = document.getElementById('login-api');
+    const loginToken = document.getElementById('login-token');
+    const loginStatus = document.getElementById('login-status');
+    const loginSubmit = loginForm ? loginForm.querySelector('.form-submit') : null;
+
+    const banner = document.getElementById('admin-banner');
+    const messageList = document.getElementById('message-list');
+    const downloadList = document.getElementById('download-list');
+    const statUnread = document.getElementById('stat-unread');
+    const statTotal = document.getElementById('stat-total');
+    const statDownloads = document.getElementById('stat-downloads');
+    const refreshBtn = document.getElementById('refresh-btn');
+    const logoutBtn = document.getElementById('logout-btn');
+    const tabs = Array.prototype.slice.call(document.querySelectorAll('.admin-tabs button'));
+
+    let session = null; // { api, token }
+    let filter = 'all';
+    let appsBySlug = {};
+    let refreshTimer = null;
+    let loading = false;
+    let lastApi = '';
+
+    // ---------- 会话存储（只放在当前标签页的 sessionStorage） ----------
+    function loadSession() {
+        try { return JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null'); } catch (e) { return null; }
+    }
+    function saveSession(value) {
+        try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(value)); } catch (e) {}
+    }
+    function clearSession() {
+        try { sessionStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    }
+    function loadApiHint() {
+        try { return localStorage.getItem(API_HINT_KEY) || ''; } catch (e) { return ''; }
+    }
+    function saveApiHint(api) {
+        try { localStorage.setItem(API_HINT_KEY, api); } catch (e) {}
+    }
+
+    // ---------- 工具函数 ----------
+    function formatTime(iso) {
+        const date = new Date(iso);
+        if (isNaN(date.getTime())) return iso || '';
+        try {
+            return date.toLocaleString('zh-CN', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', hour12: false
+            });
+        } catch (e) {
+            return date.toISOString().slice(0, 16).replace('T', ' ');
+        }
+    }
+
+    function setLoginStatus(text, type) {
+        loginStatus.textContent = text;
+        loginStatus.className = 'form-status' + (type ? ' is-' + type : '');
+    }
+
+    function showBanner(text) {
+        banner.textContent = text;
+        banner.hidden = false;
+    }
+
+    function hideBanner() {
+        banner.hidden = true;
+        banner.textContent = '';
+    }
+
+    // ---------- 接口请求 ----------
+    function apiFetch(path, options) {
+        options = options || {};
+        const headers = { 'x-admin-token': session.token };
+        if (options.body) headers['content-type'] = 'application/json';
+
+        return fetch(session.api + path, {
+            method: options.method || 'GET',
+            headers: headers,
+            body: options.body ? JSON.stringify(options.body) : undefined
+        }).then(function (res) {
+            return res.json().catch(function () { return {}; }).then(function (data) {
+                if (res.ok) return data;
+                const error = new Error((data.error && data.error.message) || ('请求失败（HTTP ' + res.status + '）'));
+                error.status = res.status;
+                error.code = data.error && data.error.code;
+                throw error;
+            });
+        }, function () {
+            const error = new Error('连不上后端服务，请检查 API 地址和网络');
+            error.status = 0;
+            throw error;
+        });
+    }
+
+    function describeLoginError(error) {
+        if (error.status === 401) return '管理员密钥不正确，请再检查一下 ADMIN_TOKEN。';
+        if (error.status === 503) return '服务端还没有配置 ADMIN_TOKEN，先在 Cloudflare 里设置好密钥。';
+        if (error.status === 404) return '这个地址找不到 mqa-api 接口，请检查 API 地址是否填对。';
+        if (error.status === 0) return '连不上这个地址，请检查网络、API 地址，以及 Worker 是否已经部署。';
+        return error.message || '登录失败，请稍后再试。';
+    }
+
+    // ---------- 视图切换 ----------
+    function showLogin(message) {
+        session = null;
+        stopAutoRefresh();
+        dashView.hidden = true;
+        loginView.hidden = false;
+        loginToken.value = '';
+        loginApi.value = lastApi || loadApiHint() || (MQA.apiEnabled() ? MQA.apiUrl('') : '');
+        setLoginStatus(message || '', message ? 'error' : '');
+        loginApi.focus();
+    }
+
+    function showDashboard() {
+        loginView.hidden = true;
+        dashView.hidden = false;
+        setLoginStatus('', '');
+        hideBanner();
+        startAutoRefresh();
+        refresh();
+    }
+
+    function handleError(error) {
+        if (error && error.status === 401) {
+            clearSession();
+            showLogin('管理员密钥已失效，请重新登录。');
+            return;
+        }
+        showBanner(error && error.message ? error.message : '出错了，请稍后重试。');
+    }
+
+    // ---------- 自动刷新 ----------
+    function startAutoRefresh() {
+        stopAutoRefresh();
+        refreshTimer = setInterval(function () {
+            if (!document.hidden && session) refresh();
+        }, AUTO_REFRESH_MS);
+    }
+
+    function stopAutoRefresh() {
+        if (refreshTimer) {
+            clearInterval(refreshTimer);
+            refreshTimer = null;
+        }
+    }
+
+    // ---------- 加载与渲染 ----------
+    function refresh() {
+        if (!session || loading) return;
+        loading = true;
+        refreshBtn.disabled = true;
+        refreshBtn.textContent = '刷新中…';
+        hideBanner();
+
+        const query = '?status=' + encodeURIComponent(filter) + '&limit=100';
+        Promise.all([
+            apiFetch('/v1/admin/overview'),
+            apiFetch('/v1/admin/messages' + query)
+        ]).then(function (results) {
+            renderOverview(results[0]);
+            renderMessages(Array.isArray(results[1].messages) ? results[1].messages : []);
+        }).catch(handleError).then(function () {
+            loading = false;
+            refreshBtn.disabled = false;
+            refreshBtn.textContent = '刷新';
+        });
+    }
+
+    function renderOverview(overview) {
+        const messages = overview && overview.messages ? overview.messages : { total: 0, unread: 0 };
+        statUnread.textContent = messages.unread || 0;
+        statTotal.textContent = messages.total || 0;
+
+        const apps = overview && Array.isArray(overview.apps) ? overview.apps : [];
+        const totalDownloads = apps.reduce(function (sum, app) {
+            return sum + (Number(app.downloads) || 0);
+        }, 0);
+        statDownloads.textContent = totalDownloads;
+        renderDownloads(apps);
+    }
+
+    function renderDownloads(apps) {
+        if (!apps.length) {
+            downloadList.innerHTML = '<p class="admin-empty">还没有下载记录</p>';
+            return;
+        }
+        const max = apps.reduce(function (value, app) {
+            return Math.max(value, Number(app.downloads) || 0);
+        }, 1);
+
+        downloadList.innerHTML = apps.map(function (app) {
+            const info = appsBySlug[app.slug];
+            const name = info && info.name ? info.name : app.slug;
+            const downloads = Number(app.downloads) || 0;
+            const percent = Math.max(4, Math.round((downloads / max) * 100));
+            const icon = info && info.icon
+                ? '<img src="' + esc(MQA.resolveUrl(info.icon)) + '" alt="">'
+                : '<span class="app-icon-placeholder">' + esc((name || '?').charAt(0).toUpperCase()) + '</span>';
+
+            return '<div class="download-row">' +
+                '<div class="download-icon">' + icon + '</div>' +
+                '<div class="download-main">' +
+                    '<p class="download-name">' + esc(name) + '</p>' +
+                    '<div class="download-bar"><span style="width:' + percent + '%"></span></div>' +
+                    '<p class="download-updated">' +
+                        (app.updated_at ? '最近下载：' + esc(formatTime(app.updated_at)) : '暂无下载时间') +
+                    '</p>' +
+                '</div>' +
+                '<div class="download-count">' +
+                    '<strong>' + esc(downloads) + '</strong>' +
+                    '<span>次下载</span>' +
+                '</div>' +
+            '</div>';
+        }).join('');
+    }
+
+    function renderMessages(messages) {
+        if (!messages.length) {
+            let empty = '还没有留言';
+            if (filter === 'new') empty = '没有未读留言 🎉';
+            if (filter === 'read') empty = '还没有已读留言';
+            messageList.innerHTML = '<p class="admin-empty">' + empty + '</p>';
+            return;
+        }
+
+        messageList.innerHTML = messages.map(function (msg) {
+            const isNew = msg.status === 'new';
+            const subject = msg.subject
+                ? esc(msg.subject)
+                : '<span class="message-subject-empty">（无主题）</span>';
+            const mailtoEmail = 'mailto:' + esc(msg.email);
+            const replySubject = encodeURIComponent('Re: ' + (msg.subject || 'Your message to MQA MacLite'));
+            const id = esc(msg.id);
+
+            return '<article class="message-card ' + (isNew ? 'is-new' : 'is-read') + '">' +
+                '<div class="message-head">' +
+                    '<h3>' + subject + '</h3>' +
+                    '<time class="message-time" datetime="' + esc(msg.created_at) + '">' + esc(formatTime(msg.created_at)) + '</time>' +
+                '</div>' +
+                '<div class="message-from">' +
+                    '<span class="message-status">' + (isNew ? '未读' : '已读') + '</span>' +
+                    '<span>' + esc(msg.name) + '</span>' +
+                    '<a href="' + mailtoEmail + '">' + esc(msg.email) + '</a>' +
+                '</div>' +
+                '<p class="message-body">' + esc(msg.message) + '</p>' +
+                '<div class="message-actions">' +
+                    (isNew
+                        ? '<button type="button" class="admin-btn admin-btn-primary admin-btn-sm" data-action="read" data-id="' + id + '">标记已读</button>'
+                        : '') +
+                    '<a class="admin-btn admin-btn-sm" href="' + mailtoEmail + '?subject=' + replySubject + '">邮件回复</a>' +
+                    '<button type="button" class="admin-btn admin-btn-danger admin-btn-sm" data-action="delete" data-id="' + id + '">删除</button>' +
+                '</div>' +
+            '</article>';
+        }).join('');
+    }
+
+    // ---------- 事件绑定 ----------
+    loginForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+
+        const api = loginApi.value.trim().replace(/\/+$/, '');
+        const token = loginToken.value.trim();
+        lastApi = api;
+
+        if (!/^https?:\/\//i.test(api)) {
+            setLoginStatus('API 地址需要以 https:// 开头', 'error');
+            loginApi.focus();
+            return;
+        }
+        if (!token) {
+            setLoginStatus('请输入管理员密钥', 'error');
+            loginToken.focus();
+            return;
+        }
+
+        const previous = session;
+        session = { api: api, token: token };
+        loginSubmit.disabled = true;
+        loginSubmit.textContent = '验证中…';
+        setLoginStatus('', '');
+
+        apiFetch('/v1/admin/overview').then(function () {
+            saveSession(session);
+            saveApiHint(api);
+            showDashboard();
+        }).catch(function (error) {
+            session = previous;
+            setLoginStatus(describeLoginError(error), 'error');
+        }).then(function () {
+            loginSubmit.disabled = false;
+            loginSubmit.textContent = '进入后台';
+        });
+    });
+
+    tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+            const next = tab.getAttribute('data-filter');
+            if (next === filter) return;
+            filter = next;
+            tabs.forEach(function (other) {
+                const active = other === tab;
+                other.classList.toggle('active', active);
+                other.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+            messageList.innerHTML = '<p class="admin-empty">加载中…</p>';
+            refresh();
+        });
+    });
+
+    messageList.addEventListener('click', function (event) {
+        const btn = event.target && event.target.closest ? event.target.closest('button[data-action]') : null;
+        if (!btn || !session) return;
+
+        const id = btn.getAttribute('data-id');
+        const action = btn.getAttribute('data-action');
+
+        if (action === 'read') {
+            btn.disabled = true;
+            btn.textContent = '处理中…';
+            apiFetch('/v1/admin/messages/' + encodeURIComponent(id) + '/read', { method: 'POST' })
+                .then(refresh)
+                .catch(handleError);
+        } else if (action === 'delete') {
+            if (!window.confirm('确定要删除这条留言吗？删除后无法恢复。')) return;
+            btn.disabled = true;
+            btn.textContent = '删除中…';
+            apiFetch('/v1/admin/messages/' + encodeURIComponent(id), { method: 'DELETE' })
+                .then(refresh)
+                .catch(handleError);
+        }
+    });
+
+    refreshBtn.addEventListener('click', function () {
+        refresh();
+    });
+
+    logoutBtn.addEventListener('click', function () {
+        clearSession();
+        showLogin('');
+    });
+
+    // ---------- 启动 ----------
+    // 读取软件列表，用于把下载统计里的 slug 显示成名称和图标（失败也不影响后台使用）
+    MQA.loadApps().then(function (apps) {
+        apps.forEach(function (app) { appsBySlug[app.slug] = app; });
+        if (session) refresh();
+    }).catch(function () {});
+
+    const saved = loadSession();
+    if (saved && saved.api && saved.token) {
+        session = saved;
+        lastApi = saved.api;
+        loginView.hidden = true;
+        dashView.hidden = false;
+        startAutoRefresh();
+        refresh();
+    } else {
+        loginApi.value = loadApiHint() || (MQA.apiEnabled() ? MQA.apiUrl('') : '');
+        loginView.hidden = false;
+        dashView.hidden = true;
+    }
+})();

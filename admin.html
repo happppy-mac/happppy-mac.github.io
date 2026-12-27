@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>管理后台 · MQA MacLite</title>
+
+    <!-- 网页图标 -->
+    <link rel="icon" type="image/png" href="IYM-AutoClicker.png">
+
+    <!-- 引入 Inter 字体 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- 引入 CSS -->
+    <link rel="stylesheet" href="style.css?v=4">
+    <link rel="stylesheet" href="admin.css?v=1">
+</head>
+<body>
+
+    <!-- 动态背景 -->
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+    <div class="bg-triangle-left"></div>
+    <div class="bg-triangle-right"></div>
+    <div class="mouse-glow"></div>
+
+    <!-- 顶部导航栏 -->
+    <header class="navbar">
+        <div class="logo">MQA-MacLite</div>
+        <nav class="menu">
+            <a href="index.html">Home</a>
+            <a href="software.html">Software</a>
+            <a href="contact.html">Contact</a>
+        </nav>
+    </header>
+
+    <main class="admin-container">
+
+        <!-- 登录视图 -->
+        <section class="admin-login" id="login-view">
+            <div class="admin-login-card">
+                <span class="contact-eyebrow">ADMIN</span>
+                <h1>管理后台</h1>
+                <p>输入 API 地址和管理员密钥（ADMIN_TOKEN），查看联系表单留言和软件下载统计。</p>
+                <form id="login-form" novalidate>
+                    <div class="form-field">
+                        <label for="login-api">API 地址</label>
+                        <input id="login-api" name="api" type="url" inputmode="url" autocomplete="url" placeholder="https://mqa-api.your-subdomain.workers.dev">
+                    </div>
+                    <div class="form-field">
+                        <label for="login-token">管理员密钥</label>
+                        <input id="login-token" name="token" type="password" autocomplete="current-password" placeholder="ADMIN_TOKEN">
+                    </div>
+                    <button type="submit" class="form-submit">进入后台</button>
+                    <p class="form-status" id="login-status" role="status" aria-live="polite"></p>
+                </form>
+                <p class="admin-login-hint">密钥只保存在当前浏览器标签页里，关闭标签页就会清除。</p>
+            </div>
+        </section>
+
+        <!-- 后台视图 -->
+        <section id="dashboard-view" hidden>
+            <header class="admin-head">
+                <div>
+                    <span class="contact-eyebrow">ADMIN</span>
+                    <h1 class="admin-title">留言与下载</h1>
+                </div>
+                <div class="admin-actions">
+                    <button type="button" class="admin-btn" id="refresh-btn">刷新</button>
+                    <button type="button" class="admin-btn" id="logout-btn">退出</button>
+                </div>
+            </header>
+
+            <div class="admin-banner" id="admin-banner" role="alert" hidden></div>
+
+            <div class="admin-stats">
+                <div class="admin-stat is-accent">
+                    <p>未读留言</p>
+                    <strong id="stat-unread">0</strong>
+                </div>
+                <div class="admin-stat">
+                    <p>留言总数</p>
+                    <strong id="stat-total">0</strong>
+                </div>
+                <div class="admin-stat">
+                    <p>总下载次数</p>
+                    <strong id="stat-downloads">0</strong>
+                </div>
+            </div>
+
+            <div class="admin-columns">
+                <!-- 留言列表 -->
+                <section class="admin-panel" aria-labelledby="messages-title">
+                    <div class="admin-panel-head">
+                        <h2 id="messages-title">留言</h2>
+                        <div class="admin-tabs" role="tablist" aria-label="按状态筛选留言">
+                            <button type="button" role="tab" data-filter="all" class="active" aria-selected="true">全部</button>
+                            <button type="button" role="tab" data-filter="new" aria-selected="false">未读</button>
+                            <button type="button" role="tab" data-filter="read" aria-selected="false">已读</button>
+                        </div>
+                    </div>
+                    <div class="message-list" id="message-list">
+                        <p class="admin-empty">加载中…</p>
+                    </div>
+                </section>
+
+                <!-- 下载统计 -->
+                <section class="admin-panel" aria-labelledby="downloads-title">
+                    <div class="admin-panel-head">
+                        <h2 id="downloads-title">下载统计</h2>
+                    </div>
+                    <div class="download-list" id="download-list">
+                        <p class="admin-empty">加载中…</p>
+                    </div>
+                </section>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 引入 JS -->
+    <script src="script.js"></script>
+    <script src="site-content.js"></script>
+    <script src="admin.js"></script>
+</body>
+</html>
