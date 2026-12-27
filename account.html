@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=8">
+    <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 
@@ -38,76 +38,93 @@
 
     <main class="account-container">
 
-        <!-- 已登录：资料卡 -->
+        <!-- 已登录：顶部资料条 + 分页设置 -->
         <section id="profile-view" hidden>
-            <div class="account-card profile-card">
+            <div class="account-card profile-bar">
                 <div class="profile-avatar" id="profile-avatar" aria-hidden="true">M</div>
-                <span class="contact-eyebrow">SIGNED IN</span>
-                <h1 class="account-title" id="profile-name">…</h1>
-                <p class="account-email" id="profile-email">…</p>
-                <p class="account-meta" id="profile-meta"></p>
+                <div class="profile-info">
+                    <span class="contact-eyebrow">SIGNED IN</span>
+                    <h1 class="account-title" id="profile-name">…</h1>
+                    <p class="account-email" id="profile-email">…</p>
+                    <p class="account-meta" id="profile-meta"></p>
+                </div>
                 <div class="account-actions">
                     <a href="software.html" class="btn-primary account-btn">Browse apps</a>
                     <button type="button" class="account-btn-ghost" id="logout-btn">Sign out</button>
                 </div>
-                <p class="account-hint">Your name and email are filled in automatically on the contact form.</p>
             </div>
 
-            <!-- 设置 -->
             <div class="account-card settings-card">
-                <span class="contact-eyebrow">SETTINGS</span>
-                <h2 class="settings-heading">Account settings</h2>
+                <div class="settings-tabs" role="tablist" aria-label="Account settings">
+                    <button type="button" role="tab" data-settings-tab="profile" class="active" aria-selected="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6"/></svg>
+                        Profile
+                    </button>
+                    <button type="button" role="tab" data-settings-tab="password" aria-selected="false">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+                        Password
+                    </button>
+                    <button type="button" role="tab" data-settings-tab="danger" aria-selected="false">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>
+                        Danger zone
+                    </button>
+                </div>
 
                 <!-- 显示名称 -->
-                <form id="name-form" class="settings-block" novalidate>
-                    <div class="form-field">
-                        <label for="settings-name">Display name</label>
-                        <input id="settings-name" name="name" type="text" autocomplete="name" required maxlength="60" placeholder="Your name">
-                    </div>
-                    <div class="settings-row">
-                        <button type="submit" class="form-submit settings-submit">Save name</button>
-                        <p class="form-status" id="name-status" role="status" aria-live="polite"></p>
-                    </div>
-                </form>
-
-                <hr class="settings-divider">
+                <div class="settings-pane" data-settings-pane="profile" role="tabpanel">
+                    <h2 class="settings-heading">Display name</h2>
+                    <p class="settings-note">This is the name shown on your profile and filled in automatically on the contact form.</p>
+                    <form id="name-form" class="settings-block" novalidate>
+                        <div class="form-field">
+                            <label for="settings-name">Display name</label>
+                            <input id="settings-name" name="name" type="text" autocomplete="name" required maxlength="60" placeholder="Your name">
+                        </div>
+                        <div class="settings-row">
+                            <button type="submit" class="form-submit settings-submit">Save name</button>
+                            <p class="form-status" id="name-status" role="status" aria-live="polite"></p>
+                        </div>
+                    </form>
+                </div>
 
                 <!-- 修改密码 -->
-                <form id="password-form" class="settings-block" novalidate>
-                    <h3 class="settings-subheading">Change password</h3>
-                    <div class="form-field">
-                        <label for="settings-current-password">Current password</label>
-                        <input id="settings-current-password" name="currentPassword" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your current password">
-                    </div>
-                    <div class="form-field">
-                        <label for="settings-new-password">New password <span class="form-optional">at least 8 characters</span></label>
-                        <input id="settings-new-password" name="newPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Choose a new password">
-                    </div>
-                    <div class="form-field">
-                        <label for="settings-confirm-password">Confirm new password</label>
-                        <input id="settings-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Type it again">
-                    </div>
-                    <div class="settings-row">
-                        <button type="submit" class="form-submit settings-submit">Update password</button>
-                        <p class="form-status" id="password-status" role="status" aria-live="polite"></p>
-                    </div>
-                </form>
-
-                <hr class="settings-divider">
+                <div class="settings-pane" data-settings-pane="password" role="tabpanel" hidden>
+                    <h2 class="settings-heading">Change password</h2>
+                    <p class="settings-note">Use at least 8 characters. Changing your password signs out all your other devices.</p>
+                    <form id="password-form" class="settings-block" novalidate>
+                        <div class="form-field">
+                            <label for="settings-current-password">Current password</label>
+                            <input id="settings-current-password" name="currentPassword" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your current password">
+                        </div>
+                        <div class="form-field">
+                            <label for="settings-new-password">New password <span class="form-optional">at least 8 characters</span></label>
+                            <input id="settings-new-password" name="newPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Choose a new password">
+                        </div>
+                        <div class="form-field">
+                            <label for="settings-confirm-password">Confirm new password</label>
+                            <input id="settings-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Type it again">
+                        </div>
+                        <div class="settings-row">
+                            <button type="submit" class="form-submit settings-submit">Update password</button>
+                            <p class="form-status" id="password-status" role="status" aria-live="polite"></p>
+                        </div>
+                    </form>
+                </div>
 
                 <!-- 删除账号 -->
-                <form id="delete-form" class="settings-block" novalidate>
-                    <h3 class="settings-subheading settings-danger-title">Delete account</h3>
-                    <p class="settings-note">This permanently removes your account and signs you out everywhere. Your messages and download stats are not affected.</p>
-                    <div class="form-field">
-                        <label for="settings-delete-password">Confirm with your password</label>
-                        <input id="settings-delete-password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your password">
-                    </div>
-                    <div class="settings-row">
-                        <button type="submit" class="settings-danger-btn">Delete my account</button>
-                        <p class="form-status" id="delete-status" role="status" aria-live="polite"></p>
-                    </div>
-                </form>
+                <div class="settings-pane" data-settings-pane="danger" role="tabpanel" hidden>
+                    <h2 class="settings-heading settings-danger-title">Delete account</h2>
+                    <p class="settings-note">This permanently removes your account and signs you out everywhere. Your messages and download stats are not affected. This cannot be undone.</p>
+                    <form id="delete-form" class="settings-block" novalidate>
+                        <div class="form-field">
+                            <label for="settings-delete-password">Confirm with your password</label>
+                            <input id="settings-delete-password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your password">
+                        </div>
+                        <div class="settings-row">
+                            <button type="submit" class="settings-danger-btn">Delete my account</button>
+                            <p class="form-status" id="delete-status" role="status" aria-live="polite"></p>
+                        </div>
+                    </form>
+                </div>
             </div>
         </section>
 
@@ -164,6 +181,6 @@
     <!-- 引入 JS -->
     <script src="script.js"></script>
     <script src="site-content.js"></script>
-    <script src="account.js?v=3"></script>
+    <script src="account.js?v=4"></script>
 </body>
 </html>

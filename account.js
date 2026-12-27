@@ -29,6 +29,8 @@
     const passwordStatus = document.getElementById('password-status');
     const deleteForm = document.getElementById('delete-form');
     const deleteStatus = document.getElementById('delete-status');
+    const settingsTabs = Array.prototype.slice.call(document.querySelectorAll('.settings-tabs button'));
+    const settingsPanes = Array.prototype.slice.call(document.querySelectorAll('.settings-pane'));
 
     function setStatus(el, text, type) {
         el.textContent = text;
@@ -153,6 +155,21 @@
             logoutBtn.disabled = false;
             switchTab('login');
             showAuth();
+        });
+    });
+
+    // ---------- 设置分页切换 ----------
+    settingsTabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+            const target = tab.getAttribute('data-settings-tab');
+            settingsTabs.forEach(function (other) {
+                const active = other === tab;
+                other.classList.toggle('active', active);
+                other.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+            settingsPanes.forEach(function (pane) {
+                pane.hidden = pane.getAttribute('data-settings-pane') !== target;
+            });
         });
     });
 
