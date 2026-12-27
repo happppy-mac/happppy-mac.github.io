@@ -35,10 +35,83 @@ export async function ensureDevSchema(): Promise<void> {
 	await env.DB.batch(statements);
 }
 
+function clampInt(raw: string | undefined, fallback: number, min: number, max: number): number {
+	const parsed = Number.parseInt(raw ?? "", 10);
+	if (!Number.isFinite(parsed)) return fallback;
+	return Math.min(max, Math.max(min, parsed));
+}
+
 export function contactRateLimit(): number {
-	const parsed = Number.parseInt(env.CONTACT_RATE_LIMIT_PER_HOUR ?? "5", 10);
-	if (!Number.isFinite(parsed)) return 5;
-	return Math.min(100, Math.max(1, parsed));
+	return clampInt(env.CONTACT_RATE_LIMIT_PER_HOUR, 5, 1, 100);
+}
+
+export function downloadRateLimit(): number {
+	return clampInt(env.DOWNLOAD_RATE_LIMIT_PER_HOUR, 30, 1, 500);
+}
+
+export function adminFailLimit(): number {
+	return clampInt(env.ADMIN_FAIL_LIMIT, 10, 1, 100);
+}
+
+export function adminFailWindowMs(): number {
+	return clampInt(env.ADMIN_FAIL_WINDOW_MINUTES, 15, 1, 1440) * 60 * 1000;
+}
+
+/** Slugs of real apps (from content/apps.json). Anything else is refused for download stats. */
+export function allowedAppSlugs(): string[] {
+	const raw = env.ALLOWED_APP_SLUGS ?? "";
+	return raw
+		.split(",")
+		.map((slug) => slug.trim().toLowerCase())
+		.filter((slug) => /^[a-z0-9][a-z0-9-]{0,63}$/.test(slug));
+}
+
+function rateWindow(prefix: string, id: string, windowMs: number) {
+	const now = Date.now();
+	const windowStart = Math.floor(now / windowMs) * windowMs;
+	return {
+		key: `${prefix}:${id}:${windowStart}`,
+		windowEnd: windowStart + windowMs,
+	};
+}
+
+/** Current count in the active fixed window (does not increment). */
+export async function getRateCount(prefix: string, id: string, windowMs: number): Promise<number> {
+	const { key } = rateWindow(prefix, id, windowMs);
+	const row = await env.DB.prepare("SELECT count FROM rate_limits WHERE key = ?")
+		.bind(key)
+		.first<{ count: number }>();
+	return row?.count ?? 0;
+}
+
+/**
+ * Count one hit in the active fixed window. Returns allowed=false once the
+ * limit is reached; the count is capped at the limit by the upsert condition.
+ */
+export async function consumeRateLimit(
+	prefix: string,
+	id: string,
+	limit: number,
+	windowMs: number,
+): Promise<{ allowed: boolean; count: number; retryAfterSeconds: number }> {
+	const { key, windowEnd } = rateWindow(prefix, id, windowMs);
+	const now = Date.now();
+	const [upsert] = await env.DB.batch([
+		env.DB.prepare(
+			`INSERT INTO rate_limits (key, count, window_end)
+			 VALUES (?, 1, ?)
+			 ON CONFLICT(key) DO UPDATE SET count = count + 1
+			 WHERE count < ?`,
+		).bind(key, windowEnd, limit),
+		// Prune windows that have already expired so the table stays small.
+		env.DB.prepare("DELETE FROM rate_limits WHERE window_end <= ?").bind(now),
+	]);
+	const count = await getRateCount(prefix, id, windowMs);
+	return {
+		allowed: (upsert.meta.changes ?? 0) > 0,
+		count,
+		retryAfterSeconds: Math.max(1, Math.ceil((windowEnd - now) / 1000)),
+	};
 }
 
 export async function countMessagesSince(ipHash: string, sinceIso: string): Promise<number> {

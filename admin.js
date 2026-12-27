@@ -108,6 +108,7 @@
 
     function describeLoginError(error) {
         if (error.status === 401) return '管理员密钥不正确，请再检查一下 ADMIN_TOKEN。';
+        if (error.status === 429) return '输错次数太多，已被暂时限制登录，请过 15 分钟再试。';
         if (error.status === 503) return '服务端还没有配置 ADMIN_TOKEN，先在 Cloudflare 里设置好密钥。';
         if (error.status === 404) return '这个地址找不到 mqa-api 接口，请检查 API 地址是否填对。';
         if (error.status === 0) return '连不上这个地址，请检查网络、API 地址，以及 Worker 是否已经部署。';

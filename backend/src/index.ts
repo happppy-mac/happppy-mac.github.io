@@ -4,6 +4,7 @@ import {
 	asInt,
 	asMultilineString,
 	asString,
+	clientIp,
 	fail,
 	json,
 	readJson,
@@ -11,9 +12,12 @@ import {
 } from "./http.ts";
 import { requireAdmin, sha256Hex } from "./auth.ts";
 import {
+	allowedAppSlugs,
 	contactRateLimit,
+	consumeRateLimit,
 	countMessagesSince,
 	deleteMessage,
+	downloadRateLimit,
 	ensureDevSchema,
 	getDownload,
 	incrementDownload,
@@ -85,22 +89,25 @@ async function route(request: Request, method: string, path: string): Promise<Re
 		return await submitContact(request);
 	}
 	if (method === "GET" && path === "/v1/apps/stats") {
-		return json({ apps: await listDownloads() });
+		return json({ apps: await knownDownloadStats() });
 	}
 	const downloadMatch = path.match(/^\/v1\/apps\/([^/]+)\/download$/);
 	if (method === "POST" && downloadMatch) {
-		return await recordDownload(decodeURIComponent(downloadMatch[1]));
+		return await recordDownload(request, decodeURIComponent(downloadMatch[1]));
 	}
 	const statsMatch = path.match(/^\/v1\/apps\/([^/]+)\/stats$/);
 	if (method === "GET" && statsMatch) {
 		const slug = parseSlug(decodeURIComponent(statsMatch[1]));
+		if (!isKnownApp(slug)) {
+			throw new ApiError(404, "app_not_found", "App not found");
+		}
 		return json({ slug, downloads: await getDownload(slug) });
 	}
 
 	// Admin
 	if (method === "GET" && path === "/v1/admin/overview") {
 		await requireAdmin(request);
-		return json({ messages: await messageCounts(), apps: await listDownloads() });
+		return json({ messages: await messageCounts(), apps: await knownDownloadStats() });
 	}
 	if (method === "GET" && path === "/v1/admin/messages") {
 		await requireAdmin(request);
@@ -141,12 +148,15 @@ function parseSlug(raw: string): string {
 	return slug;
 }
 
-function clientIp(request: Request): string {
-	const direct = request.headers.get("cf-connecting-ip");
-	if (direct) return direct.trim();
-	const forwarded = request.headers.get("x-forwarded-for");
-	if (forwarded) return forwarded.split(",")[0].trim();
-	return "unknown";
+function isKnownApp(slug: string): boolean {
+	return allowedAppSlugs().includes(slug);
+}
+
+/** Download stats only for real apps listed in ALLOWED_APP_SLUGS (mirrors content/apps.json). */
+async function knownDownloadStats() {
+	const allowed = new Set(allowedAppSlugs());
+	const rows = await listDownloads();
+	return rows.filter((row) => allowed.has(row.slug));
 }
 
 async function submitContact(request: Request): Promise<Response> {
@@ -191,8 +201,19 @@ async function submitContact(request: Request): Promise<Response> {
 	return json({ ok: true, id }, { status: 201 });
 }
 
-async function recordDownload(rawSlug: string): Promise<Response> {
+async function recordDownload(request: Request, rawSlug: string): Promise<Response> {
 	const slug = parseSlug(rawSlug);
+	if (!isKnownApp(slug)) {
+		throw new ApiError(404, "app_not_found", "App not found");
+	}
+
+	// Count at most downloadRateLimit() downloads per IP per hour.
+	const ipHash = await sha256Hex(`mqa-download:${clientIp(request)}`);
+	const quota = await consumeRateLimit("download", ipHash, downloadRateLimit(), 60 * 60 * 1000);
+	if (!quota.allowed) {
+		throw new ApiError(429, "rate_limited", "Too many download requests. Please try again later.");
+	}
+
 	const downloads = await incrementDownload(slug);
 	return json({ slug, downloads });
 }

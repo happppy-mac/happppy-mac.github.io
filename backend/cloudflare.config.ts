@@ -21,7 +21,12 @@ export default defineConfig(({ mode }) => {
 				ADMIN_TOKEN: bindings.secret(),
 				// Comma-separated list of browser origins allowed to call the API.
 				ALLOWED_ORIGINS: bindings.text("https://happppy-mac.github.io"),
+				// Comma-separated slugs of real apps (keep in sync with content/apps.json).
+				ALLOWED_APP_SLUGS: bindings.text("iym-autoclicker"),
 				CONTACT_RATE_LIMIT_PER_HOUR: bindings.text("5"),
+				DOWNLOAD_RATE_LIMIT_PER_HOUR: bindings.text("30"),
+				ADMIN_FAIL_LIMIT: bindings.text("10"),
+				ADMIN_FAIL_WINDOW_MINUTES: bindings.text("15"),
 				// Local databases are created and seeded by the Worker; production uses migrations.
 				LOCAL_DEV: bindings.text(isProd ? "false" : "true"),
 			},

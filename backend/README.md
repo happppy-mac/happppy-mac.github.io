@@ -20,17 +20,17 @@ mqa-api Worker ──► D1: messages    联系表单留言
 
 ## 接口
 
-| 方法     | 路径                                                         | 说明                                                                                        |
-| -------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `GET`    | `/v1/health`                                                 | 健康检查                                                                                    |
-| `POST`   | `/v1/contact`                                                | `{name, email, subject?, message, website?}` → 保存留言（`website` 是蜜罐字段，正常人留空） |
-| `POST`   | `/v1/apps/:slug/download`                                    | 下载次数 +1 → `{slug, downloads}`                                                           |
-| `GET`    | `/v1/apps/:slug/stats`                                       | 单个软件下载次数                                                                            |
-| `GET`    | `/v1/apps/stats`                                             | 所有软件下载次数                                                                            |
-| `GET`    | `/v1/admin/overview`                                         | 管理员：留言总数 / 未读数 + 下载统计（`X-Admin-Token`）                                     |
-| `GET`    | `/v1/admin/messages?status=all\|new\|read&limit=50&offset=0` | 管理员：留言列表（`X-Admin-Token`）                                                         |
-| `POST`   | `/v1/admin/messages/:id/read`                                | 管理员：标记为已读（`X-Admin-Token`）                                                       |
-| `DELETE` | `/v1/admin/messages/:id`                                     | 管理员：删除留言（`X-Admin-Token`）                                                         |
+| 方法     | 路径                                                         | 说明                                                                                              |
+| -------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `GET`    | `/v1/health`                                                 | 健康检查                                                                                          |
+| `POST`   | `/v1/contact`                                                | `{name, email, subject?, message, website?}` → 保存留言（`website` 是蜜罐字段，正常人留空）       |
+| `POST`   | `/v1/apps/:slug/download`                                    | 下载次数 +1 → `{slug, downloads}`；slug 必须在 `ALLOWED_APP_SLUGS` 里，否则 404；每 IP 每小时限流 |
+| `GET`    | `/v1/apps/:slug/stats`                                       | 单个软件下载次数（未登记的 slug 返回 404）                                                        |
+| `GET`    | `/v1/apps/stats`                                             | 所有已登记软件的下载次数                                                                          |
+| `GET`    | `/v1/admin/overview`                                         | 管理员：留言总数 / 未读数 + 下载统计（`X-Admin-Token`）                                           |
+| `GET`    | `/v1/admin/messages?status=all\|new\|read&limit=50&offset=0` | 管理员：留言列表（`X-Admin-Token`）                                                               |
+| `POST`   | `/v1/admin/messages/:id/read`                                | 管理员：标记为已读（`X-Admin-Token`）                                                             |
+| `DELETE` | `/v1/admin/messages/:id`                                     | 管理员：删除留言（`X-Admin-Token`）                                                               |
 
 错误统一返回 `{ "error": { "code": "...", "message": "..." } }`，`message` 可以直接显示给用户。
 
@@ -38,8 +38,24 @@ mqa-api Worker ──► D1: messages    联系表单留言
 
 - 只允许 `ALLOWED_ORIGINS` 里的网站跨域调用（默认 `https://happppy-mac.github.io`；本地开发时放行 `http://localhost:*` 和 `http://127.0.0.1:*`）
 - 同一 IP 每小时最多提交 `CONTACT_RATE_LIMIT_PER_HOUR`（默认 5）条留言；IP 只存 SHA-256 哈希，不存明文
-- 请求体上限 32 KB，字段长度都有上限
-- 管理接口用 `X-Admin-Token` 请求头，比较时做了哈希 + 恒定时间比较
+- 下载统计只接受 `ALLOWED_APP_SLUGS` 里登记过的软件 slug，别的 slug 返回 404，不会往数据库里写新行；同一 IP 每小时最多 `DOWNLOAD_RATE_LIMIT_PER_HOUR`（默认 30）次，超出返回 429
+- 请求体上限 32 KB：先看 `Content-Length` 提前拒绝，没有这个头时也是边读边计数、超过就中断，不会把超大请求整个读进内存
+- 管理接口用 `X-Admin-Token` 请求头，比较时做了哈希 + 恒定时间比较；同一 IP 在 `ADMIN_FAIL_WINDOW_MINUTES`（默认 15 分钟）内输错 `ADMIN_FAIL_LIMIT`（默认 10）次后暂时返回 429
+- 限流计数存在 `rate_limits` 表（固定时间窗），过期行会自动清理
+- 所有响应带 `X-Content-Type-Options: nosniff` 和 `Cache-Control: no-store`
+
+### 可调参数（`cloudflare.config.ts` 的 `env`）
+
+| 变量                           | 默认值                          | 说明                              |
+| ------------------------------ | ------------------------------- | --------------------------------- |
+| `ALLOWED_ORIGINS`              | `https://happppy-mac.github.io` | 允许跨域调用 API 的网站，逗号分隔 |
+| `ALLOWED_APP_SLUGS`            | `iym-autoclicker`               | 允许统计下载的软件 slug，逗号分隔 |
+| `CONTACT_RATE_LIMIT_PER_HOUR`  | `5`                             | 每个 IP 每小时最多留言条数        |
+| `DOWNLOAD_RATE_LIMIT_PER_HOUR` | `30`                            | 每个 IP 每小时最多上报下载次数    |
+| `ADMIN_FAIL_LIMIT`             | `10`                            | 管理员密钥连续输错多少次后锁定    |
+| `ADMIN_FAIL_WINDOW_MINUTES`    | `15`                            | 管理员失败计数的窗口时间（分钟）  |
+
+> 新增软件后，记得把新的 slug 加到 `ALLOWED_APP_SLUGS`（逗号分隔）再重新部署，下载统计才会统计它。
 
 ## 本地开发
 
@@ -139,3 +155,4 @@ backend/
 
 - `messages`：联系表单留言（`name, email, subject, message, ip_hash, status, created_at`）
 - `app_stats`：每个软件一行（`slug, downloads, updated_at`）
+- `rate_limits`：固定时间窗限流计数（`key, count, window_end`），过期的行自动删除

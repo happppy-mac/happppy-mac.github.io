@@ -44,7 +44,9 @@ backend/              后端 API（Cloudflare Worker + D1），部署和接口�
      - ⚠️ Cloudflare Pages 单个文件上限 25MB。超过 25MB 时，把安装包传到 Cloudflare R2 或 GitHub Releases，在后台把文件换成外链即可。
    - **发布到网站**：打开开关后网站才会显示
    - **详细介绍**：所见即所得编辑器（支持标题、列表、粗体、引用），也可切到源码模式写 Markdown
-3. 点保存 → Pages CMS 会提交到 GitHub → Cloudflare Pages 自动重新部署（约 1 分钟生效）。
+3. 点保存 → Pages CMS 会提交到 GitHub → GitHub Pages 自动重新部署（约 1 分钟生效）。
+4. 如果后端已经启用：把新的 **slug** 加到 `backend/cloudflare.config.ts` 的 `ALLOWED_APP_SLUGS`（逗号分隔），
+   再在 `backend/` 里 `npm run deploy`。不加的话网站照常显示和下载，只是这个软件的下载次数不会被统计。
 
 ## 后端（可选）
 

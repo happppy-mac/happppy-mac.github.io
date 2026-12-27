@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
-import { ApiError } from "./http.ts";
+import { ApiError, clientIp } from "./http.ts";
+import { adminFailLimit, adminFailWindowMs, consumeRateLimit, getRateCount } from "./db.ts";
 
 export async function sha256Hex(value: string): Promise<string> {
 	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -20,14 +21,31 @@ export async function timingSafeEqual(a: string, b: string): Promise<boolean> {
 	return crypto.subtle.timingSafeEqual(hexToBytes(aHash), hexToBytes(bHash));
 }
 
-/** Admin endpoints are protected by the X-Admin-Token header. */
+/**
+ * Admin endpoints are protected by the X-Admin-Token header.
+ * Repeated wrong tokens from the same IP are throttled so the token cannot be brute-forced.
+ */
 export async function requireAdmin(request: Request): Promise<void> {
 	const expected = (env.ADMIN_TOKEN ?? "").trim();
 	if (!expected) {
 		throw new ApiError(503, "admin_not_configured", "Admin token is not configured on the server");
 	}
+
+	const ipHash = await sha256Hex(`mqa-admin:${clientIp(request)}`);
+	const limit = adminFailLimit();
+	const windowMs = adminFailWindowMs();
+	if ((await getRateCount("admin-fail", ipHash, windowMs)) >= limit) {
+		throw new ApiError(
+			429,
+			"too_many_attempts",
+			"Too many failed attempts. Please try again later.",
+		);
+	}
+
 	const provided = (request.headers.get("x-admin-token") ?? "").trim();
-	if (!provided || !(await timingSafeEqual(provided, expected))) {
+	const matches = await timingSafeEqual(provided, expected);
+	if (!provided || !matches) {
+		await consumeRateLimit("admin-fail", ipHash, limit, windowMs);
 		throw new ApiError(401, "admin_unauthorized", "Admin token is missing or incorrect");
 	}
 }

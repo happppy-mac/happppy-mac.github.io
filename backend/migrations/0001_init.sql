@@ -21,3 +21,13 @@ CREATE TABLE IF NOT EXISTS app_stats (
 	downloads INTEGER NOT NULL DEFAULT 0,
 	updated_at TEXT NOT NULL
 );
+
+-- Fixed-window counters for rate limiting (admin login failures, downloads).
+-- Each key looks like "<prefix>:<id>:<window_start_ms>"; expired rows are pruned automatically.
+CREATE TABLE IF NOT EXISTS rate_limits (
+	key TEXT PRIMARY KEY,
+	count INTEGER NOT NULL DEFAULT 0,
+	window_end INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_rate_limits_window_end ON rate_limits(window_end);
