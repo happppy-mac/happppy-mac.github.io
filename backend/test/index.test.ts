@@ -453,6 +453,113 @@ it("rate limits registration per IP", async () => {
 	expect(await errorCode(limited)).toBe("rate_limited");
 });
 
+it("lets a signed-in user rename themselves, change password and delete the account", async () => {
+	const registered = await postJson(
+		"/v1/auth/register",
+		{ name: "Dana", email: "dana@example.com", password: "danapassword1" },
+		{ "cf-connecting-ip": "203.0.113.70" },
+	);
+	expect(registered.status).toBe(201);
+	const { token } = (await registered.json()) as AuthResponse;
+	const authHeader = { authorization: `Bearer ${token}` };
+
+	// Rename
+	const emptyName = await SELF.fetch(`${BASE}/v1/auth/me`, {
+		method: "PATCH",
+		headers: { ...authHeader, "content-type": "application/json" },
+		body: JSON.stringify({ name: "   " }),
+	});
+	expect(emptyName.status).toBe(400);
+
+	const rename = await SELF.fetch(`${BASE}/v1/auth/me`, {
+		method: "PATCH",
+		headers: { ...authHeader, "content-type": "application/json" },
+		body: JSON.stringify({ name: "Dana Updated" }),
+	});
+	expect(rename.status).toBe(200);
+	expect(((await rename.json()) as { user: { name: string } }).user.name).toBe("Dana Updated");
+
+	// Second device signs in too
+	const otherLogin = await postJson(
+		"/v1/auth/login",
+		{ email: "dana@example.com", password: "danapassword1" },
+		{ "cf-connecting-ip": "203.0.113.71" },
+	);
+	expect(otherLogin.status).toBe(200);
+	const otherToken = ((await otherLogin.json()) as AuthResponse).token;
+
+	// Change password: wrong current password is refused
+	const pwIp = { "cf-connecting-ip": "203.0.113.72" };
+	const wrong = await postJson(
+		"/v1/auth/change-password",
+		{ currentPassword: "not-the-password", newPassword: "newpassword123" },
+		{ ...pwIp, ...authHeader },
+	);
+	expect(wrong.status).toBe(401);
+	expect(await errorCode(wrong)).toBe("invalid_credentials");
+
+	// Change password: success keeps the current session, signs out the other device
+	const changed = await postJson(
+		"/v1/auth/change-password",
+		{ currentPassword: "danapassword1", newPassword: "newpassword123" },
+		{ ...pwIp, ...authHeader },
+	);
+	expect(changed.status).toBe(200);
+
+	const me = await SELF.fetch(`${BASE}/v1/auth/me`, { headers: authHeader });
+	expect(me.status).toBe(200);
+	expect(((await me.json()) as { user: { name: string } }).user.name).toBe("Dana Updated");
+
+	const otherMe = await SELF.fetch(`${BASE}/v1/auth/me`, {
+		headers: { authorization: `Bearer ${otherToken}` },
+	});
+	expect(otherMe.status).toBe(401);
+
+	const oldLogin = await postJson(
+		"/v1/auth/login",
+		{ email: "dana@example.com", password: "danapassword1" },
+		{ "cf-connecting-ip": "203.0.113.73" },
+	);
+	expect(oldLogin.status).toBe(401);
+	const newLogin = await postJson(
+		"/v1/auth/login",
+		{ email: "dana@example.com", password: "newpassword123" },
+		{ "cf-connecting-ip": "203.0.113.74" },
+	);
+	expect(newLogin.status).toBe(200);
+	const newToken = ((await newLogin.json()) as AuthResponse).token;
+
+	// Delete account: wrong password refused, right password removes user and sessions
+	const badDelete = await SELF.fetch(`${BASE}/v1/auth/me`, {
+		method: "DELETE",
+		headers: { ...authHeader, "content-type": "application/json" },
+		body: JSON.stringify({ password: "wrong-password" }),
+	});
+	expect(badDelete.status).toBe(401);
+
+	const deleted = await SELF.fetch(`${BASE}/v1/auth/me`, {
+		method: "DELETE",
+		headers: {
+			authorization: `Bearer ${newToken}`,
+			"content-type": "application/json",
+			"cf-connecting-ip": "203.0.113.75",
+		},
+		body: JSON.stringify({ password: "newpassword123" }),
+	});
+	expect(deleted.status).toBe(200);
+
+	const gone = await SELF.fetch(`${BASE}/v1/auth/me`, {
+		headers: { authorization: `Bearer ${newToken}` },
+	});
+	expect(gone.status).toBe(401);
+	const loginGone = await postJson(
+		"/v1/auth/login",
+		{ email: "dana@example.com", password: "newpassword123" },
+		{ "cf-connecting-ip": "203.0.113.76" },
+	);
+	expect(loginGone.status).toBe(401);
+});
+
 async function errorCode(response: Response): Promise<string> {
 	return ((await response.json()) as { error: { code: string } }).error.code;
 }

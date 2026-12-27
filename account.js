@@ -21,13 +21,23 @@
     const profileMeta = document.getElementById('profile-meta');
     const logoutBtn = document.getElementById('logout-btn');
 
+    // 设置区
+    const nameForm = document.getElementById('name-form');
+    const nameStatus = document.getElementById('name-status');
+    const settingsName = document.getElementById('settings-name');
+    const passwordForm = document.getElementById('password-form');
+    const passwordStatus = document.getElementById('password-status');
+    const deleteForm = document.getElementById('delete-form');
+    const deleteStatus = document.getElementById('delete-status');
+
     function setStatus(el, text, type) {
         el.textContent = text;
         el.className = 'form-status' + (type ? ' is-' + type : '');
     }
 
     function setBusy(form, busy, idleText) {
-        const btn = form.querySelector('.form-submit');
+        const btn = form.querySelector('.form-submit, .settings-danger-btn');
+        if (!btn) return;
         btn.disabled = busy;
         btn.textContent = busy ? 'Please wait…' : idleText;
     }
@@ -71,6 +81,9 @@
         profileMeta.textContent = isNaN(joined.getTime())
             ? ''
             : 'Member since ' + joined.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+        if (settingsName && document.activeElement !== settingsName) {
+            settingsName.value = user.name || '';
+        }
         setStatus(loginStatus, '', '');
         setStatus(registerStatus, '', '');
         authView.hidden = true;
@@ -140,6 +153,80 @@
             logoutBtn.disabled = false;
             switchTab('login');
             showAuth();
+        });
+    });
+
+    // ---------- 设置：显示名称 ----------
+    nameForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+        if (!nameForm.checkValidity()) {
+            nameForm.reportValidity();
+            return;
+        }
+        const name = settingsName.value.trim();
+        if (!name) {
+            setStatus(nameStatus, 'Please enter your name.', 'error');
+            settingsName.focus();
+            return;
+        }
+        setBusy(nameForm, true, 'Save name');
+        setStatus(nameStatus, '', '');
+        MQA.updateProfileName(name).then(function (user) {
+            showProfile(user);
+            setStatus(nameStatus, 'Name updated.', 'success');
+        }).catch(function (error) {
+            setStatus(nameStatus, describeError(error), 'error');
+        }).then(function () {
+            setBusy(nameForm, false, 'Save name');
+        });
+    });
+
+    // ---------- 设置：修改密码 ----------
+    passwordForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+        if (!passwordForm.checkValidity()) {
+            passwordForm.reportValidity();
+            return;
+        }
+        const currentPassword = passwordForm.elements.currentPassword.value;
+        const newPassword = passwordForm.elements.newPassword.value;
+        const confirmPassword = passwordForm.elements.confirmPassword.value;
+        if (newPassword !== confirmPassword) {
+            setStatus(passwordStatus, 'New passwords do not match.', 'error');
+            passwordForm.elements.confirmPassword.focus();
+            return;
+        }
+        setBusy(passwordForm, true, 'Update password');
+        setStatus(passwordStatus, '', '');
+        MQA.changePassword(currentPassword, newPassword).then(function () {
+            passwordForm.reset();
+            setStatus(passwordStatus, 'Password updated. Other devices have been signed out.', 'success');
+        }).catch(function (error) {
+            setStatus(passwordStatus, describeError(error), 'error');
+        }).then(function () {
+            setBusy(passwordForm, false, 'Update password');
+        });
+    });
+
+    // ---------- 设置：删除账号 ----------
+    deleteForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+        if (!deleteForm.checkValidity()) {
+            deleteForm.reportValidity();
+            return;
+        }
+        if (!window.confirm('Delete your account permanently? This cannot be undone.')) return;
+        const password = deleteForm.elements.password.value;
+        setBusy(deleteForm, true, 'Deleting…');
+        setStatus(deleteStatus, '', '');
+        MQA.deleteAccount(password).then(function () {
+            deleteForm.reset();
+            switchTab('login');
+            showAuth();
+            setStatus(loginStatus, 'Your account has been deleted.', 'info');
+        }).catch(function (error) {
+            setStatus(deleteStatus, describeError(error), 'error');
+            setBusy(deleteForm, false, 'Delete my account');
         });
     });
 

@@ -32,6 +32,9 @@ mqa-api Worker ──► D1: messages    联系表单留言
 | `POST`   | `/v1/auth/login`                                             | `{email, password}` → 登录，返回 `{user, token, expiresAt}`                                       |
 | `POST`   | `/v1/auth/logout`                                            | 退出当前登录（`Authorization: Bearer <token>`）                                                   |
 | `GET`    | `/v1/auth/me`                                                | 当前登录用户信息（`Authorization: Bearer <token>`）                                               |
+| `PATCH`  | `/v1/auth/me`                                                | `{name}` → 修改显示名称，返回 `{user}`                                                            |
+| `DELETE` | `/v1/auth/me`                                                | `{password}` → 验证密码后永久删除账号和所有会话                                                   |
+| `POST`   | `/v1/auth/change-password`                                   | `{currentPassword, newPassword}` → 修改密码，其他设备会被登出，当前会话保留                       |
 | `GET`    | `/v1/admin/overview`                                         | 管理员：留言总数 / 未读数 + 注册用户数 + 下载统计（`X-Admin-Token`）                              |
 | `GET`    | `/v1/admin/users?limit=50&offset=0`                          | 管理员：注册用户列表（`X-Admin-Token`）                                                           |
 | `GET`    | `/v1/admin/messages?status=all\|new\|read&limit=50&offset=0` | 管理员：留言列表（`X-Admin-Token`）                                                               |
@@ -50,6 +53,8 @@ mqa-api Worker ──► D1: messages    联系表单留言
 - 限流计数存在 `rate_limits` 表（固定时间窗），过期行会自动清理
 - 账号密码用 PBKDF2-SHA256（10 万次迭代 + 随机盐）哈希后存储，数据库里没有明文密码；任何接口响应都不会返回密码哈希
 - 登录会话是 32 字节随机 token，数据库只存 SHA-256 哈希，有效期 30 天；退出登录立即失效
+- 改密码 / 删账号都要先输入当前密码，输错同样计入 `LOGIN_FAIL_LIMIT` 限流；改密码后其他设备的会话立即失效
+- 账号设置接口允许的跨域方法包含 `PATCH` 和 `DELETE`，请求头允许 `authorization`
 - 登录失败同一 IP 在 `LOGIN_FAIL_WINDOW_MINUTES`（默认 15 分钟）内超过 `LOGIN_FAIL_LIMIT`（默认 10）次会被暂时锁住；邮箱不存在时也会跑一次哈希，避免通过响应时间判断邮箱是否注册
 - 同一 IP 每小时最多注册 `REGISTER_RATE_LIMIT_PER_HOUR`（默认 10）个账号
 - 所有响应带 `X-Content-Type-Options: nosniff` 和 `Cache-Control: no-store`

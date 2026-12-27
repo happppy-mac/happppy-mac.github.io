@@ -1509,3 +1509,97 @@ body {
         font-size: 15px;
     }
 }
+
+/* 账号设置卡片 */
+.settings-card {
+    margin-top: 20px;
+}
+
+.settings-heading {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.6px;
+    margin: 10px 0 22px;
+    color: #1d1d1f;
+}
+
+.settings-block {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.settings-subheading {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    color: #1d1d1f;
+}
+
+.settings-danger-title {
+    color: #d70015;
+}
+
+.settings-divider {
+    border: none;
+    border-top: 1px solid rgba(15, 23, 42, 0.07);
+    margin: 26px 0;
+}
+
+.settings-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.settings-row .form-status {
+    flex: 1 1 180px;
+    min-height: 1.4em;
+    margin: 0;
+}
+
+.settings-submit {
+    padding: 11px 24px;
+    font-size: 15px;
+}
+
+.settings-note {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: #6e6e73;
+}
+
+.settings-danger-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 11px 24px;
+    border-radius: 999px;
+    border: 1px solid rgba(215, 0, 21, 0.3);
+    background: #ffffff;
+    color: #d70015;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.settings-danger-btn:hover:not(:disabled) {
+    background: #d70015;
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 10px 20px -10px rgba(215, 0, 21, 0.7);
+}
+
+.settings-danger-btn:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+.settings-danger-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+}

@@ -233,6 +233,30 @@
         });
     }
 
+    // 修改显示名称：同时更新本地缓存的用户信息
+    function updateProfileName(name) {
+        return apiRequest('/v1/auth/me', { method: 'PATCH', auth: true, body: { name: name } }).then(function (data) {
+            const auth = getAuth();
+            if (auth) saveAuth({ token: auth.token, user: data.user, expiresAt: auth.expiresAt });
+            return data.user;
+        });
+    }
+
+    // 修改密码（成功后其他设备会被登出，当前会话保留）
+    function changePassword(currentPassword, newPassword) {
+        return apiRequest('/v1/auth/change-password', {
+            method: 'POST',
+            auth: true,
+            body: { currentPassword: currentPassword, newPassword: newPassword }
+        });
+    }
+
+    // 删除账号（需要密码确认），成功后清掉本地登录态
+    function deleteAccount(password) {
+        return apiRequest('/v1/auth/me', { method: 'DELETE', auth: true, body: { password: password } })
+            .then(function () { clearAuth(); });
+    }
+
     window.MQA = {
         escapeHtml: escapeHtml,
         formatInline: formatInline,
@@ -249,6 +273,9 @@
         register: register,
         login: login,
         logout: logout,
-        refreshSession: refreshSession
+        refreshSession: refreshSession,
+        updateProfileName: updateProfileName,
+        changePassword: changePassword,
+        deleteAccount: deleteAccount
     };
 })();

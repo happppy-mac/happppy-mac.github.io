@@ -21,10 +21,13 @@ import {
 	createUserSession,
 	deleteExpiredUserSessions,
 	deleteMessage,
+	deleteOtherUserSessions,
+	deleteUserAccount,
 	deleteUserSession,
 	downloadRateLimit,
 	ensureDevSchema,
 	findUserByEmail,
+	findUserById,
 	getDownload,
 	getRateCount,
 	incrementDownload,
@@ -38,6 +41,8 @@ import {
 	messageCounts,
 	registerRateLimit,
 	toPublicUser,
+	updateUserName,
+	updateUserPassword,
 	userCount,
 } from "./db.ts";
 
@@ -52,7 +57,7 @@ export default {
 			origin && isOriginAllowed(origin)
 				? {
 						"access-control-allow-origin": origin,
-						"access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+						"access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
 						"access-control-allow-headers": "content-type, authorization, x-admin-token",
 						"access-control-max-age": "86400",
 						vary: "Origin",
@@ -132,6 +137,15 @@ async function route(request: Request, method: string, path: string): Promise<Re
 	if (method === "GET" && path === "/v1/auth/me") {
 		const auth = await requireUser(request);
 		return json({ user: auth.user });
+	}
+	if (method === "PATCH" && path === "/v1/auth/me") {
+		return await updateDisplayName(request);
+	}
+	if (method === "DELETE" && path === "/v1/auth/me") {
+		return await deleteAccount(request);
+	}
+	if (method === "POST" && path === "/v1/auth/change-password") {
+		return await changePassword(request);
 	}
 
 	// Admin
@@ -387,4 +401,96 @@ async function loginUser(request: Request): Promise<Response> {
 
 	const session = await issueUserSession(user.id);
 	return json({ user: toPublicUser(user), token: session.token, expiresAt: session.expiresAt });
+}
+
+/** Shared throttle for endpoints that ask a signed-in user to re-enter their password. */
+async function checkPasswordThrottle(
+	request: Request,
+): Promise<{ ipHash: string; limit: number; windowMs: number }> {
+	const ipHash = await sha256Hex(`mqa-password:${clientIp(request)}`);
+	const limit = loginFailLimit();
+	const windowMs = loginFailWindowMs();
+	if ((await getRateCount("password-fail", ipHash, windowMs)) >= limit) {
+		throw new ApiError(
+			429,
+			"too_many_attempts",
+			"Too many failed attempts. Please try again later.",
+		);
+	}
+	return { ipHash, limit, windowMs };
+}
+
+async function verifySignedInUsersPassword(
+	userId: number,
+	password: string,
+	throttle: { ipHash: string; limit: number; windowMs: number },
+): Promise<boolean> {
+	const row = await findUserById(userId);
+	const valid = await verifyPassword(password, row ? row.password_hash : DUMMY_PASSWORD_HASH);
+	if (!row || !valid) {
+		await consumeRateLimit("password-fail", throttle.ipHash, throttle.limit, throttle.windowMs);
+		return false;
+	}
+	return true;
+}
+
+async function updateDisplayName(request: Request): Promise<Response> {
+	const auth = await requireUser(request);
+	const body = await readJson<unknown>(request);
+	const fields = isRecord(body) ? body : {};
+	const name = asString(fields.name, 60);
+	if (!name) {
+		throw new ApiError(400, "name_required", "Please enter your name");
+	}
+	const user = await updateUserName(auth.user.id, name);
+	if (!user) {
+		throw new ApiError(404, "user_not_found", "Account not found");
+	}
+	return json({ user });
+}
+
+async function changePassword(request: Request): Promise<Response> {
+	const auth = await requireUser(request);
+	const body = await readJson<unknown>(request);
+	const fields = isRecord(body) ? body : {};
+	const currentPassword = typeof fields.currentPassword === "string" ? fields.currentPassword : "";
+	const newPassword = typeof fields.newPassword === "string" ? fields.newPassword : "";
+
+	if (!currentPassword) {
+		throw new ApiError(400, "credentials_required", "Please enter your current password");
+	}
+	if (newPassword.length < 8) {
+		throw new ApiError(400, "password_too_short", "Password must be at least 8 characters");
+	}
+	if (newPassword.length > 128) {
+		throw new ApiError(400, "password_too_long", "Password is too long");
+	}
+
+	const throttle = await checkPasswordThrottle(request);
+	if (!(await verifySignedInUsersPassword(auth.user.id, currentPassword, throttle))) {
+		throw new ApiError(401, "invalid_credentials", "Current password is incorrect");
+	}
+
+	await updateUserPassword(auth.user.id, await hashPassword(newPassword));
+	// Sign out everywhere else; keep the session that made the change.
+	await deleteOtherUserSessions(auth.user.id, auth.sessionId);
+	return json({ ok: true });
+}
+
+async function deleteAccount(request: Request): Promise<Response> {
+	const auth = await requireUser(request);
+	const body = await readJson<unknown>(request);
+	const fields = isRecord(body) ? body : {};
+	const password = typeof fields.password === "string" ? fields.password : "";
+	if (!password) {
+		throw new ApiError(400, "credentials_required", "Please enter your password");
+	}
+
+	const throttle = await checkPasswordThrottle(request);
+	if (!(await verifySignedInUsersPassword(auth.user.id, password, throttle))) {
+		throw new ApiError(401, "invalid_credentials", "Password is incorrect");
+	}
+
+	await deleteUserAccount(auth.user.id);
+	return json({ ok: true });
 }

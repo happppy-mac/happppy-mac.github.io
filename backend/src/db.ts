@@ -251,6 +251,45 @@ export async function findUserByEmail(email: string): Promise<UserRow | null> {
 		.first<UserRow>();
 }
 
+export async function findUserById(id: number): Promise<UserRow | null> {
+	return await env.DB.prepare(
+		"SELECT id, email, name, password_hash, created_at FROM users WHERE id = ? LIMIT 1",
+	)
+		.bind(id)
+		.first<UserRow>();
+}
+
+export async function updateUserName(id: number, name: string): Promise<PublicUser | null> {
+	await env.DB.prepare("UPDATE users SET name = ? WHERE id = ?").bind(name, id).run();
+	const row = await env.DB.prepare("SELECT id, name, email, created_at FROM users WHERE id = ?")
+		.bind(id)
+		.first<Pick<UserRow, "id" | "name" | "email" | "created_at">>();
+	return row ? toPublicUser(row) : null;
+}
+
+export async function updateUserPassword(id: number, passwordHash: string): Promise<void> {
+	await env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?")
+		.bind(passwordHash, id)
+		.run();
+}
+
+/** Sign out every device except the current session (used after a password change). */
+export async function deleteOtherUserSessions(
+	userId: number,
+	keepSessionId: number,
+): Promise<void> {
+	await env.DB.prepare("DELETE FROM user_sessions WHERE user_id = ? AND id <> ?")
+		.bind(userId, keepSessionId)
+		.run();
+}
+
+export async function deleteUserAccount(userId: number): Promise<void> {
+	await env.DB.batch([
+		env.DB.prepare("DELETE FROM user_sessions WHERE user_id = ?").bind(userId),
+		env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId),
+	]);
+}
+
 export async function createUser(input: {
 	name: string;
 	email: string;

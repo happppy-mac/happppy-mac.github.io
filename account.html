@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=6">
+    <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -51,6 +51,63 @@
                     <button type="button" class="account-btn-ghost" id="logout-btn">Sign out</button>
                 </div>
                 <p class="account-hint">Your name and email are filled in automatically on the contact form.</p>
+            </div>
+
+            <!-- 设置 -->
+            <div class="account-card settings-card">
+                <span class="contact-eyebrow">SETTINGS</span>
+                <h2 class="settings-heading">Account settings</h2>
+
+                <!-- 显示名称 -->
+                <form id="name-form" class="settings-block" novalidate>
+                    <div class="form-field">
+                        <label for="settings-name">Display name</label>
+                        <input id="settings-name" name="name" type="text" autocomplete="name" required maxlength="60" placeholder="Your name">
+                    </div>
+                    <div class="settings-row">
+                        <button type="submit" class="form-submit settings-submit">Save name</button>
+                        <p class="form-status" id="name-status" role="status" aria-live="polite"></p>
+                    </div>
+                </form>
+
+                <hr class="settings-divider">
+
+                <!-- 修改密码 -->
+                <form id="password-form" class="settings-block" novalidate>
+                    <h3 class="settings-subheading">Change password</h3>
+                    <div class="form-field">
+                        <label for="settings-current-password">Current password</label>
+                        <input id="settings-current-password" name="currentPassword" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your current password">
+                    </div>
+                    <div class="form-field">
+                        <label for="settings-new-password">New password <span class="form-optional">at least 8 characters</span></label>
+                        <input id="settings-new-password" name="newPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Choose a new password">
+                    </div>
+                    <div class="form-field">
+                        <label for="settings-confirm-password">Confirm new password</label>
+                        <input id="settings-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Type it again">
+                    </div>
+                    <div class="settings-row">
+                        <button type="submit" class="form-submit settings-submit">Update password</button>
+                        <p class="form-status" id="password-status" role="status" aria-live="polite"></p>
+                    </div>
+                </form>
+
+                <hr class="settings-divider">
+
+                <!-- 删除账号 -->
+                <form id="delete-form" class="settings-block" novalidate>
+                    <h3 class="settings-subheading settings-danger-title">Delete account</h3>
+                    <p class="settings-note">This permanently removes your account and signs you out everywhere. Your messages and download stats are not affected.</p>
+                    <div class="form-field">
+                        <label for="settings-delete-password">Confirm with your password</label>
+                        <input id="settings-delete-password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your password">
+                    </div>
+                    <div class="settings-row">
+                        <button type="submit" class="settings-danger-btn">Delete my account</button>
+                        <p class="form-status" id="delete-status" role="status" aria-live="polite"></p>
+                    </div>
+                </form>
             </div>
         </section>
 
@@ -107,6 +164,6 @@
     <!-- 引入 JS -->
     <script src="script.js"></script>
     <script src="site-content.js"></script>
-    <script src="account.js?v=2"></script>
+    <script src="account.js?v=3"></script>
 </body>
 </html>
