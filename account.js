@@ -11,6 +11,8 @@
     const registerForm = document.getElementById('register-form');
     const loginStatus = document.getElementById('login-status');
     const registerStatus = document.getElementById('register-status');
+    const authTitle = document.getElementById('auth-title');
+    const authSubtitle = document.getElementById('auth-subtitle');
     const notice = document.getElementById('account-notice');
     const tabs = Array.prototype.slice.call(document.querySelectorAll('.auth-tabs button'));
     const profileAvatar = document.getElementById('profile-avatar');
@@ -38,6 +40,13 @@
         });
         loginForm.hidden = name !== 'login';
         registerForm.hidden = name !== 'register';
+        if (name === 'register') {
+            authTitle.textContent = 'Create your account.';
+            authSubtitle.textContent = 'Join MQA MacLite — it only takes a few seconds.';
+        } else {
+            authTitle.textContent = 'Welcome back.';
+            authSubtitle.textContent = 'Sign in to your MQA MacLite account.';
+        }
         setStatus(loginStatus, '', '');
         setStatus(registerStatus, '', '');
     }
