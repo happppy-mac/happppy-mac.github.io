@@ -85,54 +85,57 @@ curl -X POST http://localhost:5173/v1/admin/overview -H "x-admin-token: mqa-dev-
 
 ## 部署到 Cloudflare
 
-> 前提：这台电脑已经登录 Cloudflare（`cf auth login`），并且 `mqa-api-db` 这个 D1 数据库已创建。
-> 当前仓库还没有部署过这个 Worker，也没有创建过线上数据库。
+> 现状：已经部署上线，地址是 `https://mqa-api.mqa-malite.workers.dev`（Worker `mqa-api`，D1 数据库 `mqa-api-db` 已建表）。
+> 平时改了 `backend/` 里的代码，只需要 `cd backend && npm run dev` 本地测试，然后 `npm run deploy` 重新部署即可，
+> 不需要再建库、迁移或重新设置密钥。
+>
+> 下面是从零部署的完整步骤，留作记录或换账号时参考。
 
 1. 登录并创建 D1 数据库：
 
    ```bash
    cf auth login
    cf auth whoami
-   cf d1 create mqa-api-db
+   cf d1 create --name mqa-api-db
    ```
 
-   记下输出里的 database ID，在 `cloudflare.config.ts` 里改成：
-
-   ```ts
-   DB: bindings.d1({ id: "<DATABASE_ID>", name: "mqa-api-db" }),
-   ```
-
-2. 给线上数据库建表：
+   记下输出里的 `uuid`（database ID），给线上数据库建表：
 
    ```bash
-   cf d1 migrations apply <DATABASE_ID> --dir migrations --remote
+   cf d1 migrations apply <DATABASE_ID> --dir migrations
    ```
 
-3. 在 Cloudflare Dashboard → Workers & Pages → `mqa-api` → Settings → Variables and Secrets
-   添加一个 **Secret**：`ADMIN_TOKEN`，值用一段足够长的随机字符串，例如：
-
-   ```bash
-   openssl rand -hex 32
-   ```
-
-   不要把真实 token 写进仓库或发到聊天里。
-
-4. 部署：
+2. 生成管理员密钥并用 secrets 文件首次部署（`cf` 要求首次部署时一并带上密钥）：
 
    ```bash
    cd backend
-   npm run deploy
+   (umask 077; openssl rand -hex 32 > .admin-token)   # 本机保存一份，已被 .gitignore 忽略
+   (umask 077; printf 'ADMIN_TOKEN=%s\n' "$(cat .admin-token)" > /tmp/mqa-secrets.env)
+   cf deploy --secrets-file /tmp/mqa-secrets.env
+   rm -f /tmp/mqa-secrets.env
    ```
 
-   部署后会得到一个 `https://mqa-api.<你的子域>.workers.dev` 地址，先验证：
+   不要把真实 token 写进仓库或发到聊天里。之后在 Cloudflare Dashboard →
+   Workers & Pages → `mqa-api` → Settings → Variables and Secrets 可以查看 / 修改这个 Secret。
+
+3. 部署后会得到一个 `https://mqa-api.<你的子域>.workers.dev` 地址，先验证：
 
    ```bash
    curl https://mqa-api.<你的子域>.workers.dev/v1/health
    # {"ok":true,"service":"mqa-api","time":"..."}
    ```
 
-5. 打开根目录 `site-content.js`，把 `API_BASE` 改成这个地址（末尾不要加 `/`），提交推送后
+4. 打开根目录 `site-content.js`，把 `API_BASE` 改成这个地址（末尾不要加 `/`），提交推送后
    GitHub Pages 自动更新，联系表单和下载统计就接上后端了。
+
+5. 以后更新代码只需要重新构建并部署（密钥已经在 Cloudflare 上，不用再传）：
+
+   ```bash
+   cd backend
+   npm run deploy
+   ```
+
+   如果以后改了数据库表结构，再执行一次 `cf d1 migrations apply <DATABASE_ID> --dir migrations`。
 
 如果 `API_BASE` 留空：联系表单会自动改成打开邮件客户端发送，下载统计直接跳过，页面其余功能不受影响。
 

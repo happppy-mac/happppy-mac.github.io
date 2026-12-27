@@ -8,3 +8,6 @@ dist/
 !.env.example
 *.log
 .DS_Store
+
+# Local copy of the production ADMIN_TOKEN (never commit)
+.admin-token

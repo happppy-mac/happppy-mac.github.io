@@ -3,7 +3,7 @@
     // 后端 API 地址（见 backend/ 目录，部署到 Cloudflare Workers 后填在这里）。
     // 留空表示未启用后端：联系表单会自动改用邮件发送，下载统计直接跳过。
     // 例如：'https://mqa-api.your-subdomain.workers.dev'
-    const API_BASE = '';
+    const API_BASE = 'https://mqa-api.mqa-malite.workers.dev';
 
     function apiUrl(path) {
         return API_BASE.replace(/\/+$/, '') + path;
