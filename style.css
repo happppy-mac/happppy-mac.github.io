@@ -1280,9 +1280,10 @@ body {
 
 /* ===== 14. 账号页面 ===== */
 .account-container {
-    max-width: 980px;
+    /* 不再居中限宽：登录后的边栏直接贴近页面左侧（未登录卡片由 #auth-view 自己居中） */
+    max-width: none;
     margin: 56px auto 110px;
-    padding: 0 20px;
+    padding: 0 clamp(20px, 4vw, 72px);
     position: relative;
     z-index: 10;
 }
@@ -1598,6 +1599,7 @@ body {
 
 /* ---------- 已登录：右侧设置内容（无卡片，直接放在背景上） ---------- */
 .settings-card {
+    max-width: 780px;
     min-height: 500px;
     padding: 10px 0 0 48px;
     background: none;
