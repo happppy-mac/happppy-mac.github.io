@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
@@ -63,6 +63,15 @@
                 return;
             }
 
+            // 点击 GET 时顺便上报一次下载（后端未配置时自动跳过，不影响下载）
+            root.addEventListener('click', function (event) {
+                const target = event.target;
+                const btn = target && target.closest ? target.closest('[data-download-slug]') : null;
+                if (btn && MQA.trackDownload) {
+                    MQA.trackDownload(btn.getAttribute('data-download-slug'));
+                }
+            });
+
             MQA.loadApps().then(function (apps) {
                 const app = apps.find(function (item) { return item.slug === slug; });
                 if (!app) {
@@ -83,7 +92,7 @@
                     : '<span class="app-icon-placeholder">' + esc((app.name || '?').charAt(0).toUpperCase()) + '</span>';
 
                 const getBtn = app.file
-                    ? '<a href="' + esc(MQA.resolveUrl(app.file)) + '" class="app-btn get-btn-large" download>GET</a>'
+                    ? '<a href="' + esc(MQA.resolveUrl(app.file)) + '" class="app-btn get-btn-large" data-download-slug="' + esc(app.slug) + '" download>GET</a>'
                     : '';
 
                 const specs = [

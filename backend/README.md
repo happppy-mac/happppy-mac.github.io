@@ -1,0 +1,141 @@
+# MQA MacLite 后端（mqa-api）
+
+网站是纯静态页面（GitHub Pages），这个目录是它的后端 API：
+一个跑在 Cloudflare Workers 上的小服务，数据存在 Cloudflare D1（SQLite）。
+
+```
+浏览器 (happppy-mac.github.io)
+   │  fetch
+   ▼
+mqa-api Worker ──► D1: messages    联系表单留言
+   │              └─ app_stats      软件下载次数
+   └─ ADMIN_TOKEN（secret，只用于管理接口）
+```
+
+目前提供：
+
+- 联系表单收件（带校验、蜜罐防机器人、按 IP 限流）
+- 软件下载次数统计
+- 管理员查看 / 标记已读 / 删除留言
+
+## 接口
+
+| 方法     | 路径                                                         | 说明                                                                                        |
+| -------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `GET`    | `/v1/health`                                                 | 健康检查                                                                                    |
+| `POST`   | `/v1/contact`                                                | `{name, email, subject?, message, website?}` → 保存留言（`website` 是蜜罐字段，正常人留空） |
+| `POST`   | `/v1/apps/:slug/download`                                    | 下载次数 +1 → `{slug, downloads}`                                                           |
+| `GET`    | `/v1/apps/:slug/stats`                                       | 单个软件下载次数                                                                            |
+| `GET`    | `/v1/apps/stats`                                             | 所有软件下载次数                                                                            |
+| `GET`    | `/v1/admin/overview`                                         | 管理员：留言总数 / 未读数 + 下载统计（`X-Admin-Token`）                                     |
+| `GET`    | `/v1/admin/messages?status=all\|new\|read&limit=50&offset=0` | 管理员：留言列表（`X-Admin-Token`）                                                         |
+| `POST`   | `/v1/admin/messages/:id/read`                                | 管理员：标记为已读（`X-Admin-Token`）                                                       |
+| `DELETE` | `/v1/admin/messages/:id`                                     | 管理员：删除留言（`X-Admin-Token`）                                                         |
+
+错误统一返回 `{ "error": { "code": "...", "message": "..." } }`，`message` 可以直接显示给用户。
+
+安全与限制：
+
+- 只允许 `ALLOWED_ORIGINS` 里的网站跨域调用（默认 `https://happppy-mac.github.io`；本地开发时放行 `http://localhost:*` 和 `http://127.0.0.1:*`）
+- 同一 IP 每小时最多提交 `CONTACT_RATE_LIMIT_PER_HOUR`（默认 5）条留言；IP 只存 SHA-256 哈希，不存明文
+- 请求体上限 32 KB，字段长度都有上限
+- 管理接口用 `X-Admin-Token` 请求头，比较时做了哈希 + 恒定时间比较
+
+## 本地开发
+
+```bash
+cd backend
+npm install
+cp .dev.vars.example .dev.vars   # 里面是本地用的假 ADMIN_TOKEN，可按需改
+npm run dev
+```
+
+开发模式会自动在本地模拟的 D1 里建表，不需要手动迁移。
+把 `cf dev` 输出的地址（通常是 `http://localhost:5173`）填到根目录 `site-content.js` 顶部的
+`API_BASE`，再访问本地网站就能联调（记得用 `python3 -m http.server` 起静态站点）。
+
+```bash
+npm test          # 本地 Workers 运行时里的接口测试
+npm run typecheck
+npm run check
+```
+
+手动试一下：
+
+```bash
+curl http://localhost:5173/v1/health
+curl -X POST http://localhost:5173/v1/admin/overview -H "x-admin-token: mqa-dev-admin-token"
+```
+
+## 部署到 Cloudflare
+
+> 前提：这台电脑已经登录 Cloudflare（`cf auth login`），并且 `mqa-api-db` 这个 D1 数据库已创建。
+> 当前仓库还没有部署过这个 Worker，也没有创建过线上数据库。
+
+1. 登录并创建 D1 数据库：
+
+   ```bash
+   cf auth login
+   cf auth whoami
+   cf d1 create mqa-api-db
+   ```
+
+   记下输出里的 database ID，在 `cloudflare.config.ts` 里改成：
+
+   ```ts
+   DB: bindings.d1({ id: "<DATABASE_ID>", name: "mqa-api-db" }),
+   ```
+
+2. 给线上数据库建表：
+
+   ```bash
+   cf d1 migrations apply <DATABASE_ID> --dir migrations --remote
+   ```
+
+3. 在 Cloudflare Dashboard → Workers & Pages → `mqa-api` → Settings → Variables and Secrets
+   添加一个 **Secret**：`ADMIN_TOKEN`，值用一段足够长的随机字符串，例如：
+
+   ```bash
+   openssl rand -hex 32
+   ```
+
+   不要把真实 token 写进仓库或发到聊天里。
+
+4. 部署：
+
+   ```bash
+   cd backend
+   npm run deploy
+   ```
+
+   部署后会得到一个 `https://mqa-api.<你的子域>.workers.dev` 地址，先验证：
+
+   ```bash
+   curl https://mqa-api.<你的子域>.workers.dev/v1/health
+   # {"ok":true,"service":"mqa-api","time":"..."}
+   ```
+
+5. 打开根目录 `site-content.js`，把 `API_BASE` 改成这个地址（末尾不要加 `/`），提交推送后
+   GitHub Pages 自动更新，联系表单和下载统计就接上后端了。
+
+如果 `API_BASE` 留空：联系表单会自动改成打开邮件客户端发送，下载统计直接跳过，页面其余功能不受影响。
+
+## 目录
+
+```
+backend/
+├─ cloudflare.config.ts   Worker、D1、环境变量与 secret 声明
+├─ migrations/0001_init.sql
+├─ src/
+│  ├─ index.ts            路由 + 各接口实现
+│  ├─ db.ts               D1 查询、本地自动建表
+│  ├─ auth.ts             管理员校验、SHA-256
+│  ├─ http.ts             JSON / 错误 / 输入清洗
+│  ├─ schema.ts / vite-env.d.ts
+└─ test/index.test.ts     接口测试
+```
+
+## 数据表
+
+- `messages`：联系表单留言（`name, email, subject, message, ip_hash, status, created_at`）
+- `app_stats`：每个软件一行（`slug, downloads, updated_at`）

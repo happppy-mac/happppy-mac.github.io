@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
     
@@ -64,9 +64,9 @@
         </div>
 
         <div class="app-grid">
-            
+
             <!-- 第一张卡片（真实应用） -->
-            <div class="app-card">
+            <article class="app-card">
                 <!-- 左侧链接区（包含图标和文字） -->
                 <a href="autoclicker.html" class="app-card-link">
                     <div class="app-icon-wrapper">
@@ -74,38 +74,45 @@
                     </div>
                     <div class="app-info">
                         <h3>IYM Autoclicker</h3>
-                        <p>Automation · Lightweight</p>
+                        <p class="app-tagline">Lightweight automation tool for macOS</p>
+                        <div class="app-meta">
+                            <span class="app-chip app-chip-accent">Automation</span>
+                            <span class="app-chip">4.4 MB</span>
+                        </div>
                     </div>
                 </a>
                 <!-- 右侧 GET 按钮 -->
-                <a href="IYM-AutoClicker.zip" class="app-btn" download>GET</a>
-            </div>
+                <a href="IYM-AutoClicker.zip" class="app-btn" data-download-slug="iym-autoclicker" download>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M5 20h14"/></svg>
+                    <span>GET</span>
+                </a>
+            </article>
 
             <!-- 第二张占位卡片 -->
-            <div class="app-card placeholder-card">
+            <article class="app-card placeholder-card">
                 <div class="app-card-link">
                     <div class="app-icon-wrapper placeholder-icon">
                         <span>?</span>
                     </div>
                     <div class="app-info">
                         <h3>Coming Soon</h3>
-                        <p>More tools are on the way</p>
+                        <p class="app-tagline">More tools are on the way</p>
                     </div>
                 </div>
-            </div>
+            </article>
 
             <!-- 第三张占位卡片 -->
-            <div class="app-card placeholder-card">
-                <div class="app-card-link">
+            <article class="app-card placeholder-card">
+                <a href="contact.html" class="app-card-link">
                     <div class="app-icon-wrapper placeholder-icon">
                         <span>+</span>
                     </div>
                     <div class="app-info">
                         <h3>Your App Here</h3>
-                        <p>Submit your app to MQA</p>
+                        <p class="app-tagline">Submit your app to MQA</p>
                     </div>
-                </div>
-            </div>
+                </a>
+            </article>
 
         </div>
 
@@ -126,41 +133,63 @@
             const countEl = document.querySelector('.app-count');
             if (!grid || !window.MQA) return;
 
+            const GET_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M5 20h14"/></svg>';
+
             MQA.loadApps().then(function (apps) {
                 if (!apps.length) return; // 没有数据时保留页面里写死的静态内容
                 const esc = MQA.escapeHtml;
 
                 grid.innerHTML = apps.map(function (app) {
                     const icon = app.icon
-                        ? '<img src="' + esc(MQA.resolveUrl(app.icon)) + '" alt="' + esc(app.name) + ' Icon">'
+                        ? '<img src="' + esc(MQA.resolveUrl(app.icon)) + '" alt="' + esc(app.name) + ' Icon" loading="lazy">'
                         : '<span class="app-icon-placeholder">' + esc((app.name || '?').charAt(0).toUpperCase()) + '</span>';
-                    const sub = [app.category, app.tagline].filter(Boolean).join(' · ');
-                    return '<div class="app-card">' +
+
+                    let chips = '';
+                    if (app.category) chips += '<span class="app-chip app-chip-accent">' + esc(app.category) + '</span>';
+                    if (app.size) chips += '<span class="app-chip">' + esc(app.size) + '</span>';
+                    if (app.version) chips += '<span class="app-chip">v' + esc(app.version) + '</span>';
+
+                    return '<article class="app-card">' +
                         '<a href="app.html?slug=' + encodeURIComponent(app.slug) + '" class="app-card-link">' +
                             '<div class="app-icon-wrapper">' + icon + '</div>' +
-                            '<div class="app-info"><h3>' + esc(app.name) + '</h3><p>' + esc(sub) + '</p></div>' +
+                            '<div class="app-info">' +
+                                '<h3>' + esc(app.name) + '</h3>' +
+                                (app.tagline ? '<p class="app-tagline">' + esc(app.tagline) + '</p>' : '') +
+                                (chips ? '<div class="app-meta">' + chips + '</div>' : '') +
+                            '</div>' +
                         '</a>' +
-                        (app.file ? '<a href="' + esc(MQA.resolveUrl(app.file)) + '" class="app-btn" download>GET</a>' : '') +
-                    '</div>';
+                        (app.file
+                            ? '<a href="' + esc(MQA.resolveUrl(app.file)) + '" class="app-btn" data-download-slug="' + esc(app.slug) + '" download>' + GET_ICON + '<span>GET</span></a>'
+                            : '') +
+                    '</article>';
                 }).join('') +
-                '<div class="app-card placeholder-card">' +
+                '<article class="app-card placeholder-card">' +
                     '<div class="app-card-link">' +
                         '<div class="app-icon-wrapper placeholder-icon"><span>?</span></div>' +
-                        '<div class="app-info"><h3>Coming Soon</h3><p>More tools are on the way</p></div>' +
+                        '<div class="app-info"><h3>Coming Soon</h3><p class="app-tagline">More tools are on the way</p></div>' +
                     '</div>' +
-                '</div>' +
-                '<div class="app-card placeholder-card">' +
-                    '<div class="app-card-link">' +
+                '</article>' +
+                '<article class="app-card placeholder-card">' +
+                    '<a href="contact.html" class="app-card-link">' +
                         '<div class="app-icon-wrapper placeholder-icon"><span>+</span></div>' +
-                        '<div class="app-info"><h3>Your App Here</h3><p>Submit your app to MQA</p></div>' +
-                    '</div>' +
-                '</div>';
+                        '<div class="app-info"><h3>Your App Here</h3><p class="app-tagline">Submit your app to MQA</p></div>' +
+                    '</a>' +
+                '</article>';
 
                 if (countEl) {
                     countEl.textContent = apps.length + (apps.length === 1 ? ' App Available' : ' Apps Available');
                 }
             }).catch(function (err) {
                 console.error(err); // 加载失败时保留静态兜底内容
+            });
+
+            // 点击 GET 时顺便上报一次下载（后端未配置时自动跳过，不影响下载）
+            grid.addEventListener('click', function (event) {
+                const target = event.target;
+                const btn = target && target.closest ? target.closest('[data-download-slug]') : null;
+                if (btn && window.MQA && MQA.trackDownload) {
+                    MQA.trackDownload(btn.getAttribute('data-download-slug'));
+                }
             });
         })();
     </script>

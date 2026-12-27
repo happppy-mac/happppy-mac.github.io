@@ -1,7 +1,8 @@
 # MQA MacLite
 
-纯静态网站，托管在 Cloudflare Pages（连接 GitHub 仓库自动部署）。
+纯静态网站，托管在 GitHub Pages（仓库 `happppy-mac/happppy-mac.github.io`），推送后自动部署。
 软件列表和详情页从 `content/apps.json` 读取，通过 Pages CMS 在网页后台编辑，不需要改代码。
+后端 API 在 `backend/` 目录（Cloudflare Workers + D1），负责联系表单收件和下载次数统计，详见 [backend/README.md](backend/README.md)。
 
 ## 目录结构
 
@@ -9,13 +10,14 @@
 index.html            首页
 software.html         Apps 列表页（读取 content/apps.json 自动渲染）
 app.html              通用软件详情页（app.html?slug=xxx）
-contact.html          联系页（表单由朋友那边托管并连接 Supabase，不在本仓库）
+contact.html          联系页（含留言表单，后端未配置时自动改用邮件发送）
 style.css / script.js 样式与背景特效
-site-content.js       读取 content/apps.json + Markdown 渲染
+site-content.js       读取 content/apps.json + Markdown 渲染 + 后端 API 地址（API_BASE）
 content/apps.json     所有软件的信息（名称、简介、图标、截图、安装包、详细介绍）
 uploads/images/       Pages CMS 上传的图标和截图
 uploads/files/        Pages CMS 上传的安装包
 .pages.yml            Pages CMS 配置
+backend/              后端 API（Cloudflare Worker + D1），部署和接口说明见 backend/README.md
 ```
 
 ## 一次性部署步骤
@@ -41,6 +43,11 @@ uploads/files/        Pages CMS 上传的安装包
    - **发布到网站**：打开开关后网站才会显示
    - **详细介绍**：所见即所得编辑器（支持标题、列表、粗体、引用），也可切到源码模式写 Markdown
 3. 点保存 → Pages CMS 会提交到 GitHub → Cloudflare Pages 自动重新部署（约 1 分钟生效）。
+
+## 后端（可选）
+
+`backend/` 是 Cloudflare Worker，提供联系表单收件和下载次数统计。部署步骤见 [backend/README.md](backend/README.md)；
+部署完把 Worker 地址填到 `site-content.js` 的 `API_BASE` 即可。没填也不会报错，网站照常工作。
 
 ## 本地预览
 

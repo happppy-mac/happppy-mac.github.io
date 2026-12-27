@@ -370,120 +370,337 @@ body {
 .section-header-row {
     display: flex;
     justify-content: space-between;
-    align-items: baseline;
-    max-width: 760px;
-    margin: 40px auto 20px auto;
-    padding: 0 10px;
+    align-items: center;
+    max-width: 860px;
+    margin: 48px auto 20px auto;
+    padding: 0 4px;
 }
 
 .section-title {
     font-size: 24px;
     font-weight: 700;
-    margin-bottom: 24px;
+    letter-spacing: -0.5px;
+    margin: 0;
     color: #1d1d1f;
 }
 
 .app-count {
-    font-size: 14px;
-    color: #86868b;
+    font-size: 13px;
+    font-weight: 600;
+    color: #6e6e73;
+    background: rgba(15, 23, 42, 0.05);
+    padding: 5px 12px;
+    border-radius: 999px;
+    white-space: nowrap;
 }
 
-/* 软件列表：单列排布，居中 */
+/* 软件列表：两列卡片网格 */
 .app-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    max-width: 760px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    max-width: 860px;
     margin: 0 auto;
 }
 
-/* 卡片本体 */
+/* 卡片本体：毛玻璃 + 柔和投影 */
 .app-card {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
     display: flex;
-    flex-direction: row;
     align-items: center;
-    justify-content: space-between;
-    background: #ffffff;
-    height: 104px;
-    padding: 0 30px;
-    border-radius: 20px;
-    box-shadow: none;
-    border: 1px solid rgba(0, 0, 0, 0.05);
+    gap: 16px;
+    min-height: 116px;
+    padding: 20px 22px;
+    border-radius: 24px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.76) 100%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow:
+        0 0 0 1px rgba(15, 23, 42, 0.05),
+        0 1px 2px rgba(15, 23, 42, 0.04),
+        0 14px 30px -16px rgba(15, 23, 42, 0.22);
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s ease;
 }
 
-/* 左侧链接区：图标 + 文字 */
+/* 左上角高光，hover 时浮现 */
+.app-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(120% 150% at 0% 0%, rgba(0, 113, 227, 0.12), rgba(0, 113, 227, 0) 55%);
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    pointer-events: none;
+}
+
+.app-card:hover {
+    transform: translateY(-4px);
+    box-shadow:
+        0 0 0 1px rgba(0, 113, 227, 0.2),
+        0 2px 4px rgba(15, 23, 42, 0.04),
+        0 24px 44px -20px rgba(0, 113, 227, 0.42);
+}
+
+.app-card:hover::before {
+    opacity: 1;
+}
+
+.app-card:has(.app-card-link:focus-visible) {
+    outline: 2px solid #0071e3;
+    outline-offset: 3px;
+}
+
+/* 整张卡片可点击（GET 按钮除外） */
 .app-card-link {
     display: flex;
     align-items: center;
+    gap: 16px;
+    flex: 1 1 auto;
+    min-width: 0;
     text-decoration: none;
     color: inherit;
-    flex-grow: 1;
 }
 
-/* 图标固定大小 */
+.app-card-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+}
+
+.app-card-link:focus-visible {
+    outline: none;
+}
+
+/* 图标：图标自带透明圆角，直接用 drop-shadow 贴合轮廓 */
 .app-icon-wrapper {
-    width: 64px;
-    height: 64px;
-    border-radius: 14px;
-    overflow: hidden;
+    width: 76px;
+    height: 76px;
     flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .app-icon-wrapper img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
+    display: block;
+    filter: drop-shadow(0 6px 10px rgba(15, 23, 42, 0.22)) drop-shadow(0 1px 2px rgba(15, 23, 42, 0.12));
 }
 
-/* 占位卡片图标 */
+.app-card:hover .app-icon-wrapper {
+    transform: translateY(-1px) scale(1.06) rotate(-3deg);
+}
+
+/* 文字区 */
+.app-info {
+    min-width: 0;
+    flex: 1 1 auto;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.app-info h3 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+    color: #1d1d1f;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.app-tagline {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: #6e6e73;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.app-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+}
+
+.app-chip {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1.3;
+    padding: 3px 9px;
+    border-radius: 999px;
+    color: #6e6e73;
+    background: rgba(15, 23, 42, 0.05);
+    white-space: nowrap;
+}
+
+.app-chip-accent {
+    color: #0071e3;
+    background: rgba(0, 113, 227, 0.09);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+/* GET 按钮 */
+.app-btn {
+    position: relative;
+    z-index: 2;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 9px 18px;
+    border-radius: 999px;
+    background: #0071e3;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-decoration: none;
+    box-shadow: 0 8px 16px -8px rgba(0, 113, 227, 0.75);
+    transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.app-btn svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+}
+
+.app-btn:hover {
+    background: #0077ed;
+    transform: translateY(-1px) scale(1.04);
+    box-shadow: 0 10px 20px -8px rgba(0, 113, 227, 0.9);
+}
+
+.app-btn:active {
+    transform: scale(0.97);
+}
+
+/* 占位卡片 */
+.placeholder-card {
+    background: rgba(255, 255, 255, 0.42);
+    border: 1.5px dashed rgba(15, 23, 42, 0.14);
+    box-shadow: none;
+}
+
+.placeholder-card::before {
+    display: none;
+}
+
+.placeholder-card:hover {
+    background: rgba(255, 255, 255, 0.72);
+    border-color: rgba(0, 113, 227, 0.35);
+    box-shadow: 0 20px 36px -22px rgba(0, 113, 227, 0.35);
+}
+
+.placeholder-card:hover .app-icon-wrapper {
+    transform: none;
+}
+
+.placeholder-card .app-info h3 {
+    color: #6e6e73;
+}
+
 .placeholder-icon {
-    background: #f5f5f7;
+    width: 64px;
+    height: 64px;
+    margin: 6px;
+    border-radius: 18px;
+    background: linear-gradient(150deg, #f5f5f7 0%, #e6e6eb 100%);
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.05);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 28px;
-    color: #d1d1d6;
+    font-weight: 600;
+    color: #a1a1a6;
+    transition: color 0.3s ease, background 0.3s ease;
 }
 
-/* 文字固定左对齐 */
-.app-info {
-    margin-left: 20px;
-    text-align: left;
-}
-
-.app-info h3 {
-    margin: 0 0 4px 0;
-    font-size: 18px;
-    font-weight: 700;
-    color: #1d1d1f;
-}
-
-.app-info p {
-    margin: 0;
-    font-size: 14px;
-    color: #86868b;
-}
-
-/* GET 按钮固定右侧 */
-.app-btn {
-    background: #f5f5f7;
+.placeholder-card:hover .placeholder-icon {
     color: #0071e3;
-    font-size: 14px;
-    font-weight: 700;
-    padding: 8px 24px;
-    border-radius: 99px;
-    text-decoration: none;
-    flex-shrink: 0;
-    margin-left: 20px;
+    background: linear-gradient(150deg, #eef5ff 0%, #dbe9ff 100%);
 }
 
-.placeholder-card {
-    opacity: 0.6;
-    transition: opacity 0.3s ease;
+/* 只剩一张占位卡片时铺满整行，避免网格留空 */
+.app-grid > .placeholder-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
 }
 
-.placeholder-card:hover {
-    opacity: 1;
+@media (max-width: 720px) {
+    .app-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+    .app-grid > .placeholder-card:last-child:nth-child(odd) {
+        grid-column: auto;
+    }
+    .app-card {
+        min-height: 100px;
+        padding: 18px;
+        gap: 14px;
+        border-radius: 22px;
+    }
+    .app-card-link {
+        gap: 14px;
+    }
+    .app-icon-wrapper {
+        width: 64px;
+        height: 64px;
+    }
+    .placeholder-icon {
+        width: 54px;
+        height: 54px;
+        margin: 5px;
+        border-radius: 15px;
+        font-size: 24px;
+    }
+    .section-header-row {
+        margin: 36px auto 16px auto;
+    }
+}
+
+@media (max-width: 400px) {
+    .app-card {
+        padding: 16px;
+        gap: 12px;
+    }
+    .app-card-link {
+        gap: 12px;
+    }
+    .app-icon-wrapper {
+        width: 56px;
+        height: 56px;
+    }
+    .app-btn {
+        padding: 8px 14px;
+        font-size: 12px;
+    }
+    .app-btn svg {
+        display: none;
+    }
 }
 
 /* 底部开发者寄语 */
@@ -771,8 +988,153 @@ body {
     margin-bottom: 0;
 }
 
+/* 留言表单 */
+.contact-form-section {
+    margin-top: 70px;
+}
+
+.contact-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.78) 100%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 24px;
+    padding: 28px;
+    text-align: left;
+    box-shadow:
+        0 0 0 1px rgba(15, 23, 42, 0.05),
+        0 1px 2px rgba(15, 23, 42, 0.04),
+        0 14px 30px -16px rgba(15, 23, 42, 0.22);
+}
+
+.form-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.form-field label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #1d1d1f;
+    letter-spacing: 0.01em;
+}
+
+.form-optional {
+    font-weight: 500;
+    color: #86868b;
+    margin-left: 4px;
+}
+
+.form-field input,
+.form-field textarea {
+    width: 100%;
+    font: inherit;
+    font-size: 15px;
+    color: #1d1d1f;
+    background: rgba(245, 245, 247, 0.8);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 14px;
+    padding: 12px 14px;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.form-field textarea {
+    resize: vertical;
+    min-height: 130px;
+    line-height: 1.55;
+}
+
+.form-field input::placeholder,
+.form-field textarea::placeholder {
+    color: #a1a1a6;
+}
+
+.form-field input:focus,
+.form-field textarea:focus {
+    background: #ffffff;
+    border-color: rgba(0, 113, 227, 0.55);
+    box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.12);
+}
+
+.form-honeypot {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+.form-footer {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+}
+
+.form-submit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 28px;
+    border: none;
+    border-radius: 999px;
+    background: #0071e3;
+    color: #ffffff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 10px 20px -10px rgba(0, 113, 227, 0.8);
+    transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.form-submit:hover:not(:disabled) {
+    background: #0077ed;
+    transform: translateY(-1px);
+    box-shadow: 0 12px 22px -10px rgba(0, 113, 227, 0.9);
+}
+
+.form-submit:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+.form-submit:disabled {
+    opacity: 0.65;
+    cursor: default;
+}
+
+.form-status {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #6e6e73;
+    flex: 1 1 200px;
+    min-height: 1.5em;
+}
+
+.form-status.is-success { color: #1a7f37; }
+.form-status.is-error { color: #d70015; }
+.form-status.is-info { color: #0071e3; }
+
 @media (max-width: 640px) {
     .contact-title { font-size: 40px; }
+    .form-row { grid-template-columns: 1fr; }
+    .contact-form { padding: 22px; }
 }
 
 /* ===== 12. 数据驱动详情页 / 通用组件 ===== */
@@ -782,10 +1144,12 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #f5f5f7;
+    border-radius: 18px;
+    background: linear-gradient(150deg, #f5f5f7 0%, #e6e6eb 100%);
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.05);
     font-size: 28px;
     font-weight: 700;
-    color: #d1d1d6;
+    color: #a1a1a6;
 }
 
 .app-specs {

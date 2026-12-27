@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
@@ -89,6 +89,40 @@
             </a>
         </div>
 
+        <!-- 留言表单：后端已配置时直接提交到 backend/，否则自动改用邮件发送 -->
+        <section class="contact-form-section" aria-labelledby="contact-form-title">
+            <h2 class="help-title" id="contact-form-title">Send a message</h2>
+            <form class="contact-form" id="contact-form" novalidate>
+                <div class="form-row">
+                    <div class="form-field">
+                        <label for="cf-name">Name</label>
+                        <input id="cf-name" name="name" type="text" autocomplete="name" required maxlength="80" placeholder="Your name">
+                    </div>
+                    <div class="form-field">
+                        <label for="cf-email">Email</label>
+                        <input id="cf-email" name="email" type="email" autocomplete="email" required maxlength="160" placeholder="you@example.com">
+                    </div>
+                </div>
+                <div class="form-field">
+                    <label for="cf-subject">Subject <span class="form-optional">optional</span></label>
+                    <input id="cf-subject" name="subject" type="text" maxlength="120" placeholder="Bug report, feature idea, partnership…">
+                </div>
+                <div class="form-field">
+                    <label for="cf-message">Message</label>
+                    <textarea id="cf-message" name="message" rows="5" required maxlength="5000" placeholder="Tell me what happened or what you'd like to see…"></textarea>
+                </div>
+                <!-- 蜜罐字段：正常用户看不到，填写了说明是机器人 -->
+                <div class="form-honeypot" aria-hidden="true">
+                    <label for="cf-website">Website</label>
+                    <input id="cf-website" name="website" type="text" tabindex="-1" autocomplete="off">
+                </div>
+                <div class="form-footer">
+                    <button type="submit" class="form-submit">Send message</button>
+                    <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
+                </div>
+            </form>
+        </section>
+
         <!-- 可以找我做什么 -->
         <section class="help-section">
             <h2 class="help-title">What can I help with?</h2>
@@ -101,7 +135,71 @@
 
     <!-- 引入 JS (用于触发背景特效) -->
     <script src="script.js"></script>
+    <script src="site-content.js"></script>
     <script>
+        // 联系表单
+        (function () {
+            const form = document.getElementById('contact-form');
+            const statusEl = document.getElementById('form-status');
+            const submitBtn = form ? form.querySelector('.form-submit') : null;
+            if (!form || !statusEl || !submitBtn || !window.MQA) return;
+
+            function setStatus(text, type) {
+                statusEl.textContent = text;
+                statusEl.className = 'form-status' + (type ? ' is-' + type : '');
+            }
+
+            function setBusy(busy) {
+                submitBtn.disabled = busy;
+                submitBtn.textContent = busy ? 'Sending…' : 'Send message';
+            }
+
+            function openMailFallback(payload) {
+                const subject = payload.subject || 'Hello MQA MacLite';
+                const body = payload.message + '\n\n— ' + payload.name + ' (' + payload.email + ')';
+                window.location.href = 'mailto:maxtt.q@icloud.com?subject=' +
+                    encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+                setStatus('Opening your email app…', 'info');
+            }
+
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+
+                if (!form.checkValidity()) {
+                    form.reportValidity();
+                    return;
+                }
+
+                const payload = {
+                    name: form.elements.name.value.trim(),
+                    email: form.elements.email.value.trim(),
+                    subject: form.elements.subject.value.trim(),
+                    message: form.elements.message.value.trim(),
+                    website: form.elements.website.value
+                };
+
+                if (!MQA.apiEnabled()) {
+                    openMailFallback(payload);
+                    return;
+                }
+
+                setBusy(true);
+                setStatus('', '');
+                MQA.sendContact(payload).then(function () {
+                    form.reset();
+                    setStatus('Thanks! Your message has been sent. I usually reply within 1–2 days.', 'success');
+                }).catch(function (error) {
+                    if (error && error.status && error.status !== 404 && error.status !== 503) {
+                        setStatus(error.message || 'Something went wrong. Please try again.', 'error');
+                    } else {
+                        openMailFallback(payload);
+                    }
+                }).then(function () {
+                    setBusy(false);
+                });
+            });
+        })();
+
         (function () {
             const btn = document.querySelector('.contact-copy');
             if (!btn) return;

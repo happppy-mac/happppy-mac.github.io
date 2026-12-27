@@ -1,5 +1,18 @@
 // 共用的内容加载与渲染工具（所有页面引入，无需构建工具）
 (function () {
+    // 后端 API 地址（见 backend/ 目录，部署到 Cloudflare Workers 后填在这里）。
+    // 留空表示未启用后端：联系表单会自动改用邮件发送，下载统计直接跳过。
+    // 例如：'https://mqa-api.your-subdomain.workers.dev'
+    const API_BASE = '';
+
+    function apiUrl(path) {
+        return API_BASE.replace(/\/+$/, '') + path;
+    }
+
+    function apiEnabled() {
+        return !!API_BASE;
+    }
+
     function escapeHtml(str) {
         return String(str == null ? '' : str)
             .replace(/&/g, '&amp;')
@@ -109,11 +122,49 @@
             });
     }
 
+    // 提交联系表单到后端（POST /v1/contact）
+    function sendContact(payload) {
+        if (!apiEnabled()) {
+            return Promise.reject(new Error('Backend API is not configured'));
+        }
+        return fetch(apiUrl('/v1/contact'), {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(payload)
+        }).then(function (res) {
+            return res.json().catch(function () { return {}; }).then(function (data) {
+                if (!res.ok) {
+                    const message = (data.error && data.error.message) || ('Request failed (HTTP ' + res.status + ')');
+                    const error = new Error(message);
+                    error.status = res.status;
+                    error.code = data.error && data.error.code;
+                    throw error;
+                }
+                return data;
+            });
+        });
+    }
+
+    // 上报一次下载（POST /v1/apps/:slug/download），不阻塞下载本身
+    function trackDownload(slug) {
+        if (!apiEnabled() || !slug) return;
+        try {
+            fetch(apiUrl('/v1/apps/' + encodeURIComponent(slug) + '/download'), {
+                method: 'POST',
+                keepalive: true
+            }).catch(function () {});
+        } catch (e) { /* 统计失败不影响下载 */ }
+    }
+
     window.MQA = {
         escapeHtml: escapeHtml,
         formatInline: formatInline,
         renderMarkdown: renderMarkdown,
         resolveUrl: resolveUrl,
-        loadApps: loadApps
+        loadApps: loadApps,
+        apiUrl: apiUrl,
+        apiEnabled: apiEnabled,
+        sendContact: sendContact,
+        trackDownload: trackDownload
     };
 })();
