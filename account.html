@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=12">
+    <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 
@@ -55,6 +55,10 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6"/></svg>
                         Profile
                     </button>
+                    <button type="button" role="tab" data-settings-tab="preferences" aria-selected="false">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="17" r="2"/></svg>
+                        Preferences
+                    </button>
                     <button type="button" role="tab" data-settings-tab="password" aria-selected="false">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
                         Password
@@ -72,11 +76,32 @@
             </aside>
 
             <div class="account-card settings-card">
-                <!-- 显示名称 -->
+                <!-- 资料 -->
                 <div class="settings-pane" data-settings-pane="profile" role="tabpanel">
-                    <h2 class="settings-heading">Display name</h2>
-                    <p class="settings-note">This is the name shown on your profile and filled in automatically on the contact form.</p>
+                    <h2 class="settings-heading">Profile</h2>
+                    <p class="settings-note">Your account details and the name shown across MQA MacLite.</p>
+                    <dl class="info-list">
+                        <div class="info-row">
+                            <dt>Email</dt>
+                            <dd id="info-email">…</dd>
+                        </div>
+                        <div class="info-row">
+                            <dt>Member since</dt>
+                            <dd id="info-joined">…</dd>
+                        </div>
+                        <div class="info-row">
+                            <dt>Account ID</dt>
+                            <dd id="info-id">…</dd>
+                        </div>
+                        <div class="info-row">
+                            <dt>This session expires</dt>
+                            <dd id="info-session">…</dd>
+                        </div>
+                    </dl>
+
                     <form id="name-form" class="settings-block" novalidate>
+                        <h3 class="settings-subheading">Display name</h3>
+                        <p class="settings-note settings-note-tight">This is the name shown on your profile and filled in automatically on the contact form.</p>
                         <div class="form-field">
                             <label for="settings-name">Display name</label>
                             <input id="settings-name" name="name" type="text" autocomplete="name" required maxlength="60" placeholder="Your name">
@@ -86,6 +111,35 @@
                             <p class="form-status" id="name-status" role="status" aria-live="polite"></p>
                         </div>
                     </form>
+                </div>
+
+                <!-- 偏好设置 -->
+                <div class="settings-pane" data-settings-pane="preferences" role="tabpanel" hidden>
+                    <h2 class="settings-heading">Preferences</h2>
+                    <p class="settings-note">These options are saved in this browser only.</p>
+                    <div class="pref-list">
+                        <label class="pref-row">
+                            <span class="pref-text">
+                                <span class="pref-title">Stay signed in on this device</span>
+                                <span class="pref-desc">If turned off, you are signed out when you close this browser tab.</span>
+                            </span>
+                            <input type="checkbox" class="pref-switch" data-pref="staySignedIn">
+                        </label>
+                        <label class="pref-row">
+                            <span class="pref-text">
+                                <span class="pref-title">Auto-fill the contact form</span>
+                                <span class="pref-desc">Use your account name and email when you send a message.</span>
+                            </span>
+                            <input type="checkbox" class="pref-switch" data-pref="prefillContact">
+                        </label>
+                        <label class="pref-row">
+                            <span class="pref-text">
+                                <span class="pref-title">Reduce background motion</span>
+                                <span class="pref-desc">Pause the animated glow and floating background effects across the site.</span>
+                            </span>
+                            <input type="checkbox" class="pref-switch" data-pref="reduceMotion">
+                        </label>
+                    </div>
                 </div>
 
                 <!-- 修改密码 -->
@@ -115,7 +169,11 @@
                 <!-- 删除账号 -->
                 <div class="settings-pane" data-settings-pane="danger" role="tabpanel" hidden>
                     <h2 class="settings-heading settings-danger-title">Delete account</h2>
-                    <p class="settings-note">This permanently removes your account and signs you out everywhere. Your messages and download stats are not affected. This cannot be undone.</p>
+                    <p class="settings-note">This cannot be undone. Please make sure you understand what happens:</p>
+                    <ul class="settings-bullets">
+                        <li><strong>Removed:</strong> your profile, sign-in details and every active session on all devices.</li>
+                        <li><strong>Kept:</strong> messages you sent earlier and anonymous download counts.</li>
+                    </ul>
                     <form id="delete-form" class="settings-block" novalidate>
                         <div class="form-field">
                             <label for="settings-delete-password">Confirm with your password</label>
@@ -183,6 +241,6 @@
     <!-- 引入 JS -->
     <script src="script.js"></script>
     <script src="site-content.js"></script>
-    <script src="account.js?v=5"></script>
+    <script src="account.js?v=6"></script>
 </body>
 </html>

@@ -1280,9 +1280,9 @@ body {
 
 /* ===== 14. 账号页面 ===== */
 .account-container {
-    max-width: 1060px;
+    max-width: 980px;
     margin: 56px auto 110px;
-    padding: 0 24px;
+    padding: 0 20px;
     position: relative;
     z-index: 10;
 }
@@ -1414,7 +1414,7 @@ body {
 /* ---------- 已登录：左侧边栏（不要卡片，只用一条竖线分隔） ---------- */
 #profile-view {
     display: grid;
-    grid-template-columns: 320px minmax(0, 1fr);
+    grid-template-columns: 290px minmax(0, 1fr);
     gap: 0;
     align-items: start;
 }
@@ -1428,8 +1428,8 @@ body {
     top: 100px;
     display: flex;
     flex-direction: column;
-    min-height: 580px;
-    padding: 6px 40px 6px 0;
+    min-height: 500px;
+    padding: 6px 36px 6px 0;
     background: none;
     border: none;
     border-right: 1px solid rgba(15, 23, 42, 0.16);
@@ -1448,8 +1448,8 @@ body {
 }
 
 .profile-avatar {
-    width: 100px;
-    height: 100px;
+    width: 84px;
+    height: 84px;
     flex-shrink: 0;
     border-radius: 50%;
     display: flex;
@@ -1457,10 +1457,10 @@ body {
     justify-content: center;
     background: linear-gradient(145deg, #4aa3ff, #0071e3);
     color: #ffffff;
-    font-size: 42px;
+    font-size: 34px;
     font-weight: 800;
     letter-spacing: -0.02em;
-    margin-bottom: 18px;
+    margin-bottom: 14px;
     box-shadow: 0 16px 30px -14px rgba(0, 113, 227, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
@@ -1470,22 +1470,22 @@ body {
 }
 
 .profile-info .account-title {
-    font-size: 32px;
-    letter-spacing: -0.9px;
+    font-size: 25px;
+    letter-spacing: -0.6px;
     line-height: 1.2;
     margin: 0 0 6px;
 }
 
 .profile-info .account-email {
     margin: 0 0 4px;
-    font-size: 17px;
+    font-size: 15px;
     color: #424245;
     overflow-wrap: anywhere;
 }
 
 .profile-info .account-meta {
     margin: 0;
-    font-size: 15px;
+    font-size: 13.5px;
     color: #86868b;
     min-height: 0;
 }
@@ -1500,24 +1500,24 @@ body {
 .settings-nav button {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     width: 100%;
     border: none;
     background: transparent;
     color: #424245;
     font: inherit;
-    font-size: 19px;
+    font-size: 16.5px;
     font-weight: 600;
-    padding: 13px 16px;
-    border-radius: 14px;
+    padding: 11px 14px;
+    border-radius: 12px;
     cursor: pointer;
     text-align: left;
     transition: background 0.2s ease, color 0.2s ease;
 }
 
 .settings-nav button svg {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
     flex-shrink: 0;
     color: #86868b;
     transition: color 0.2s ease;
@@ -1558,12 +1558,12 @@ body {
 .sidebar-actions {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
 }
 
 .account-btn {
-    padding: 14px 24px;
-    font-size: 17px;
+    padding: 12px 20px;
+    font-size: 15.5px;
     text-align: center;
 }
 
@@ -1571,13 +1571,13 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 14px 24px;
+    padding: 12px 20px;
     border-radius: 99px;
     border: 1px solid rgba(15, 23, 42, 0.1);
     background: rgba(255, 255, 255, 0.8);
     color: #1d1d1f;
     font: inherit;
-    font-size: 17px;
+    font-size: 15.5px;
     font-weight: 500;
     cursor: pointer;
     transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
@@ -1598,8 +1598,8 @@ body {
 
 /* ---------- 已登录：右侧设置内容（无卡片，直接放在背景上） ---------- */
 .settings-card {
-    min-height: 580px;
-    padding: 14px 0 0 60px;
+    min-height: 500px;
+    padding: 10px 0 0 48px;
     background: none;
     border: none;
     border-radius: 0;
@@ -1620,9 +1620,9 @@ body {
 
 .settings-heading {
     margin: 0 0 6px;
-    font-size: 38px;
+    font-size: 28px;
     font-weight: 800;
-    letter-spacing: -1.1px;
+    letter-spacing: -0.7px;
     color: #1d1d1f;
 }
 
@@ -1631,9 +1631,9 @@ body {
 }
 
 .settings-note {
-    margin: 0 0 18px;
-    max-width: 640px;
-    font-size: 19px;
+    margin: 0 0 16px;
+    max-width: 600px;
+    font-size: 16px;
     line-height: 1.6;
     color: #6e6e73;
 }
@@ -1641,8 +1641,8 @@ body {
 .settings-block {
     display: flex;
     flex-direction: column;
-    gap: 24px;
-    max-width: 640px;
+    gap: 20px;
+    max-width: 560px;
 }
 
 .settings-block .form-field {
@@ -1650,15 +1650,15 @@ body {
 }
 
 .settings-block .form-field label {
-    font-size: 17px;
+    font-size: 15px;
     font-weight: 600;
     color: #1d1d1f;
 }
 
 .settings-block .form-field input {
-    padding: 17px 20px;
-    font-size: 19px;
-    border-radius: 16px;
+    padding: 14px 16px;
+    font-size: 16px;
+    border-radius: 14px;
     background: rgba(245, 245, 247, 0.8);
     border: 1px solid rgba(15, 23, 42, 0.08);
     outline: none;
@@ -1672,41 +1672,41 @@ body {
 }
 
 .settings-block .form-optional {
-    font-size: 14.5px;
+    font-size: 13px;
     font-weight: 500;
 }
 
 .settings-row {
     display: flex;
     align-items: center;
-    gap: 18px;
+    gap: 14px;
     flex-wrap: wrap;
-    margin-top: 6px;
+    margin-top: 4px;
 }
 
 .settings-row .form-status {
-    flex: 1 1 220px;
+    flex: 1 1 200px;
     min-height: 1.4em;
     margin: 0;
-    font-size: 16px;
+    font-size: 14.5px;
 }
 
 .settings-submit {
-    padding: 16px 34px;
-    font-size: 18px;
+    padding: 13px 28px;
+    font-size: 16px;
 }
 
 .settings-danger-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 16px 34px;
+    padding: 13px 28px;
     border-radius: 999px;
     border: 1px solid rgba(215, 0, 21, 0.3);
     background: #ffffff;
     color: #d70015;
     font: inherit;
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 600;
     cursor: pointer;
     transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
@@ -1748,16 +1748,16 @@ body {
         padding: 0 0 20px;
     }
     .profile-avatar {
-        width: 76px;
-        height: 76px;
-        font-size: 32px;
+        width: 68px;
+        height: 68px;
+        font-size: 28px;
         margin-bottom: 0;
     }
     .profile-info .account-title {
-        font-size: 25px;
+        font-size: 22px;
     }
     .profile-info .account-email {
-        font-size: 15px;
+        font-size: 14.5px;
     }
     .settings-nav {
         flex-direction: row;
@@ -1766,8 +1766,8 @@ body {
     }
     .settings-nav button {
         width: auto;
-        padding: 10px 16px;
-        font-size: 16px;
+        padding: 10px 14px;
+        font-size: 15px;
     }
     .sidebar-actions {
         flex-direction: row;
@@ -1781,18 +1781,18 @@ body {
         padding: 0;
     }
     .settings-heading {
-        font-size: 30px;
+        font-size: 25px;
     }
     .settings-note {
-        font-size: 17px;
+        font-size: 15.5px;
     }
     .settings-block {
         max-width: none;
     }
     .settings-submit,
     .settings-danger-btn {
-        padding: 14px 28px;
-        font-size: 17px;
+        padding: 12px 26px;
+        font-size: 15.5px;
     }
 }
 
@@ -1812,12 +1812,12 @@ body {
         font-size: 15px;
     }
     .profile-avatar {
-        width: 64px;
-        height: 64px;
-        font-size: 27px;
+        width: 56px;
+        height: 56px;
+        font-size: 24px;
     }
     .profile-info .account-title {
-        font-size: 22px;
+        font-size: 20px;
     }
     .settings-nav {
         gap: 2px;
@@ -1836,26 +1836,206 @@ body {
         flex-direction: column;
     }
     .settings-heading {
-        font-size: 28px;
+        font-size: 24px;
     }
     .settings-note {
-        font-size: 15.5px;
+        font-size: 15px;
     }
     .settings-block .form-field label {
-        font-size: 15.5px;
+        font-size: 14.5px;
     }
     .settings-block .form-field input {
-        padding: 14px 16px;
-        font-size: 17px;
+        padding: 13px 14px;
+        font-size: 16px;
     }
     .settings-submit,
     .settings-danger-btn {
-        padding: 14px 28px;
-        font-size: 16px;
+        padding: 12px 26px;
+        font-size: 15px;
     }
     .account-btn,
     .account-btn-ghost {
-        padding: 13px 20px;
-        font-size: 16px;
+        padding: 12px 20px;
+        font-size: 15px;
+    }
+}
+
+
+/* ===== 15. 账号设置：信息列表、偏好开关、减少动画 ===== */
+.settings-subheading {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    color: #1d1d1f;
+}
+
+.settings-note-tight {
+    margin: -10px 0 0;
+    font-size: 14.5px;
+}
+
+/* 只读账号信息 */
+.info-list {
+    margin: 0 0 28px;
+    max-width: 560px;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 20px;
+    padding: 11px 0;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.info-row dt {
+    flex-shrink: 0;
+    font-size: 14.5px;
+    color: #6e6e73;
+}
+
+.info-row dd {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: #1d1d1f;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+/* 偏好开关列表 */
+.pref-list {
+    max-width: 600px;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.pref-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 15px 0;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    cursor: pointer;
+}
+
+.pref-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.pref-title {
+    font-size: 15.5px;
+    font-weight: 600;
+    color: #1d1d1f;
+}
+
+.pref-desc {
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #6e6e73;
+}
+
+.pref-switch {
+    -webkit-appearance: none;
+    appearance: none;
+    flex-shrink: 0;
+    position: relative;
+    width: 46px;
+    height: 28px;
+    margin: 0;
+    border-radius: 999px;
+    background: rgba(120, 120, 128, 0.28);
+    cursor: pointer;
+    outline: none;
+    transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pref-switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 2px 4px rgba(15, 23, 42, 0.25);
+    transition: left 0.2s ease;
+}
+
+.pref-switch:checked {
+    background: #0071e3;
+}
+
+.pref-switch:checked::after {
+    left: 21px;
+}
+
+.pref-switch:focus-visible {
+    box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.18);
+}
+
+/* 危险区说明列表 */
+.settings-bullets {
+    margin: 0 0 22px;
+    padding-left: 20px;
+    max-width: 600px;
+    font-size: 15px;
+    line-height: 1.7;
+    color: #424245;
+}
+
+.settings-bullets li {
+    margin-bottom: 4px;
+}
+
+.settings-bullets strong {
+    color: #1d1d1f;
+}
+
+/* 偏好：减少全站背景动画 */
+.reduce-motion .bg-glow,
+.reduce-motion .bg-triangle-left,
+.reduce-motion .bg-triangle-right,
+.reduce-motion .scroll-hint {
+    animation: none !important;
+    transition: none !important;
+}
+
+.reduce-motion .mouse-glow {
+    display: none !important;
+}
+
+@media (max-width: 560px) {
+    #profile-view .settings-nav button {
+        flex: 1;
+        justify-content: center;
+        padding: 9px 2px;
+        font-size: 12.5px;
+        gap: 4px;
+    }
+    .info-row {
+        gap: 12px;
+    }
+    .info-row dt {
+        font-size: 13.5px;
+    }
+    .info-row dd {
+        font-size: 14px;
+    }
+    .pref-row {
+        gap: 14px;
+    }
+    .pref-title {
+        font-size: 15px;
+    }
+    .pref-desc {
+        font-size: 13px;
     }
 }

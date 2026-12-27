@@ -31,6 +31,17 @@
     const deleteStatus = document.getElementById('delete-status');
     const settingsTabs = Array.prototype.slice.call(document.querySelectorAll('.settings-nav button'));
     const settingsPanes = Array.prototype.slice.call(document.querySelectorAll('.settings-pane'));
+    const infoEmail = document.getElementById('info-email');
+    const infoJoined = document.getElementById('info-joined');
+    const infoId = document.getElementById('info-id');
+    const infoSession = document.getElementById('info-session');
+    const prefSwitches = Array.prototype.slice.call(document.querySelectorAll('.pref-switch'));
+
+    function formatDate(value) {
+        const date = new Date(value);
+        if (isNaN(date.getTime())) return '—';
+        return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    }
 
     function setStatus(el, text, type) {
         el.textContent = text;
@@ -86,6 +97,12 @@
         if (settingsName && document.activeElement !== settingsName) {
             settingsName.value = user.name || '';
         }
+        // 资料页里的账号信息
+        const auth = MQA.getAuth ? MQA.getAuth() : null;
+        if (infoEmail) infoEmail.textContent = user.email || '—';
+        if (infoJoined) infoJoined.textContent = formatDate(user.createdAt);
+        if (infoId) infoId.textContent = user.id != null ? '#' + user.id : '—';
+        if (infoSession) infoSession.textContent = auth && auth.expiresAt ? formatDate(auth.expiresAt) : '—';
         setStatus(loginStatus, '', '');
         setStatus(registerStatus, '', '');
         authView.hidden = true;
@@ -172,6 +189,23 @@
             });
         });
     });
+
+    // ---------- 偏好设置开关 ----------
+    function renderPrefs() {
+        if (!MQA.getPrefs) return;
+        const prefs = MQA.getPrefs();
+        prefSwitches.forEach(function (input) {
+            const key = input.getAttribute('data-pref');
+            if (Object.prototype.hasOwnProperty.call(prefs, key)) input.checked = !!prefs[key];
+        });
+    }
+
+    prefSwitches.forEach(function (input) {
+        input.addEventListener('change', function () {
+            if (MQA.setPref) MQA.setPref(input.getAttribute('data-pref'), input.checked);
+        });
+    });
+    renderPrefs();
 
     // ---------- 设置：显示名称 ----------
     nameForm.addEventListener('submit', function (event) {

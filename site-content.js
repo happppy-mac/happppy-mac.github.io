@@ -169,25 +169,88 @@
         } catch (e) { /* 统计失败不影响下载 */ }
     }
 
+    // ---------- 站点偏好设置 ----------
+    // 存在 localStorage 的 mqa_prefs 里；未设置时用默认值
+    const PREFS_KEY = 'mqa_prefs';
+    const DEFAULT_PREFS = {
+        staySignedIn: true,   // 关闭后登录状态只保存在当前标签页（sessionStorage）
+        prefillContact: true, // 联系表单自动填入名字和邮箱
+        reduceMotion: false   // 减少背景动画
+    };
+
+    function getPrefs() {
+        const prefs = Object.assign({}, DEFAULT_PREFS);
+        try {
+            const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+            Object.keys(DEFAULT_PREFS).forEach(function (key) {
+                if (typeof saved[key] === 'boolean') prefs[key] = saved[key];
+            });
+        } catch (e) {}
+        return prefs;
+    }
+
+    function savePrefs(prefs) {
+        try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
+    }
+
+    // 把“减少背景动画”应用到当前页面
+    function applyPrefs() {
+        if (!document.documentElement) return;
+        document.documentElement.classList.toggle('reduce-motion', getPrefs().reduceMotion);
+    }
+
+    function setPref(key, value) {
+        if (!Object.prototype.hasOwnProperty.call(DEFAULT_PREFS, key)) return getPrefs();
+        const prefs = getPrefs();
+        prefs[key] = !!value;
+        savePrefs(prefs);
+
+        // “保持登录”切换时，把当前登录态在 localStorage / sessionStorage 之间搬一下
+        if (key === 'staySignedIn') {
+            const auth = getAuth();
+            if (auth) saveAuth(auth);
+        }
+        applyPrefs();
+        return prefs;
+    }
+
     // ---------- 账号登录态 ----------
-    // 登录后把 { token, user, expiresAt } 存在 localStorage，请求时用 Authorization: Bearer
+    // 登录后把 { token, user, expiresAt } 存起来，请求时用 Authorization: Bearer
+    // “保持登录”开着存 localStorage；关着只存 sessionStorage（关掉标签页就退出）
     const AUTH_KEY = 'mqa_auth';
 
-    function getAuth() {
+    function readStoredAuth(storage) {
         try {
-            const raw = localStorage.getItem(AUTH_KEY);
+            const raw = storage.getItem(AUTH_KEY);
             const data = raw ? JSON.parse(raw) : null;
             if (data && typeof data.token === 'string' && data.token && data.user) return data;
         } catch (e) {}
         return null;
     }
 
+    function getAuth() {
+        let data = null;
+        try { data = readStoredAuth(localStorage); } catch (e) {}
+        if (data) return data;
+        try { data = readStoredAuth(sessionStorage); } catch (e) {}
+        return data;
+    }
+
     function saveAuth(data) {
-        try { localStorage.setItem(AUTH_KEY, JSON.stringify(data)); } catch (e) {}
+        try {
+            if (getPrefs().staySignedIn) {
+                localStorage.setItem(AUTH_KEY, JSON.stringify(data));
+                sessionStorage.removeItem(AUTH_KEY);
+            } else {
+                sessionStorage.setItem(AUTH_KEY, JSON.stringify(data));
+                localStorage.removeItem(AUTH_KEY);
+            }
+        } catch (e) {}
     }
 
     function clearAuth() {
         try { localStorage.removeItem(AUTH_KEY); } catch (e) {}
+        try { sessionStorage.removeItem(AUTH_KEY); } catch (e) {}
     }
 
     function currentUser() {
@@ -276,6 +339,12 @@
         refreshSession: refreshSession,
         updateProfileName: updateProfileName,
         changePassword: changePassword,
-        deleteAccount: deleteAccount
+        deleteAccount: deleteAccount,
+        getPrefs: getPrefs,
+        setPref: setPref,
+        applyPrefs: applyPrefs
     };
+
+    // 页面加载时立即应用偏好（减少动画等）
+    applyPrefs();
 })();

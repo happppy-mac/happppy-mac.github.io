@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=12">
+    <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 
@@ -145,9 +145,10 @@
             const submitBtn = form ? form.querySelector('.form-submit') : null;
             if (!form || !statusEl || !submitBtn || !window.MQA) return;
 
-            // 已登录时自动填好名字和邮箱
+            // 已登录且没关掉“自动填充”时，自动填好名字和邮箱
             const signedIn = MQA.currentUser ? MQA.currentUser() : null;
-            if (signedIn) {
+            const prefs = MQA.getPrefs ? MQA.getPrefs() : { prefillContact: true };
+            if (signedIn && prefs.prefillContact) {
                 if (!form.elements.name.value) form.elements.name.value = signedIn.name || '';
                 if (!form.elements.email.value) form.elements.email.value = signedIn.email || '';
             }
