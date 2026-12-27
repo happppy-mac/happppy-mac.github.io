@@ -296,3 +296,163 @@ it("returns 404 for unknown endpoints and reports admin config problems", async 
 	});
 	expect(unauthorized.status).toBe(401);
 });
+
+type AuthResponse = {
+	user: { id: number; name: string; email: string; createdAt: string };
+	token: string;
+	expiresAt: string;
+};
+
+it("validates registration, creates an account and returns the session user", async () => {
+	const ip = { "cf-connecting-ip": "203.0.113.60" };
+	const base = { name: "Alice", email: "Alice@Example.com", password: "supersecret1" };
+
+	const badEmail = await postJson("/v1/auth/register", { ...base, email: "nope" }, ip);
+	expect(badEmail.status).toBe(400);
+	expect(await errorCode(badEmail)).toBe("email_invalid");
+
+	const shortPassword = await postJson("/v1/auth/register", { ...base, password: "short" }, ip);
+	expect(shortPassword.status).toBe(400);
+	expect(await errorCode(shortPassword)).toBe("password_too_short");
+
+	const created = await postJson("/v1/auth/register", base, ip);
+	expect(created.status).toBe(201);
+	const account = (await created.json()) as AuthResponse & { user: Record<string, unknown> };
+	expect(account.user.email).toBe("alice@example.com");
+	expect(account.user.name).toBe("Alice");
+	expect(account.user).not.toHaveProperty("password_hash");
+	expect(account.token.length).toBeGreaterThan(30);
+
+	// /v1/auth/me requires a valid bearer token.
+	const noToken = await SELF.fetch(`${BASE}/v1/auth/me`);
+	expect(noToken.status).toBe(401);
+	expect(await errorCode(noToken)).toBe("auth_required");
+
+	const badToken = await SELF.fetch(`${BASE}/v1/auth/me`, {
+		headers: { authorization: "Bearer not-a-real-token-but-long-enough-123456" },
+	});
+	expect(badToken.status).toBe(401);
+	expect(await errorCode(badToken)).toBe("invalid_token");
+
+	const me = await SELF.fetch(`${BASE}/v1/auth/me`, {
+		headers: { authorization: `Bearer ${account.token}` },
+	});
+	expect(me.status).toBe(200);
+	const meBody = (await me.json()) as { user: { email: string; name: string } };
+	expect(meBody.user).toMatchObject({ email: "alice@example.com", name: "Alice" });
+
+	// Duplicate email (any case) is refused.
+	const duplicate = await postJson(
+		"/v1/auth/register",
+		{ ...base, email: "ALICE@example.com" },
+		{ "cf-connecting-ip": "203.0.113.61" },
+	);
+	expect(duplicate.status).toBe(409);
+	expect(await errorCode(duplicate)).toBe("email_taken");
+
+	// Admin can see the account.
+	const users = await SELF.fetch(`${BASE}/v1/admin/users`, { headers: adminHeaders() });
+	expect(users.status).toBe(200);
+	const usersBody = (await users.json()) as {
+		users: { email: string; name: string }[];
+		total: number;
+	};
+	expect(usersBody.users.some((user) => user.email === "alice@example.com")).toBe(true);
+	expect(usersBody.users[0]).not.toHaveProperty("password_hash");
+
+	const overview = await SELF.fetch(`${BASE}/v1/admin/overview`, { headers: adminHeaders() });
+	const overviewBody = (await overview.json()) as { users: { total: number } };
+	expect(overviewBody.users.total).toBe(usersBody.total);
+});
+
+it("logs in, rejects wrong passwords and throttles repeated failures", async () => {
+	const registered = await postJson(
+		"/v1/auth/register",
+		{ name: "Bob", email: "bob@example.com", password: "bobpassword1" },
+		{ "cf-connecting-ip": "203.0.113.62" },
+	);
+	expect(registered.status).toBe(201);
+
+	const unknown = await postJson(
+		"/v1/auth/login",
+		{ email: "nobody@example.com", password: "whatever123" },
+		{ "cf-connecting-ip": "203.0.113.65" },
+	);
+	expect(unknown.status).toBe(401);
+	expect(await errorCode(unknown)).toBe("invalid_credentials");
+
+	const wrongIp = { "cf-connecting-ip": "203.0.113.63" };
+	for (let index = 0; index < 3; index += 1) {
+		const wrong = await postJson(
+			"/v1/auth/login",
+			{ email: "bob@example.com", password: "wrong-password" },
+			wrongIp,
+		);
+		expect(wrong.status).toBe(401);
+	}
+
+	// After three failures from this IP, even the right password is blocked.
+	const blocked = await postJson(
+		"/v1/auth/login",
+		{ email: "bob@example.com", password: "bobpassword1" },
+		wrongIp,
+	);
+	expect(blocked.status).toBe(429);
+	expect(await errorCode(blocked)).toBe("too_many_attempts");
+
+	// A different IP can still sign in; email is case-insensitive.
+	const ok = await postJson(
+		"/v1/auth/login",
+		{ email: "BOB@example.com", password: "bobpassword1" },
+		{ "cf-connecting-ip": "203.0.113.64" },
+	);
+	expect(ok.status).toBe(200);
+	const body = (await ok.json()) as AuthResponse;
+	expect(body.user.email).toBe("bob@example.com");
+	expect(body.token.length).toBeGreaterThan(30);
+});
+
+it("logs out and invalidates the session token", async () => {
+	const registered = await postJson(
+		"/v1/auth/register",
+		{ name: "Cara", email: "cara@example.com", password: "carapassword1" },
+		{ "cf-connecting-ip": "203.0.113.66" },
+	);
+	expect(registered.status).toBe(201);
+	const { token } = (await registered.json()) as AuthResponse;
+
+	const logout = await SELF.fetch(`${BASE}/v1/auth/logout`, {
+		method: "POST",
+		headers: { authorization: `Bearer ${token}` },
+	});
+	expect(logout.status).toBe(200);
+
+	const me = await SELF.fetch(`${BASE}/v1/auth/me`, {
+		headers: { authorization: `Bearer ${token}` },
+	});
+	expect(me.status).toBe(401);
+	expect(await errorCode(me)).toBe("invalid_token");
+});
+
+it("rate limits registration per IP", async () => {
+	const ip = { "cf-connecting-ip": "203.0.113.67" };
+	for (let index = 0; index < 3; index += 1) {
+		const created = await postJson(
+			"/v1/auth/register",
+			{ name: `User ${index}`, email: `signup${index}@example.com`, password: "password123" },
+			ip,
+		);
+		expect(created.status).toBe(201);
+	}
+	const limited = await postJson(
+		"/v1/auth/register",
+		{ name: "User 4", email: "signup4@example.com", password: "password123" },
+		ip,
+	);
+	expect(limited.status).toBe(429);
+	expect(await errorCode(limited)).toBe("rate_limited");
+});
+
+async function errorCode(response: Response): Promise<string> {
+	return ((await response.json()) as { error: { code: string } }).error.code;
+}

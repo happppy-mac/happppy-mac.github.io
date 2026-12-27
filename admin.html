@@ -15,8 +15,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=4">
-    <link rel="stylesheet" href="admin.css?v=1">
+    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="admin.css?v=2">
 </head>
 <body>
 
@@ -34,6 +34,7 @@
             <a href="index.html">Home</a>
             <a href="software.html">Software</a>
             <a href="contact.html">Contact</a>
+            <a href="account.html">Account</a>
         </nav>
     </header>
 
@@ -89,6 +90,10 @@
                     <p>总下载次数</p>
                     <strong id="stat-downloads">0</strong>
                 </div>
+                <div class="admin-stat">
+                    <p>注册用户</p>
+                    <strong id="stat-users">0</strong>
+                </div>
             </div>
 
             <div class="admin-columns">
@@ -107,15 +112,27 @@
                     </div>
                 </section>
 
-                <!-- 下载统计 -->
-                <section class="admin-panel" aria-labelledby="downloads-title">
-                    <div class="admin-panel-head">
-                        <h2 id="downloads-title">下载统计</h2>
-                    </div>
-                    <div class="download-list" id="download-list">
-                        <p class="admin-empty">加载中…</p>
-                    </div>
-                </section>
+                <div class="admin-side">
+                    <!-- 下载统计 -->
+                    <section class="admin-panel" aria-labelledby="downloads-title">
+                        <div class="admin-panel-head">
+                            <h2 id="downloads-title">下载统计</h2>
+                        </div>
+                        <div class="download-list" id="download-list">
+                            <p class="admin-empty">加载中…</p>
+                        </div>
+                    </section>
+
+                    <!-- 注册用户 -->
+                    <section class="admin-panel" aria-labelledby="users-title">
+                        <div class="admin-panel-head">
+                            <h2 id="users-title">注册用户</h2>
+                        </div>
+                        <div class="user-list" id="user-list">
+                            <p class="admin-empty">加载中…</p>
+                        </div>
+                    </section>
+                </div>
             </div>
         </section>
 

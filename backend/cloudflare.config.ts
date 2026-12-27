@@ -27,6 +27,9 @@ export default defineConfig(({ mode }) => {
 				DOWNLOAD_RATE_LIMIT_PER_HOUR: bindings.text("30"),
 				ADMIN_FAIL_LIMIT: bindings.text("10"),
 				ADMIN_FAIL_WINDOW_MINUTES: bindings.text("15"),
+				REGISTER_RATE_LIMIT_PER_HOUR: bindings.text("10"),
+				LOGIN_FAIL_LIMIT: bindings.text("10"),
+				LOGIN_FAIL_WINDOW_MINUTES: bindings.text("15"),
 				// Local databases are created and seeded by the Worker; production uses migrations.
 				LOCAL_DEV: bindings.text(isProd ? "false" : "true"),
 			},

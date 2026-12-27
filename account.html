@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Account · MQA MacLite</title>
+
+    <!-- 网页图标 -->
+    <link rel="icon" type="image/png" href="IYM-AutoClicker.png">
+
+    <!-- 引入 Inter 字体 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- 引入 CSS -->
+    <link rel="stylesheet" href="style.css?v=5">
+</head>
+<body>
+
+    <!-- 动态背景 -->
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+    <div class="bg-triangle-left"></div>
+    <div class="bg-triangle-right"></div>
+    <div class="mouse-glow"></div>
+
+    <!-- 顶部导航栏 -->
+    <header class="navbar">
+        <div class="logo">MQA-MacLite</div>
+        <nav class="menu">
+            <a href="index.html">Home</a>
+            <a href="software.html">Software</a>
+            <a href="contact.html">Contact</a>
+            <a href="account.html" class="active">Account</a>
+        </nav>
+    </header>
+
+    <main class="account-container">
+
+        <!-- 已登录：资料卡 -->
+        <section id="profile-view" hidden>
+            <div class="account-card profile-card">
+                <div class="profile-avatar" id="profile-avatar" aria-hidden="true">M</div>
+                <span class="contact-eyebrow">SIGNED IN</span>
+                <h1 class="account-title" id="profile-name">…</h1>
+                <p class="account-email" id="profile-email">…</p>
+                <p class="account-meta" id="profile-meta"></p>
+                <div class="account-actions">
+                    <a href="software.html" class="btn-primary account-btn">Browse apps</a>
+                    <button type="button" class="account-btn-ghost" id="logout-btn">Sign out</button>
+                </div>
+                <p class="account-hint">Your name and email are filled in automatically on the contact form.</p>
+            </div>
+        </section>
+
+        <!-- 未登录：登录 / 注册 -->
+        <section id="auth-view">
+            <div class="account-card">
+                <span class="contact-eyebrow">ACCOUNT</span>
+                <h1 class="account-title">Welcome back.</h1>
+                <p class="account-subtitle">Sign in to your MQA MacLite account, or create a new one — it only takes a few seconds.</p>
+
+                <div class="auth-tabs" role="tablist" aria-label="Account">
+                    <button type="button" role="tab" data-tab="login" class="active" aria-selected="true">Sign in</button>
+                    <button type="button" role="tab" data-tab="register" aria-selected="false">Create account</button>
+                </div>
+
+                <!-- 登录 -->
+                <form id="login-form" class="auth-form" novalidate>
+                    <div class="form-field">
+                        <label for="login-email">Email</label>
+                        <input id="login-email" name="email" type="email" autocomplete="email" required maxlength="160" placeholder="you@example.com">
+                    </div>
+                    <div class="form-field">
+                        <label for="login-password">Password</label>
+                        <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your password">
+                    </div>
+                    <button type="submit" class="form-submit">Sign in</button>
+                    <p class="form-status" id="login-status" role="status" aria-live="polite"></p>
+                </form>
+
+                <!-- 注册 -->
+                <form id="register-form" class="auth-form" novalidate hidden>
+                    <div class="form-field">
+                        <label for="register-name">Name</label>
+                        <input id="register-name" name="name" type="text" autocomplete="name" required maxlength="60" placeholder="What should I call you?">
+                    </div>
+                    <div class="form-field">
+                        <label for="register-email">Email</label>
+                        <input id="register-email" name="email" type="email" autocomplete="email" required maxlength="160" placeholder="you@example.com">
+                    </div>
+                    <div class="form-field">
+                        <label for="register-password">Password <span class="form-optional">at least 8 characters</span></label>
+                        <input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Choose a password">
+                    </div>
+                    <button type="submit" class="form-submit">Create account</button>
+                    <p class="form-status" id="register-status" role="status" aria-live="polite"></p>
+                </form>
+
+                <p class="account-notice" id="account-notice" hidden></p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 引入 JS -->
+    <script src="script.js"></script>
+    <script src="site-content.js"></script>
+    <script src="account.js"></script>
+</body>
+</html>

@@ -10,22 +10,35 @@ import {
 	readJson,
 	withHeaders,
 } from "./http.ts";
-import { requireAdmin, sha256Hex } from "./auth.ts";
+import { randomToken, requireAdmin, requireUser, sha256Hex } from "./auth.ts";
+import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from "./passwords.ts";
 import {
 	allowedAppSlugs,
 	contactRateLimit,
 	consumeRateLimit,
 	countMessagesSince,
+	createUser,
+	createUserSession,
+	deleteExpiredUserSessions,
 	deleteMessage,
+	deleteUserSession,
 	downloadRateLimit,
 	ensureDevSchema,
+	findUserByEmail,
 	getDownload,
+	getRateCount,
 	incrementDownload,
 	insertMessage,
 	listDownloads,
 	listMessages,
+	listUsers,
+	loginFailLimit,
+	loginFailWindowMs,
 	markMessageRead,
 	messageCounts,
+	registerRateLimit,
+	toPublicUser,
+	userCount,
 } from "./db.ts";
 
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -40,7 +53,7 @@ export default {
 				? {
 						"access-control-allow-origin": origin,
 						"access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
-						"access-control-allow-headers": "content-type, x-admin-token",
+						"access-control-allow-headers": "content-type, authorization, x-admin-token",
 						"access-control-max-age": "86400",
 						vary: "Origin",
 					}
@@ -104,10 +117,35 @@ async function route(request: Request, method: string, path: string): Promise<Re
 		return json({ slug, downloads: await getDownload(slug) });
 	}
 
+	// Accounts
+	if (method === "POST" && path === "/v1/auth/register") {
+		return await registerUser(request);
+	}
+	if (method === "POST" && path === "/v1/auth/login") {
+		return await loginUser(request);
+	}
+	if (method === "POST" && path === "/v1/auth/logout") {
+		const auth = await requireUser(request);
+		await deleteUserSession(auth.sessionId);
+		return json({ ok: true });
+	}
+	if (method === "GET" && path === "/v1/auth/me") {
+		const auth = await requireUser(request);
+		return json({ user: auth.user });
+	}
+
 	// Admin
 	if (method === "GET" && path === "/v1/admin/overview") {
 		await requireAdmin(request);
-		return json({ messages: await messageCounts(), apps: await knownDownloadStats() });
+		return json({
+			messages: await messageCounts(),
+			users: { total: await userCount() },
+			apps: await knownDownloadStats(),
+		});
+	}
+	if (method === "GET" && path === "/v1/admin/users") {
+		await requireAdmin(request);
+		return await adminListUsers(request);
 	}
 	if (method === "GET" && path === "/v1/admin/messages") {
 		await requireAdmin(request);
@@ -242,4 +280,111 @@ async function adminDeleteMessage(id: number): Promise<Response> {
 		throw new ApiError(404, "message_not_found", "Message not found");
 	}
 	return json({ ok: true, id });
+}
+
+async function adminListUsers(request: Request): Promise<Response> {
+	const url = new URL(request.url);
+	const limit = asInt(url.searchParams.get("limit"), 1, 100, 50);
+	const offset = asInt(url.searchParams.get("offset"), 0, 100000, 0);
+	const users = await listUsers(limit, offset);
+	return json({ users, total: await userCount(), limit, offset });
+}
+
+// ---------- Accounts ----------
+
+const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
+
+async function issueUserSession(userId: number): Promise<{ token: string; expiresAt: string }> {
+	const token = randomToken();
+	const now = new Date();
+	const expiresAt = new Date(now.getTime() + SESSION_LIFETIME_MS).toISOString();
+	await createUserSession(userId, await sha256Hex(token), now.toISOString(), expiresAt);
+	// Opportunistic cleanup so expired sessions do not pile up.
+	await deleteExpiredUserSessions(now.toISOString());
+	return { token, expiresAt };
+}
+
+async function registerUser(request: Request): Promise<Response> {
+	const body = await readJson<unknown>(request);
+	const fields = isRecord(body) ? body : {};
+
+	const name = asString(fields.name, 60);
+	const email = asString(fields.email, 160).toLowerCase();
+	const password = typeof fields.password === "string" ? fields.password : "";
+
+	if (!name) {
+		throw new ApiError(400, "name_required", "Please enter your name");
+	}
+	if (!EMAIL_PATTERN.test(email)) {
+		throw new ApiError(400, "email_invalid", "Please enter a valid email address");
+	}
+	if (password.length < 8) {
+		throw new ApiError(400, "password_too_short", "Password must be at least 8 characters");
+	}
+	if (password.length > 128) {
+		throw new ApiError(400, "password_too_long", "Password is too long");
+	}
+
+	const ipHash = await sha256Hex(`mqa-register:${clientIp(request)}`);
+	const quota = await consumeRateLimit("register", ipHash, registerRateLimit(), 60 * 60 * 1000);
+	if (!quota.allowed) {
+		throw new ApiError(429, "rate_limited", "Too many sign-up attempts. Please try again later.");
+	}
+
+	if (await findUserByEmail(email)) {
+		throw new ApiError(409, "email_taken", "An account with this email already exists");
+	}
+
+	const passwordHash = await hashPassword(password);
+	let user;
+	try {
+		user = await createUser({
+			name,
+			email,
+			passwordHash,
+			createdAt: new Date().toISOString(),
+		});
+	} catch {
+		// Unique constraint: another request registered the same email at the same time.
+		throw new ApiError(409, "email_taken", "An account with this email already exists");
+	}
+
+	const session = await issueUserSession(user.id);
+	return json(
+		{ user: toPublicUser(user), token: session.token, expiresAt: session.expiresAt },
+		{ status: 201 },
+	);
+}
+
+async function loginUser(request: Request): Promise<Response> {
+	const body = await readJson<unknown>(request);
+	const fields = isRecord(body) ? body : {};
+
+	const email = asString(fields.email, 160).toLowerCase();
+	const password = typeof fields.password === "string" ? fields.password : "";
+	if (!email || !password) {
+		throw new ApiError(400, "credentials_required", "Please enter your email and password");
+	}
+
+	const ipHash = await sha256Hex(`mqa-login:${clientIp(request)}`);
+	const limit = loginFailLimit();
+	const windowMs = loginFailWindowMs();
+	if ((await getRateCount("login-fail", ipHash, windowMs)) >= limit) {
+		throw new ApiError(
+			429,
+			"too_many_attempts",
+			"Too many failed sign-in attempts. Please try again later.",
+		);
+	}
+
+	const user = await findUserByEmail(email);
+	// Always run the password hash, even for unknown emails, so timing does not leak accounts.
+	const valid = await verifyPassword(password, user ? user.password_hash : DUMMY_PASSWORD_HASH);
+	if (!user || !valid) {
+		await consumeRateLimit("login-fail", ipHash, limit, windowMs);
+		throw new ApiError(401, "invalid_credentials", "Email or password is incorrect");
+	}
+
+	const session = await issueUserSession(user.id);
+	return json({ user: toPublicUser(user), token: session.token, expiresAt: session.expiresAt });
 }

@@ -16,7 +16,8 @@ mqa-api Worker ──► D1: messages    联系表单留言
 
 - 联系表单收件（带校验、蜜罐防机器人、按 IP 限流）
 - 软件下载次数统计
-- 管理员查看 / 标记已读 / 删除留言
+- 用户账号：邮箱 + 密码注册、登录、退出、查询当前登录用户
+- 管理员查看 / 标记已读 / 删除留言，查看注册用户和下载统计
 
 ## 接口
 
@@ -27,7 +28,12 @@ mqa-api Worker ──► D1: messages    联系表单留言
 | `POST`   | `/v1/apps/:slug/download`                                    | 下载次数 +1 → `{slug, downloads}`；slug 必须在 `ALLOWED_APP_SLUGS` 里，否则 404；每 IP 每小时限流 |
 | `GET`    | `/v1/apps/:slug/stats`                                       | 单个软件下载次数（未登记的 slug 返回 404）                                                        |
 | `GET`    | `/v1/apps/stats`                                             | 所有已登记软件的下载次数                                                                          |
-| `GET`    | `/v1/admin/overview`                                         | 管理员：留言总数 / 未读数 + 下载统计（`X-Admin-Token`）                                           |
+| `POST`   | `/v1/auth/register`                                          | `{name, email, password}` → 注册并直接登录，返回 `{user, token, expiresAt}`                       |
+| `POST`   | `/v1/auth/login`                                             | `{email, password}` → 登录，返回 `{user, token, expiresAt}`                                       |
+| `POST`   | `/v1/auth/logout`                                            | 退出当前登录（`Authorization: Bearer <token>`）                                                   |
+| `GET`    | `/v1/auth/me`                                                | 当前登录用户信息（`Authorization: Bearer <token>`）                                               |
+| `GET`    | `/v1/admin/overview`                                         | 管理员：留言总数 / 未读数 + 注册用户数 + 下载统计（`X-Admin-Token`）                              |
+| `GET`    | `/v1/admin/users?limit=50&offset=0`                          | 管理员：注册用户列表（`X-Admin-Token`）                                                           |
 | `GET`    | `/v1/admin/messages?status=all\|new\|read&limit=50&offset=0` | 管理员：留言列表（`X-Admin-Token`）                                                               |
 | `POST`   | `/v1/admin/messages/:id/read`                                | 管理员：标记为已读（`X-Admin-Token`）                                                             |
 | `DELETE` | `/v1/admin/messages/:id`                                     | 管理员：删除留言（`X-Admin-Token`）                                                               |
@@ -42,6 +48,10 @@ mqa-api Worker ──► D1: messages    联系表单留言
 - 请求体上限 32 KB：先看 `Content-Length` 提前拒绝，没有这个头时也是边读边计数、超过就中断，不会把超大请求整个读进内存
 - 管理接口用 `X-Admin-Token` 请求头，比较时做了哈希 + 恒定时间比较；同一 IP 在 `ADMIN_FAIL_WINDOW_MINUTES`（默认 15 分钟）内输错 `ADMIN_FAIL_LIMIT`（默认 10）次后暂时返回 429
 - 限流计数存在 `rate_limits` 表（固定时间窗），过期行会自动清理
+- 账号密码用 PBKDF2-SHA256（10 万次迭代 + 随机盐）哈希后存储，数据库里没有明文密码；任何接口响应都不会返回密码哈希
+- 登录会话是 32 字节随机 token，数据库只存 SHA-256 哈希，有效期 30 天；退出登录立即失效
+- 登录失败同一 IP 在 `LOGIN_FAIL_WINDOW_MINUTES`（默认 15 分钟）内超过 `LOGIN_FAIL_LIMIT`（默认 10）次会被暂时锁住；邮箱不存在时也会跑一次哈希，避免通过响应时间判断邮箱是否注册
+- 同一 IP 每小时最多注册 `REGISTER_RATE_LIMIT_PER_HOUR`（默认 10）个账号
 - 所有响应带 `X-Content-Type-Options: nosniff` 和 `Cache-Control: no-store`
 
 ### 可调参数（`cloudflare.config.ts` 的 `env`）
@@ -54,6 +64,9 @@ mqa-api Worker ──► D1: messages    联系表单留言
 | `DOWNLOAD_RATE_LIMIT_PER_HOUR` | `30`                            | 每个 IP 每小时最多上报下载次数    |
 | `ADMIN_FAIL_LIMIT`             | `10`                            | 管理员密钥连续输错多少次后锁定    |
 | `ADMIN_FAIL_WINDOW_MINUTES`    | `15`                            | 管理员失败计数的窗口时间（分钟）  |
+| `REGISTER_RATE_LIMIT_PER_HOUR` | `10`                            | 每个 IP 每小时最多注册账号数      |
+| `LOGIN_FAIL_LIMIT`             | `10`                            | 登录密码连续输错多少次后暂时锁定  |
+| `LOGIN_FAIL_WINDOW_MINUTES`    | `15`                            | 登录失败计数的窗口时间（分钟）    |
 
 > 新增软件后，记得把新的 slug 加到 `ALLOWED_APP_SLUGS`（逗号分隔）再重新部署，下载统计才会统计它。
 
@@ -144,11 +157,12 @@ curl -X POST http://localhost:5173/v1/admin/overview -H "x-admin-token: mqa-dev-
 ```
 backend/
 ├─ cloudflare.config.ts   Worker、D1、环境变量与 secret 声明
-├─ migrations/0001_init.sql
+├─ migrations/0001_init.sql, 0002_users.sql
 ├─ src/
 │  ├─ index.ts            路由 + 各接口实现
 │  ├─ db.ts               D1 查询、本地自动建表
-│  ├─ auth.ts             管理员校验、SHA-256
+│  ├─ auth.ts             管理员 / 用户登录校验、随机 token、SHA-256
+│  ├─ passwords.ts        PBKDF2 密码哈希与校验
 │  ├─ http.ts             JSON / 错误 / 输入清洗
 │  ├─ schema.ts / vite-env.d.ts
 └─ test/index.test.ts     接口测试
@@ -159,3 +173,5 @@ backend/
 - `messages`：联系表单留言（`name, email, subject, message, ip_hash, status, created_at`）
 - `app_stats`：每个软件一行（`slug, downloads, updated_at`）
 - `rate_limits`：固定时间窗限流计数（`key, count, window_end`），过期的行自动删除
+- `users`：注册用户（`email, name, password_hash, created_at`）
+- `user_sessions`：登录会话（`token_hash, user_id, created_at, expires_at, last_seen_at`）

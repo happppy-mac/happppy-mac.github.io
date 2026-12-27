@@ -24,6 +24,8 @@
     const statUnread = document.getElementById('stat-unread');
     const statTotal = document.getElementById('stat-total');
     const statDownloads = document.getElementById('stat-downloads');
+    const statUsers = document.getElementById('stat-users');
+    const userList = document.getElementById('user-list');
     const refreshBtn = document.getElementById('refresh-btn');
     const logoutBtn = document.getElementById('logout-btn');
     const tabs = Array.prototype.slice.call(document.querySelectorAll('.admin-tabs button'));
@@ -171,10 +173,12 @@
         const query = '?status=' + encodeURIComponent(filter) + '&limit=100';
         Promise.all([
             apiFetch('/v1/admin/overview'),
-            apiFetch('/v1/admin/messages' + query)
+            apiFetch('/v1/admin/messages' + query),
+            apiFetch('/v1/admin/users?limit=50')
         ]).then(function (results) {
             renderOverview(results[0]);
             renderMessages(Array.isArray(results[1].messages) ? results[1].messages : []);
+            renderUsers(Array.isArray(results[2].users) ? results[2].users : [], results[2].total || 0);
         }).catch(handleError).then(function () {
             loading = false;
             refreshBtn.disabled = false;
@@ -192,7 +196,34 @@
             return sum + (Number(app.downloads) || 0);
         }, 0);
         statDownloads.textContent = totalDownloads;
+        const users = overview && overview.users ? overview.users : { total: 0 };
+        statUsers.textContent = users.total || 0;
         renderDownloads(apps);
+    }
+
+    function renderUsers(users, total) {
+        if (!users.length) {
+            userList.innerHTML = '<p class="admin-empty">还没有注册用户</p>';
+            return;
+        }
+        const rows = users.map(function (user) {
+            const initial = String(user.name || user.email || '?').trim().charAt(0).toUpperCase() || '?';
+            return '<div class="user-row">' +
+                '<div class="user-avatar" aria-hidden="true">' + esc(initial) + '</div>' +
+                '<div class="user-main">' +
+                    '<p class="user-name">' + esc(user.name) + '</p>' +
+                    '<p class="user-email">' + esc(user.email) + '</p>' +
+                '</div>' +
+                '<div class="user-joined">' +
+                    '<span>注册于</span>' +
+                    '<strong>' + esc(formatTime(user.createdAt).slice(0, 10)) + '</strong>' +
+                '</div>' +
+            '</div>';
+        }).join('');
+        const more = total > users.length
+            ? '<p class="admin-empty">仅显示最近 ' + users.length + ' 位，共 ' + total + ' 位用户</p>'
+            : '';
+        userList.innerHTML = rows + more;
     }
 
     function renderDownloads(apps) {

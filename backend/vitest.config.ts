@@ -12,6 +12,8 @@ export default defineConfig({
 					// Small limits keep the rate-limit tests fast.
 					DOWNLOAD_RATE_LIMIT_PER_HOUR: "3",
 					ADMIN_FAIL_LIMIT: "3",
+					REGISTER_RATE_LIMIT_PER_HOUR: "3",
+					LOGIN_FAIL_LIMIT: "3",
 				},
 			},
 		}),

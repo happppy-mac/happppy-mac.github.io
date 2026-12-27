@@ -122,27 +122,40 @@
             });
     }
 
+    // ---------- 后端请求 ----------
+    function apiRequest(path, options) {
+        options = options || {};
+        const headers = {};
+        if (options.body !== undefined) headers['content-type'] = 'application/json';
+        const auth = getAuth();
+        if (options.auth && auth) headers.authorization = 'Bearer ' + auth.token;
+
+        return fetch(apiUrl(path), {
+            method: options.method || 'GET',
+            headers: headers,
+            body: options.body !== undefined ? JSON.stringify(options.body) : undefined
+        }).then(function (res) {
+            return res.json().catch(function () { return {}; }).then(function (data) {
+                if (res.ok) return data;
+                const message = (data.error && data.error.message) || ('Request failed (HTTP ' + res.status + ')');
+                const error = new Error(message);
+                error.status = res.status;
+                error.code = data.error && data.error.code;
+                throw error;
+            });
+        }, function () {
+            const error = new Error('Could not reach the server. Check your connection and try again.');
+            error.status = 0;
+            throw error;
+        });
+    }
+
     // 提交联系表单到后端（POST /v1/contact）
     function sendContact(payload) {
         if (!apiEnabled()) {
             return Promise.reject(new Error('Backend API is not configured'));
         }
-        return fetch(apiUrl('/v1/contact'), {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(payload)
-        }).then(function (res) {
-            return res.json().catch(function () { return {}; }).then(function (data) {
-                if (!res.ok) {
-                    const message = (data.error && data.error.message) || ('Request failed (HTTP ' + res.status + ')');
-                    const error = new Error(message);
-                    error.status = res.status;
-                    error.code = data.error && data.error.code;
-                    throw error;
-                }
-                return data;
-            });
-        });
+        return apiRequest('/v1/contact', { method: 'POST', body: payload });
     }
 
     // 上报一次下载（POST /v1/apps/:slug/download），不阻塞下载本身
@@ -156,6 +169,70 @@
         } catch (e) { /* 统计失败不影响下载 */ }
     }
 
+    // ---------- 账号登录态 ----------
+    // 登录后把 { token, user, expiresAt } 存在 localStorage，请求时用 Authorization: Bearer
+    const AUTH_KEY = 'mqa_auth';
+
+    function getAuth() {
+        try {
+            const raw = localStorage.getItem(AUTH_KEY);
+            const data = raw ? JSON.parse(raw) : null;
+            if (data && typeof data.token === 'string' && data.token && data.user) return data;
+        } catch (e) {}
+        return null;
+    }
+
+    function saveAuth(data) {
+        try { localStorage.setItem(AUTH_KEY, JSON.stringify(data)); } catch (e) {}
+    }
+
+    function clearAuth() {
+        try { localStorage.removeItem(AUTH_KEY); } catch (e) {}
+    }
+
+    function currentUser() {
+        const auth = getAuth();
+        return auth ? auth.user : null;
+    }
+
+    function register(payload) {
+        return apiRequest('/v1/auth/register', { method: 'POST', body: payload }).then(function (data) {
+            saveAuth({ token: data.token, user: data.user, expiresAt: data.expiresAt });
+            return data.user;
+        });
+    }
+
+    function login(payload) {
+        return apiRequest('/v1/auth/login', { method: 'POST', body: payload }).then(function (data) {
+            saveAuth({ token: data.token, user: data.user, expiresAt: data.expiresAt });
+            return data.user;
+        });
+    }
+
+    function logout() {
+        const auth = getAuth();
+        if (!auth) return Promise.resolve();
+        return apiRequest('/v1/auth/logout', { method: 'POST', auth: true })
+            .catch(function () {})
+            .then(function () { clearAuth(); });
+    }
+
+    // 用服务端校验本地登录态；token 失效就清掉，离线时保留本地缓存的用户信息
+    function refreshSession() {
+        const auth = getAuth();
+        if (!auth) return Promise.resolve(null);
+        return apiRequest('/v1/auth/me', { auth: true }).then(function (data) {
+            saveAuth({ token: auth.token, user: data.user, expiresAt: auth.expiresAt });
+            return data.user;
+        }, function (error) {
+            if (error && error.status === 401) {
+                clearAuth();
+                return null;
+            }
+            return auth.user;
+        });
+    }
+
     window.MQA = {
         escapeHtml: escapeHtml,
         formatInline: formatInline,
@@ -164,7 +241,14 @@
         loadApps: loadApps,
         apiUrl: apiUrl,
         apiEnabled: apiEnabled,
+        apiRequest: apiRequest,
         sendContact: sendContact,
-        trackDownload: trackDownload
+        trackDownload: trackDownload,
+        getAuth: getAuth,
+        currentUser: currentUser,
+        register: register,
+        login: login,
+        logout: logout,
+        refreshSession: refreshSession
     };
 })();
