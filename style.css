@@ -417,23 +417,38 @@ body {
 
 .app-row {
     position: relative;
+    isolation: isolate;
     display: flex;
     align-items: center;
     gap: 24px;
     margin: 0;
     padding: 24px 0;
     border-bottom: 1px solid rgba(15, 23, 42, 0.12);
-    transition: background 0.25s ease;
 }
 
-.app-row:hover {
-    background: rgba(0, 113, 227, 0.05);
+/* 悬停 / 键盘选中时的高亮底：比内容往四周多出一圈留白，不贴着分隔线 */
+.app-row::before {
+    content: "";
+    position: absolute;
+    inset: 10px -24px;
+    z-index: -1;
+    border-radius: 24px;
+    background: rgba(0, 113, 227, 0.07);
+    opacity: 0;
+    transform: scale(0.985);
+    transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s ease;
+    pointer-events: none;
 }
 
-.app-row:has(.app-row-link:focus-visible) {
-    outline: 2px solid #0071e3;
-    outline-offset: -2px;
-    border-radius: 12px;
+.app-row:hover::before {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.app-row:has(.app-row-link:focus-visible)::before {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 2px rgba(0, 113, 227, 0.55);
 }
 
 /* 整行可点击（GET 按钮除外） */
@@ -623,6 +638,10 @@ body {
         gap: 14px;
         margin: 0;
         padding: 18px 0;
+    }
+    .app-row::before {
+        inset: 6px -12px;
+        border-radius: 18px;
     }
     .app-row-link {
         gap: 14px;
