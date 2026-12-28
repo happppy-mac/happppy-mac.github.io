@@ -628,6 +628,7 @@ body {
 
 .featured-slide {
     position: relative;
+    text-decoration: none;
     flex: 0 0 100%;
     scroll-snap-align: start;
     display: flex;
@@ -661,6 +662,57 @@ body {
 
 .slide-graphite {
     background: linear-gradient(120deg, #1c1c1e 0%, #3a3a3c 62%, #48484a 100%);
+}
+
+/* Popular 幻灯片：和排行榜页头部用同一个渐变，方便共享元素过渡 */
+.slide-popular,
+.chart-hero {
+    background: linear-gradient(120deg, #0b1e4d 0%, #1d4ed8 58%, #38bdf8 100%);
+}
+
+.slide-popular {
+    view-transition-name: popular-card;
+}
+
+.slide-popular:hover .featured-cta {
+    background: rgba(255, 255, 255, 0.26);
+    border-color: rgba(255, 255, 255, 0.5);
+}
+
+.slide-popular:hover .featured-cta span:last-child {
+    transform: translateX(3px);
+}
+
+/* Popular 幻灯片右侧的毛玻璃徽章 */
+.featured-art-badge {
+    width: 170px;
+    height: 170px;
+}
+
+.featured-badge-icon {
+    width: 116px;
+    height: 116px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    color: #ffffff;
+    box-shadow: 0 20px 36px -16px rgba(0, 0, 0, 0.42);
+    transition: transform 0.45s var(--ease-out), background 0.25s ease;
+}
+
+.featured-badge-icon svg {
+    width: 48px;
+    height: 48px;
+}
+
+.slide-popular:hover .featured-badge-icon {
+    transform: translateY(-4px) scale(1.05);
+    background: rgba(255, 255, 255, 0.24);
 }
 
 .featured-slide .banner-content {
@@ -841,6 +893,14 @@ body {
         width: 96px;
         height: 96px;
     }
+    .featured-art-badge .featured-badge-icon {
+        width: 76px;
+        height: 76px;
+    }
+    .featured-art-badge .featured-badge-icon svg {
+        width: 32px;
+        height: 32px;
+    }
 }
 
 @media (max-width: 420px) {
@@ -850,6 +910,14 @@ body {
     .featured-art {
         width: 72px;
         height: 72px;
+    }
+    .featured-art-badge .featured-badge-icon {
+        width: 58px;
+        height: 58px;
+    }
+    .featured-art-badge .featured-badge-icon svg {
+        width: 24px;
+        height: 24px;
     }
     .featured-slide h2 {
         font-size: 23px;
@@ -2820,85 +2888,6 @@ html.reduce-motion {
 
 
 /* ===== 18. 热门入口 & Top Charts 排行榜 ===== */
-.popular-entry {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 24px;
-    margin-top: 44px;
-    padding: 30px 36px;
-    border-radius: 30px;
-    background: linear-gradient(120deg, #0a2540, #0071e3);
-    color: #ffffff;
-    text-decoration: none;
-    overflow: hidden;
-    view-transition-name: popular-card;
-    box-shadow: 0 22px 44px -24px rgba(15, 23, 42, 0.45);
-    transition: transform 0.35s var(--ease-out), box-shadow 0.35s ease;
-}
-
-.popular-entry::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(120% 160% at 100% 0%, rgba(255, 255, 255, 0.16), transparent 55%);
-    pointer-events: none;
-}
-
-.popular-entry:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 30px 54px -24px rgba(0, 113, 227, 0.55);
-}
-
-.popular-entry-text {
-    position: relative;
-    z-index: 1;
-    min-width: 0;
-}
-
-.popular-entry h2 {
-    font-size: 30px;
-    font-weight: 800;
-    letter-spacing: -0.8px;
-    margin: 0 0 6px;
-    line-height: 1.1;
-}
-
-.popular-entry p {
-    margin: 0;
-    font-size: 16px;
-    opacity: 0.9;
-    line-height: 1.5;
-}
-
-.popular-entry-icon {
-    position: relative;
-    z-index: 1;
-    flex-shrink: 0;
-    width: 52px;
-    height: 52px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(255, 255, 255, 0.16);
-    border: 1px solid rgba(255, 255, 255, 0.32);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
-    transition: transform 0.35s var(--ease-out), background 0.2s ease;
-}
-
-.popular-entry-icon svg {
-    width: 22px;
-    height: 22px;
-}
-
-.popular-entry:hover .popular-entry-icon {
-    transform: translateX(4px);
-    background: rgba(255, 255, 255, 0.26);
-}
-
 /* 排行榜页面 */
 .chart-container {
     max-width: 1000px;
@@ -2912,7 +2901,6 @@ html.reduce-motion {
     position: relative;
     overflow: hidden;
     view-transition-name: popular-card;
-    background: linear-gradient(120deg, #0a2540, #0071e3);
     color: #ffffff;
     border-radius: 30px;
     padding: 44px 46px;
@@ -3136,21 +3124,6 @@ html.reduce-motion {
 }
 
 @media (max-width: 720px) {
-    .popular-entry {
-        margin-top: 34px;
-        padding: 24px 22px;
-        border-radius: 26px;
-    }
-    .popular-entry h2 {
-        font-size: 24px;
-    }
-    .popular-entry p {
-        font-size: 14.5px;
-    }
-    .popular-entry-icon {
-        width: 44px;
-        height: 44px;
-    }
     .chart-container {
         margin-top: 32px;
         padding: 0 16px;
