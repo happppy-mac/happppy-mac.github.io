@@ -11,7 +11,7 @@
     <!-- Inter 字体：已自托管在 fonts/ 目录，由 style.css 里的 @font-face 引入 -->
 
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=25">
+    <link rel="stylesheet" href="style.css?v=26">
 </head>
 <body>
 
@@ -161,21 +161,50 @@
                     <form id="password-form" class="settings-block" novalidate>
                         <div class="form-field">
                             <label for="settings-current-password" data-i18n="acct.pw.current">Current password</label>
-                            <input id="settings-current-password" name="currentPassword" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your current password" data-i18n-placeholder="acct.pw.current.ph">
+                            <div class="password-wrap">
+                                <input id="settings-current-password" name="currentPassword" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your current password" data-i18n-placeholder="acct.pw.current.ph">
+                                <button type="button" class="password-toggle" data-password-toggle aria-label="Show password" data-i18n-aria-label="acct.pw.show" aria-pressed="false">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                            </div>
                         </div>
                         <div class="form-field">
                             <label for="settings-new-password"><span data-i18n="acct.pw.new">New password</span> <span class="form-optional" data-i18n="acct.password.hint">at least 8 characters</span></label>
-                            <input id="settings-new-password" name="newPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Choose a new password" data-i18n-placeholder="acct.pw.choose.new">
+                            <div class="password-wrap">
+                                <input id="settings-new-password" name="newPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Choose a new password" data-i18n-placeholder="acct.pw.choose.new">
+                                <button type="button" class="password-toggle" data-password-toggle aria-label="Show password" data-i18n-aria-label="acct.pw.show" aria-pressed="false">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                            </div>
                         </div>
                         <div class="form-field">
                             <label for="settings-confirm-password" data-i18n="acct.pw.confirm">Confirm new password</label>
-                            <input id="settings-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Type it again" data-i18n-placeholder="acct.pw.typeagain">
+                            <div class="password-wrap">
+                                <input id="settings-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Type it again" data-i18n-placeholder="acct.pw.typeagain">
+                                <button type="button" class="password-toggle" data-password-toggle aria-label="Show password" data-i18n-aria-label="acct.pw.show" aria-pressed="false">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                            </div>
                         </div>
+                        <ul class="pw-checks" aria-live="polite">
+                            <li data-check="length" data-i18n="acct.password.hint">at least 8 characters</li>
+                            <li data-check="match" data-i18n="acct.pw.match">New passwords match</li>
+                        </ul>
                         <div class="settings-row">
                             <button type="submit" class="form-submit settings-submit" data-i18n="acct.pw.update">Update password</button>
                             <p class="form-status" id="password-status" role="status" aria-live="polite"></p>
                         </div>
                     </form>
+
+                    <div class="settings-divider"></div>
+                    <div class="session-block">
+                        <h3 class="settings-subheading" data-i18n="acct.pw.sessions.title">Active sessions</h3>
+                        <p class="settings-note" id="session-note"></p>
+                        <div class="settings-row">
+                            <button type="button" class="settings-secondary-btn" id="logout-others-btn" data-i18n="acct.pw.sessions.button">Sign out other devices</button>
+                            <p class="form-status" id="logout-others-status" role="status" aria-live="polite"></p>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- 删除账号 -->
@@ -189,7 +218,12 @@
                     <form id="delete-form" class="settings-block" novalidate>
                         <div class="form-field">
                             <label for="settings-delete-password" data-i18n="acct.danger.confirm">Confirm with your password</label>
-                            <input id="settings-delete-password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your password" data-i18n-placeholder="acct.password.ph">
+                            <div class="password-wrap">
+                                <input id="settings-delete-password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your password" data-i18n-placeholder="acct.password.ph">
+                                <button type="button" class="password-toggle" data-password-toggle aria-label="Show password" data-i18n-aria-label="acct.pw.show" aria-pressed="false">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                            </div>
                         </div>
                         <div class="settings-row">
                             <button type="submit" class="settings-danger-btn" data-i18n="acct.danger.button">Delete my account</button>
@@ -220,7 +254,12 @@
                     </div>
                     <div class="form-field">
                         <label for="login-password" data-i18n="acct.password">Password</label>
-                        <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your password" data-i18n-placeholder="acct.password.ph">
+                        <div class="password-wrap">
+                            <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your password" data-i18n-placeholder="acct.password.ph">
+                            <button type="button" class="password-toggle" data-password-toggle aria-label="Show password" data-i18n-aria-label="acct.pw.show" aria-pressed="false">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                        </div>
                     </div>
                     <button type="submit" class="form-submit" data-i18n="acct.tab.login">Sign in</button>
                     <p class="form-status" id="login-status" role="status" aria-live="polite"></p>
@@ -238,7 +277,12 @@
                     </div>
                     <div class="form-field">
                         <label for="register-password"><span data-i18n="acct.password">Password</span> <span class="form-optional" data-i18n="acct.password.hint">at least 8 characters</span></label>
-                        <input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Choose a password" data-i18n-placeholder="acct.choose.password">
+                        <div class="password-wrap">
+                            <input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Choose a password" data-i18n-placeholder="acct.choose.password">
+                            <button type="button" class="password-toggle" data-password-toggle aria-label="Show password" data-i18n-aria-label="acct.pw.show" aria-pressed="false">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                        </div>
                     </div>
                     <button type="submit" class="form-submit" data-i18n="acct.tab.register">Create account</button>
                     <p class="form-status" id="register-status" role="status" aria-live="polite"></p>
@@ -254,6 +298,6 @@
     <script src="script.js"></script>
     <script src="site-content.js"></script>
     <script src="i18n.js?v=3"></script>
-    <script src="account.js?v=7"></script>
+    <script src="account.js?v=8"></script>
 </body>
 </html>

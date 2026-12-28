@@ -31,6 +31,7 @@ mqa-api Worker ──► D1: messages    联系表单留言
 | `POST`   | `/v1/auth/register`                                          | `{name, email, password}` → 注册并直接登录，返回 `{user, token, expiresAt}`                       |
 | `POST`   | `/v1/auth/login`                                             | `{email, password}` → 登录，返回 `{user, token, expiresAt}`                                       |
 | `POST`   | `/v1/auth/logout`                                            | 退出当前登录（`Authorization: Bearer <token>`）                                                   |
+| `POST`   | `/v1/auth/logout-others`                                     | 退出其他设备上的登录（`Authorization: Bearer <token>`），当前会话保留                             |
 | `GET`    | `/v1/auth/me`                                                | 当前登录用户信息（`Authorization: Bearer <token>`）                                               |
 | `PATCH`  | `/v1/auth/me`                                                | `{name}` → 修改显示名称，返回 `{user}`                                                            |
 | `DELETE` | `/v1/auth/me`                                                | `{password}` → 验证密码后永久删除账号和所有会话                                                   |

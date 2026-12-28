@@ -320,6 +320,11 @@
             .then(function () { clearAuth(); });
     }
 
+    // 退出其他设备（保留当前会话）
+    function logoutOtherDevices() {
+        return apiRequest('/v1/auth/logout-others', { method: 'POST', auth: true });
+    }
+
     window.MQA = {
         escapeHtml: escapeHtml,
         formatInline: formatInline,
@@ -340,6 +345,7 @@
         updateProfileName: updateProfileName,
         changePassword: changePassword,
         deleteAccount: deleteAccount,
+        logoutOtherDevices: logoutOtherDevices,
         getPrefs: getPrefs,
         setPref: setPref,
         applyPrefs: applyPrefs

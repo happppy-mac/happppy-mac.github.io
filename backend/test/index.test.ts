@@ -560,6 +560,43 @@ it("lets a signed-in user rename themselves, change password and delete the acco
 	expect(loginGone.status).toBe(401);
 });
 
+it("signs out other devices while keeping the current session", async () => {
+	const registered = await postJson(
+		"/v1/auth/register",
+		{ name: "Evan", email: "evan@example.com", password: "evanpassword1" },
+		{ "cf-connecting-ip": "203.0.113.80" },
+	);
+	expect(registered.status).toBe(201);
+	const { token } = (await registered.json()) as AuthResponse;
+
+	const second = await postJson(
+		"/v1/auth/login",
+		{ email: "evan@example.com", password: "evanpassword1" },
+		{ "cf-connecting-ip": "203.0.113.81" },
+	);
+	expect(second.status).toBe(200);
+	const secondToken = ((await second.json()) as AuthResponse).token;
+
+	// Requires auth
+	expect((await SELF.fetch(`${BASE}/v1/auth/logout-others`, { method: "POST" })).status).toBe(401);
+
+	const res = await SELF.fetch(`${BASE}/v1/auth/logout-others`, {
+		method: "POST",
+		headers: { authorization: `Bearer ${token}` },
+	});
+	expect(res.status).toBe(200);
+
+	// Current session still works, the other one is gone
+	const mine = await SELF.fetch(`${BASE}/v1/auth/me`, {
+		headers: { authorization: `Bearer ${token}` },
+	});
+	expect(mine.status).toBe(200);
+	const other = await SELF.fetch(`${BASE}/v1/auth/me`, {
+		headers: { authorization: `Bearer ${secondToken}` },
+	});
+	expect(other.status).toBe(401);
+});
+
 async function errorCode(response: Response): Promise<string> {
 	return ((await response.json()) as { error: { code: string } }).error.code;
 }

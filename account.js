@@ -37,6 +37,11 @@
     const infoId = document.getElementById('info-id');
     const infoSession = document.getElementById('info-session');
     const prefSwitches = Array.prototype.slice.call(document.querySelectorAll('.pref-switch'));
+    const sessionNote = document.getElementById('session-note');
+    const logoutOthersBtn = document.getElementById('logout-others-btn');
+    const logoutOthersStatus = document.getElementById('logout-others-status');
+    const saveNameBtn = nameForm ? nameForm.querySelector('.form-submit') : null;
+    let savedName = '';
 
     function formatDate(value) {
         const date = new Date(value);
@@ -95,15 +100,22 @@
         profileMeta.textContent = isNaN(joined.getTime())
             ? ''
             : t('acct.member.since', { date: formatDate(user.createdAt) });
+        savedName = (user.name || '').trim();
         if (settingsName && document.activeElement !== settingsName) {
             settingsName.value = user.name || '';
         }
+        refreshNameButton();
         // 资料页里的账号信息
         const auth = MQA.getAuth ? MQA.getAuth() : null;
         if (infoEmail) infoEmail.textContent = user.email || '—';
         if (infoJoined) infoJoined.textContent = formatDate(user.createdAt);
         if (infoId) infoId.textContent = user.id != null ? '#' + user.id : '—';
         if (infoSession) infoSession.textContent = auth && auth.expiresAt ? formatDate(auth.expiresAt) : '—';
+        if (sessionNote) {
+            sessionNote.textContent = auth && auth.expiresAt
+                ? t('acct.pw.sessions.note', { date: formatDate(auth.expiresAt) })
+                : '';
+        }
         setStatus(loginStatus, '', '');
         setStatus(registerStatus, '', '');
         authView.hidden = true;
@@ -174,20 +186,91 @@
         });
     });
 
-    // ---------- 设置分页切换 ----------
-    settingsTabs.forEach(function (tab) {
+    // ---------- 设置分页切换（记住当前分页，刷新或切换语言后仍停留在这一页） ----------
+    const SETTINGS_PANE_NAMES = ['profile', 'preferences', 'password', 'danger'];
+
+    function selectSettingsPane(target, updateHash) {
+        if (SETTINGS_PANE_NAMES.indexOf(target) === -1) target = 'profile';
+        settingsTabs.forEach(function (tab) {
+            const active = tab.getAttribute('data-settings-tab') === target;
+            tab.classList.toggle('active', active);
+            tab.setAttribute('aria-selected', active ? 'true' : 'false');
+            tab.tabIndex = active ? 0 : -1;
+        });
+        settingsPanes.forEach(function (pane) {
+            pane.hidden = pane.getAttribute('data-settings-pane') !== target;
+        });
+        if (updateHash) {
+            try { history.replaceState(null, '', '#' + target); } catch (e) {}
+        }
+    }
+
+    settingsTabs.forEach(function (tab, index) {
         tab.addEventListener('click', function () {
-            const target = tab.getAttribute('data-settings-tab');
-            settingsTabs.forEach(function (other) {
-                const active = other === tab;
-                other.classList.toggle('active', active);
-                other.setAttribute('aria-selected', active ? 'true' : 'false');
-            });
-            settingsPanes.forEach(function (pane) {
-                pane.hidden = pane.getAttribute('data-settings-pane') !== target;
-            });
+            selectSettingsPane(tab.getAttribute('data-settings-tab'), true);
+        });
+        tab.addEventListener('keydown', function (event) {
+            let next = -1;
+            if (event.key === 'ArrowDown' || event.key === 'ArrowRight') next = (index + 1) % settingsTabs.length;
+            else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') next = (index - 1 + settingsTabs.length) % settingsTabs.length;
+            else if (event.key === 'Home') next = 0;
+            else if (event.key === 'End') next = settingsTabs.length - 1;
+            if (next === -1) return;
+            event.preventDefault();
+            settingsTabs[next].focus();
+            selectSettingsPane(settingsTabs[next].getAttribute('data-settings-tab'), true);
         });
     });
+
+    selectSettingsPane((function () {
+        const hash = (window.location.hash || '').replace(/^#/, '');
+        return SETTINGS_PANE_NAMES.indexOf(hash) === -1 ? 'profile' : hash;
+    })(), false);
+
+    // ---------- 显示 / 隐藏密码 ----------
+    document.querySelectorAll('[data-password-toggle]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const wrap = btn.parentNode;
+            const input = wrap ? wrap.querySelector('input') : null;
+            if (!input) return;
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.classList.toggle('is-visible', show);
+            btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+            btn.setAttribute('aria-label', t(show ? 'acct.pw.hide' : 'acct.pw.show'));
+        });
+    });
+
+    // ---------- 新密码实时检查 ----------
+    const newPasswordInput = passwordForm.elements.newPassword;
+    const confirmPasswordInput = passwordForm.elements.confirmPassword;
+    const checkLength = document.querySelector('.pw-checks li[data-check="length"]');
+    const checkMatch = document.querySelector('.pw-checks li[data-check="match"]');
+
+    function refreshPasswordChecks() {
+        const next = newPasswordInput.value;
+        const again = confirmPasswordInput.value;
+        if (checkLength) checkLength.classList.toggle('ok', next.length >= 8);
+        if (checkMatch) checkMatch.classList.toggle('ok', again.length > 0 && next === again);
+    }
+    newPasswordInput.addEventListener('input', refreshPasswordChecks);
+    confirmPasswordInput.addEventListener('input', refreshPasswordChecks);
+
+    // ---------- 退出其他设备 ----------
+    if (logoutOthersBtn) {
+        logoutOthersBtn.addEventListener('click', function () {
+            if (!MQA.logoutOtherDevices) return;
+            logoutOthersBtn.disabled = true;
+            setStatus(logoutOthersStatus, '', '');
+            MQA.logoutOtherDevices().then(function () {
+                setStatus(logoutOthersStatus, t('acct.pw.sessions.done'), 'success');
+            }).catch(function (error) {
+                setStatus(logoutOthersStatus, describeError(error), 'error');
+            }).then(function () {
+                logoutOthersBtn.disabled = false;
+            });
+        });
+    }
 
     // ---------- 偏好设置开关 ----------
     function renderPrefs() {
@@ -207,6 +290,11 @@
     renderPrefs();
 
     // ---------- 设置：显示名称 ----------
+    function refreshNameButton() {
+        if (saveNameBtn) saveNameBtn.disabled = settingsName.value.trim() === savedName;
+    }
+    settingsName.addEventListener('input', refreshNameButton);
+
     nameForm.addEventListener('submit', function (event) {
         event.preventDefault();
         if (!nameForm.checkValidity()) {
@@ -228,6 +316,7 @@
             setStatus(nameStatus, describeError(error), 'error');
         }).then(function () {
             setBusy(nameForm, false, t('acct.save.name'));
+            refreshNameButton();
         });
     });
 
@@ -250,6 +339,7 @@
         setStatus(passwordStatus, '', '');
         MQA.changePassword(currentPassword, newPassword).then(function () {
             passwordForm.reset();
+            refreshPasswordChecks();
             setStatus(passwordStatus, t('acct.pw.updated'), 'success');
         }).catch(function (error) {
             setStatus(passwordStatus, describeError(error), 'error');

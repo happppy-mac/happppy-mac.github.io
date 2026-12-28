@@ -134,6 +134,12 @@ async function route(request: Request, method: string, path: string): Promise<Re
 		await deleteUserSession(auth.sessionId);
 		return json({ ok: true });
 	}
+	if (method === "POST" && path === "/v1/auth/logout-others") {
+		const auth = await requireUser(request);
+		// Keep the current session, sign out every other device.
+		await deleteOtherUserSessions(auth.user.id, auth.sessionId);
+		return json({ ok: true });
+	}
 	if (method === "GET" && path === "/v1/auth/me") {
 		const auth = await requireUser(request);
 		return json({ user: auth.user });

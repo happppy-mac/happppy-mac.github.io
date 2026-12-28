@@ -2205,3 +2205,164 @@ body {
         gap: 10px;
     }
 }
+
+/* ===== 16. 账号设置优化：密码可见切换、实时检查、登录设备、分页动画 ===== */
+.settings-pane {
+    animation: settings-pane-in 0.22s ease;
+}
+
+@keyframes settings-pane-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.reduce-motion .settings-pane {
+    animation: none;
+}
+
+.password-wrap {
+    position: relative;
+}
+
+.account-card .form-field .password-wrap input {
+    padding-right: 46px;
+}
+
+.password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    transform: translateY(-50%);
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    color: #86868b;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: color 0.2s ease, background 0.2s ease;
+}
+
+.password-toggle:hover {
+    color: #1d1d1f;
+    background: rgba(15, 23, 42, 0.05);
+}
+
+.password-toggle:focus-visible {
+    outline: 2px solid #0071e3;
+    outline-offset: 1px;
+}
+
+.password-toggle.is-visible {
+    color: #0071e3;
+}
+
+.password-toggle svg {
+    width: 18px;
+    height: 18px;
+}
+
+/* 新密码实时检查 */
+.pw-checks {
+    list-style: none;
+    margin: -8px 0 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    font-size: 13.5px;
+    color: #86868b;
+}
+
+.pw-checks li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: color 0.2s ease;
+}
+
+.pw-checks li::before {
+    content: "";
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: 1.5px solid currentColor;
+    box-sizing: border-box;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.pw-checks li.ok {
+    color: #1a7f37;
+}
+
+.pw-checks li.ok::before {
+    border-color: #1a7f37;
+    background: #1a7f37 radial-gradient(circle, #ffffff 0 22%, transparent 24%);
+}
+
+/* 登录设备区块 */
+.session-block .settings-note {
+    margin-bottom: 16px;
+}
+
+.settings-secondary-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 13px 28px;
+    border-radius: 999px;
+    border: 1px solid rgba(15, 23, 42, 0.14);
+    background: rgba(255, 255, 255, 0.85);
+    color: #1d1d1f;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.settings-secondary-btn:hover:not(:disabled) {
+    background: #ffffff;
+    border-color: rgba(0, 113, 227, 0.4);
+    color: #0071e3;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px -10px rgba(0, 113, 227, 0.45);
+}
+
+.settings-secondary-btn:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+.settings-secondary-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+    transform: none;
+}
+
+@media (max-width: 900px) {
+    .settings-secondary-btn {
+        padding: 12px 26px;
+        font-size: 15.5px;
+    }
+}
+
+@media (max-width: 560px) {
+    .settings-secondary-btn {
+        padding: 12px 26px;
+        font-size: 15px;
+    }
+    .pw-checks {
+        font-size: 13px;
+        gap: 6px 14px;
+    }
+}
