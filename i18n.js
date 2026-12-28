@@ -16,6 +16,7 @@
             'nav.software': 'Software',
             'nav.contact': 'Contact',
             'nav.account': 'Account',
+            'nav.signin': 'Sign in',
             'common.get': 'GET',
             'common.back': 'Back to Apps',
 
@@ -130,6 +131,8 @@
             'acct.pref.prefill.desc': 'Use your account name and email when you send a message.',
             'acct.pref.motion.title': 'Reduce background motion',
             'acct.pref.motion.desc': 'Pause the animated glow and floating background effects across the site.',
+            'acct.pref.lang.title': 'Language',
+            'acct.pref.lang.desc': 'Choose the language used across the site.',
             'acct.pw.heading': 'Change password',
             'acct.pw.note': 'Use at least 8 characters. Changing your password signs out all your other devices.',
             'acct.pw.current': 'Current password',
@@ -163,6 +166,7 @@
             'nav.software': '软件',
             'nav.contact': '联系',
             'nav.account': '账号',
+            'nav.signin': '登录',
             'common.get': '获取',
             'common.back': '返回软件列表',
 
@@ -277,6 +281,8 @@
             'acct.pref.prefill.desc': '发送消息时自动填入你的账号名字和邮箱。',
             'acct.pref.motion.title': '减少背景动画',
             'acct.pref.motion.desc': '暂停全站的光晕漂浮动画和背景动效。',
+            'acct.pref.lang.title': '语言',
+            'acct.pref.lang.desc': '选择网站显示的语言。',
             'acct.pw.heading': '修改密码',
             'acct.pw.note': '至少 8 个字符。修改密码后，其他设备会被登出。',
             'acct.pw.current': '当前密码',
@@ -327,6 +333,10 @@
         try {
             const saved = localStorage.getItem(LANG_KEY);
             if (LANGS.indexOf(saved) !== -1) return saved;
+        } catch (e) {}
+        // 没有保存过选择时，跟随浏览器语言（中文浏览器默认中文）
+        try {
+            if (navigator.language && navigator.language.toLowerCase().indexOf('zh') === 0) return 'zh';
         } catch (e) {}
         return 'en';
     }
@@ -398,5 +408,29 @@
         });
     });
 
+    // 导航栏右侧的账号入口
+    function renderAccountEntry() {
+        const entry = document.getElementById('account-entry');
+        if (!entry) return;
+        const label = document.getElementById('account-entry-label');
+        const avatar = document.getElementById('account-entry-avatar');
+        const user = MQA.currentUser ? MQA.currentUser() : null;
+        if (user) {
+            const initial = String(user.name || user.email || '?').trim().charAt(0).toUpperCase() || '?';
+            if (avatar) {
+                avatar.textContent = initial;
+                avatar.classList.add('is-user');
+            }
+            if (label) label.textContent = user.name || t('nav.account');
+            entry.classList.add('is-user');
+            entry.setAttribute('title', user.email || '');
+        } else {
+            if (label) label.textContent = t('nav.signin');
+            entry.setAttribute('title', '');
+        }
+        entry.setAttribute('aria-label', user ? t('nav.account') + ': ' + (user.name || '') : t('nav.signin'));
+    }
+
     applyI18n();
+    renderAccountEntry();
 })();
