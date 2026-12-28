@@ -330,13 +330,10 @@
     };
 
     function getLang() {
+        // 默认英文；只有在 账号 → 偏好设置 里手动选过语言才会改变
         try {
             const saved = localStorage.getItem(LANG_KEY);
             if (LANGS.indexOf(saved) !== -1) return saved;
-        } catch (e) {}
-        // 没有保存过选择时，跟随浏览器语言（中文浏览器默认中文）
-        try {
-            if (navigator.language && navigator.language.toLowerCase().indexOf('zh') === 0) return 'zh';
         } catch (e) {}
         return 'en';
     }

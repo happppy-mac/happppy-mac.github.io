@@ -17,7 +17,7 @@ account.html          账号页（注册、登录、资料卡、设置：改名�
 account.js            账号页逻辑（登录态由 site-content.js 管理）
 style.css / script.js 样式与背景特效
 site-content.js       读取 content/apps.json + Markdown 渲染 + 后端 API 地址（API_BASE）
-i18n.js               多语言：英文 / 简体中文，在 账号 → 偏好设置 里切换（首次访问跟随浏览器语言）
+i18n.js               多语言：默认英文，可在 账号 → 偏好设置 里切换为简体中文；导航栏账号入口也在这里渲染
 content/apps.json     所有软件的信息（名称、简介、图标、截图、安装包、详细介绍）
 uploads/images/       Pages CMS 上传的图标和截图
 uploads/files/        Pages CMS 上传的安装包
