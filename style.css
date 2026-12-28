@@ -79,46 +79,68 @@ body {
 
 /* 导航栏右侧的账号入口（和 Home / Software / Contact 主导航分开） */
 .account-entry {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    gap: 9px;
     flex-shrink: 0;
     margin-left: 18px;
-    padding: 4px 13px 4px 5px;
+    padding: 5px 16px 5px 6px;
     border-radius: 999px;
-    border: 1px solid rgba(15, 23, 42, 0.1);
-    background: rgba(255, 255, 255, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.62) 100%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
     color: #1d1d1f;
     font-size: 14px;
     font-weight: 600;
     line-height: 1;
     text-decoration: none;
-    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+    box-shadow:
+        0 0 0 1px rgba(15, 23, 42, 0.06),
+        0 1px 2px rgba(15, 23, 42, 0.05),
+        0 10px 22px -14px rgba(15, 23, 42, 0.28);
+    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s ease, border-color 0.25s ease, color 0.25s ease, background 0.25s ease;
 }
 
 .account-entry:hover {
-    background: #ffffff;
-    border-color: rgba(0, 113, 227, 0.35);
+    transform: translateY(-1px);
     color: #0071e3;
-    box-shadow: 0 4px 12px -6px rgba(15, 23, 42, 0.18);
+    border-color: rgba(255, 255, 255, 1);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.78) 100%);
+    box-shadow:
+        0 0 0 1px rgba(0, 113, 227, 0.22),
+        0 2px 4px rgba(15, 23, 42, 0.05),
+        0 14px 28px -14px rgba(0, 113, 227, 0.45);
+}
+
+.account-entry:active {
+    transform: scale(0.97);
+}
+
+.account-entry:focus-visible {
+    outline: 2px solid #0071e3;
+    outline-offset: 3px;
 }
 
 .account-entry-avatar {
-    width: 26px;
-    height: 26px;
+    position: relative;
+    width: 28px;
+    height: 28px;
     flex-shrink: 0;
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(15, 23, 42, 0.06);
+    background: linear-gradient(160deg, #f3f5f9 0%, #e2e6ee 100%);
     color: #6e6e73;
-    transition: background 0.2s ease, color 0.2s ease;
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+    transition: color 0.25s ease;
 }
 
 .account-entry-avatar svg {
-    width: 15px;
-    height: 15px;
+    width: 16px;
+    height: 16px;
 }
 
 .account-entry:hover .account-entry-avatar {
@@ -126,11 +148,28 @@ body {
 }
 
 .account-entry-avatar.is-user {
-    background: linear-gradient(145deg, #4aa3ff, #0071e3);
+    background: linear-gradient(145deg, #4aa3ff 0%, #0071e3 70%, #0062c4 100%);
     color: #ffffff;
-    font-size: 13px;
+    font-size: 13.5px;
     font-weight: 800;
-    box-shadow: 0 4px 10px -4px rgba(0, 113, 227, 0.7);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.45),
+        0 0 0 1px rgba(0, 113, 227, 0.25),
+        0 6px 12px -5px rgba(0, 113, 227, 0.75);
+}
+
+/* 已登录头像右下角的在线小圆点 */
+.account-entry-avatar.is-user::after {
+    content: "";
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #34c759;
+    border: 2px solid #ffffff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
 }
 
 .account-entry:hover .account-entry-avatar.is-user {
