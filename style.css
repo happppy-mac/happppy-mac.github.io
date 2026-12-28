@@ -580,15 +580,97 @@ body {
 }
 
 /* 精选横幅 (Banner) */
-.featured-banner {
-    background: linear-gradient(120deg, #0a2540, #0071e3);
-    border-radius: 24px;
-    padding: 50px 40px;
-    color: white;
-    margin-bottom: 60px;
-    box-shadow: 0 20px 40px rgba(0, 113, 227, 0.2);
+/* 精选轮播（App Store 风格：可滑动、吸附对齐、露出下一张一角） */
+.featured-carousel {
     position: relative;
+    margin-bottom: 42px;
+}
+
+.featured-track {
+    position: relative;
+    display: flex;
+    gap: 16px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    /* 四周留出足够的内边距，避免卡片的投影被滚动容器裁成直角 */
+    margin: -8px -20px 0 -20px;
+    padding: 8px 20px 34px 20px;
+    scroll-padding-left: 20px;
+    /* 两侧轻微渐隐，像 App Store 轮播一样柔化露出的边角 */
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 12px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 12px), transparent 100%);
+    cursor: grab;
+    outline: none;
+}
+
+.featured-track::-webkit-scrollbar {
+    display: none;
+}
+
+.featured-track:focus-visible {
+    border-radius: 34px;
+    box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.35);
+}
+
+.featured-track.is-dragging {
+    cursor: grabbing;
+    scroll-snap-type: none;
+    scroll-behavior: auto;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.featured-track.is-dragging .featured-slide {
+    pointer-events: none;
+}
+
+.featured-slide {
+    position: relative;
+    flex: 0 0 calc(100% - 56px);
+    scroll-snap-align: start;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    min-height: 264px;
+    padding: 44px 46px;
+    border-radius: 30px;
+    color: #ffffff;
     overflow: hidden;
+    box-shadow: 0 18px 34px -20px rgba(15, 23, 42, 0.42);
+}
+
+/* 右上角柔和的高光，让渐变更立体 */
+.featured-slide::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(120% 160% at 100% 0%, rgba(255, 255, 255, 0.16), transparent 55%);
+    pointer-events: none;
+}
+
+.slide-blue {
+    background: linear-gradient(120deg, #0a2540, #0071e3);
+}
+
+.slide-indigo {
+    background: linear-gradient(120deg, #141e3c 0%, #2f4bff 62%, #6a5cff 100%);
+}
+
+.slide-graphite {
+    background: linear-gradient(120deg, #1c1c1e 0%, #3a3a3c 62%, #48484a 100%);
+}
+
+.featured-slide .banner-content {
+    position: relative;
+    z-index: 1;
+    min-width: 0;
+    max-width: 560px;
 }
 
 .banner-tag {
@@ -600,18 +682,173 @@ body {
     display: block;
 }
 
-.featured-banner h2 {
+.featured-slide h2 {
     font-size: 36px;
     font-weight: 800;
     margin: 0 0 10px 0;
     letter-spacing: -1px;
+    line-height: 1.1;
 }
 
-.featured-banner p {
+.featured-slide p {
     font-size: 18px;
     opacity: 0.9;
     margin: 0;
-    max-width: 500px;
+    max-width: 520px;
+    line-height: 1.5;
+}
+
+.featured-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 22px;
+    padding: 11px 22px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: transform 0.25s var(--ease-out), background 0.2s ease, border-color 0.2s ease;
+}
+
+.featured-cta:hover {
+    background: rgba(255, 255, 255, 0.26);
+    border-color: rgba(255, 255, 255, 0.5);
+    transform: translateY(-1px);
+}
+
+.featured-cta span:last-child {
+    transition: transform 0.25s var(--ease-out);
+}
+
+.featured-cta:hover span:last-child {
+    transform: translateX(3px);
+}
+
+.featured-art {
+    position: relative;
+    z-index: 1;
+    flex-shrink: 0;
+    width: 184px;
+    height: 184px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.featured-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    -webkit-user-drag: none;
+    user-select: none;
+    filter: drop-shadow(0 24px 34px rgba(0, 0, 0, 0.35));
+    transform: rotate(-6deg);
+    transition: transform 0.5s var(--ease-out);
+}
+
+.featured-slide:hover .featured-art img {
+    transform: rotate(-2deg) scale(1.04);
+}
+
+/* 圆点 */
+.featured-dots {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 2px;
+    margin-top: 2px;
+}
+
+.featured-dots button {
+    position: relative;
+    width: 26px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    outline: none;
+}
+
+.featured-dots button::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.2);
+    transition: width 0.3s var(--ease-out), background 0.3s ease;
+}
+
+.featured-dots button:hover::before {
+    background: rgba(15, 23, 42, 0.38);
+}
+
+.featured-dots button.active::before {
+    width: 22px;
+    background: #0071e3;
+}
+
+.featured-dots button:focus-visible::before {
+    box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.3);
+}
+
+@media (max-width: 720px) {
+    .featured-carousel {
+        margin-bottom: 34px;
+    }
+    .featured-track {
+        margin: -8px -14px 0 -14px;
+        padding: 8px 14px 28px 14px;
+        scroll-padding-left: 14px;
+        -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 8px), transparent 100%);
+        mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 8px), transparent 100%);
+    }
+    .featured-slide {
+        flex-basis: calc(100% - 30px);
+        min-height: 220px;
+        padding: 30px 24px;
+        gap: 14px;
+        border-radius: 26px;
+    }
+    .featured-slide h2 {
+        font-size: 27px;
+        letter-spacing: -0.6px;
+    }
+    .featured-slide p {
+        font-size: 15.5px;
+    }
+    .featured-cta {
+        margin-top: 18px;
+        padding: 10px 18px;
+        font-size: 14px;
+    }
+    .featured-art {
+        width: 96px;
+        height: 96px;
+    }
+}
+
+@media (max-width: 420px) {
+    .featured-slide {
+        padding: 26px 20px;
+    }
+    .featured-art {
+        width: 72px;
+        height: 72px;
+    }
+    .featured-slide h2 {
+        font-size: 23px;
+    }
 }
 
 /* 列表分栏标题（与页面内容左对齐） */

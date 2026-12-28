@@ -11,7 +11,7 @@
     <!-- Inter 字体：已自托管在 fonts/ 目录，由 style.css 里的 @font-face 引入 -->
     
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=27">
+    <link rel="stylesheet" href="style.css?v=28">
 </head>
 <body>
     
@@ -51,14 +51,51 @@
             <p class="store-subtitle" data-i18n="sw.subtitle">Lightweight tools crafted for macOS.</p>
         </div>
 
-        <!-- 精选横幅 (Banner) -->
-        <div class="featured-banner">
-            <div class="banner-content">
-                <span class="banner-tag" data-i18n="sw.banner.tag">FEATURED</span>
-                <h2 data-i18n="sw.banner.title">Make your life more interesting.</h2>
-                <p data-i18n="sw.banner.text">Discover the most lightweight Mac utilities built by independent developers.</p>
+        <!-- 精选轮播（App Store 风格，可左右滑动 / 拖拽） -->
+        <section class="featured-carousel" aria-roledescription="carousel" aria-label="Featured">
+            <div class="featured-track" id="featured-track" tabindex="0">
+                <article class="featured-slide slide-blue">
+                    <div class="banner-content">
+                        <span class="banner-tag" data-i18n="sw.banner.tag">FEATURED</span>
+                        <h2 data-i18n="sw.banner.title">Make your life more interesting.</h2>
+                        <p data-i18n="sw.banner.text">Discover the most lightweight Mac utilities built by independent developers.</p>
+                    </div>
+                </article>
+
+                <article class="featured-slide slide-indigo">
+                    <div class="banner-content">
+                        <span class="banner-tag" data-i18n="sw.slide2.tag">APP SPOTLIGHT</span>
+                        <h2 data-i18n="sw.slide2.title">IYM Autoclicker</h2>
+                        <p data-i18n="sw.slide2.text">Automate repetitive clicks and typing in seconds — tiny, fast and built for macOS.</p>
+                        <a href="app.html?slug=iym-autoclicker" class="featured-cta">
+                            <span data-i18n="sw.slide2.cta">View app</span>
+                            <span aria-hidden="true">→</span>
+                        </a>
+                    </div>
+                    <div class="featured-art" aria-hidden="true">
+                        <img src="IYM-AutoClicker.png" alt="" draggable="false">
+                    </div>
+                </article>
+
+                <article class="featured-slide slide-graphite">
+                    <div class="banner-content">
+                        <span class="banner-tag" data-i18n="sw.slide3.tag">COMING SOON</span>
+                        <h2 data-i18n="sw.slide3.title">Your app here.</h2>
+                        <p data-i18n="sw.slide3.text">Building something lightweight for macOS? Submit it to MQA MacLite.</p>
+                        <a href="contact.html" class="featured-cta">
+                            <span data-i18n="sw.slide3.cta">Get in touch</span>
+                            <span aria-hidden="true">→</span>
+                        </a>
+                    </div>
+                </article>
             </div>
-        </div>
+
+            <div class="featured-dots" id="featured-dots" role="tablist" aria-label="Featured slides">
+                <button type="button" class="active" data-slide="0" aria-label="Slide 1"></button>
+                <button type="button" data-slide="1" aria-label="Slide 2"></button>
+                <button type="button" data-slide="2" aria-label="Slide 3"></button>
+            </div>
+        </section>
 
         <!-- 软件列表区 -->
         <div class="section-header-row">
@@ -161,6 +198,137 @@
                     MQA.trackDownload(btn.getAttribute('data-download-slug'));
                 }
             });
+        })();
+    </script>
+
+    <!-- 精选轮播交互：圆点切换 / 键盘方向键 / 鼠标拖拽（触屏用原生滑动 + 吸附） -->
+    <script>
+        (function () {
+            const track = document.getElementById('featured-track');
+            const dotsWrap = document.getElementById('featured-dots');
+            if (!track || !dotsWrap) return;
+            const slides = Array.prototype.slice.call(track.querySelectorAll('.featured-slide'));
+            const dots = Array.prototype.slice.call(dotsWrap.querySelectorAll('button'));
+            if (slides.length < 2) return;
+
+            const reduced = !!(
+                (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
+                document.documentElement.classList.contains('reduce-motion')
+            );
+            const smooth = reduced ? 'auto' : 'smooth';
+
+            function leftPad() {
+                return parseFloat(getComputedStyle(track).paddingLeft) || 0;
+            }
+
+            function currentIndex() {
+                const trackLeft = track.getBoundingClientRect().left + leftPad();
+                let best = 0;
+                let bestDist = Infinity;
+                slides.forEach(function (slide, index) {
+                    const dist = Math.abs(slide.getBoundingClientRect().left - trackLeft);
+                    if (dist < bestDist) {
+                        bestDist = dist;
+                        best = index;
+                    }
+                });
+                return best;
+            }
+
+            function updateDots(index) {
+                if (index === undefined) index = currentIndex();
+                dots.forEach(function (dot, i) {
+                    dot.classList.toggle('active', i === index);
+                    dot.setAttribute('aria-current', i === index ? 'true' : 'false');
+                });
+            }
+
+            function goTo(index) {
+                index = Math.max(0, Math.min(slides.length - 1, index));
+                track.scrollTo({ left: slides[index].offsetLeft - leftPad(), behavior: smooth });
+            }
+
+            dots.forEach(function (dot, index) {
+                dot.addEventListener('click', function () { goTo(index); });
+            });
+
+            let ticking = false;
+            track.addEventListener('scroll', function () {
+                if (ticking) return;
+                ticking = true;
+                requestAnimationFrame(function () {
+                    ticking = false;
+                    updateDots();
+                });
+            }, { passive: true });
+
+            track.addEventListener('keydown', function (event) {
+                if (event.key === 'ArrowRight') {
+                    event.preventDefault();
+                    goTo(currentIndex() + 1);
+                } else if (event.key === 'ArrowLeft') {
+                    event.preventDefault();
+                    goTo(currentIndex() - 1);
+                }
+            });
+
+            // 鼠标拖拽
+            let dragging = false;
+            let moved = false;
+            let startX = 0;
+            let startScroll = 0;
+            let startIndex = 0;
+            let pointerId = null;
+
+            track.addEventListener('pointerdown', function (event) {
+                if (event.pointerType === 'touch' || event.button !== 0) return;
+                dragging = true;
+                moved = false;
+                startX = event.clientX;
+                startScroll = track.scrollLeft;
+                startIndex = currentIndex();
+                pointerId = event.pointerId;
+            });
+
+            track.addEventListener('pointermove', function (event) {
+                if (!dragging || event.pointerId !== pointerId) return;
+                const dx = event.clientX - startX;
+                if (!moved && Math.abs(dx) > 5) {
+                    moved = true;
+                    track.classList.add('is-dragging');
+                    try { track.setPointerCapture(pointerId); } catch (e) {}
+                }
+                if (moved) track.scrollLeft = startScroll - dx;
+            });
+
+            function endDrag(event) {
+                if (!dragging || (event && event.pointerId !== pointerId)) return;
+                dragging = false;
+                track.classList.remove('is-dragging');
+                try {
+                    if (pointerId !== null && track.hasPointerCapture(pointerId)) track.releasePointerCapture(pointerId);
+                } catch (e) {}
+                if (moved) {
+                    const dx = track.scrollLeft - startScroll;
+                    const threshold = track.clientWidth * 0.16;
+                    let target = startIndex;
+                    // scrollLeft 变大 = 往下一张；变小 = 上一张
+                    if (dx > threshold) target = startIndex + 1;
+                    else if (dx < -threshold) target = startIndex - 1;
+                    goTo(target);
+                    // 拖拽松手后的 click 不触发幻灯片里的链接
+                    const suppress = function (e) { e.preventDefault(); e.stopPropagation(); };
+                    track.addEventListener('click', suppress, { capture: true, once: true });
+                    setTimeout(function () { track.removeEventListener('click', suppress, { capture: true }); }, 60);
+                }
+                pointerId = null;
+            }
+
+            track.addEventListener('pointerup', endDrag);
+            track.addEventListener('pointercancel', endDrag);
+            track.addEventListener('lostpointercapture', endDrag);
+
+            updateDots(0);
         })();
     </script>
 </body>
