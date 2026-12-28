@@ -15,7 +15,8 @@ admin.html            管理后台（输入 ADMIN_TOKEN 登录后查看留言、
 admin.css / admin.js  管理后台的样式和逻辑
 account.html          账号页（注册、登录、资料卡、设置：改名字 / 改密码 / 删除账号 / 退出）
 account.js            账号页逻辑（登录态由 site-content.js 管理）
-style.css / script.js 样式与背景特效
+style.css / script.js 样式与背景特效（Inter 字体自托管在 fonts/，不依赖 Google Fonts）
+fonts/                Inter 字体文件（latin / latin-ext woff2）
 site-content.js       读取 content/apps.json + Markdown 渲染 + 后端 API 地址（API_BASE）
 i18n.js               多语言：默认英文，可在 账号 → 偏好设置 里切换为简体中文；导航栏账号入口也在这里渲染
 content/apps.json     所有软件的信息（名称、简介、图标、截图、安装包、详细介绍）
