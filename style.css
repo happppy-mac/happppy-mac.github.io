@@ -82,10 +82,10 @@ body {
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 9px;
+    gap: 7px;
     flex-shrink: 0;
-    margin-left: 18px;
-    padding: 5px 16px 5px 6px;
+    margin-left: 32px;
+    padding: 1px 11px 1px 1px;
     border-radius: 999px;
     border: 1px solid rgba(255, 255, 255, 0.9);
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.62) 100%);
@@ -93,13 +93,13 @@ body {
     backdrop-filter: blur(20px) saturate(180%);
     color: #1d1d1f;
     font-size: 14px;
-    font-weight: 600;
+    font-weight: 500;
     line-height: 1;
     text-decoration: none;
     box-shadow:
         0 0 0 1px rgba(15, 23, 42, 0.06),
         0 1px 2px rgba(15, 23, 42, 0.05),
-        0 10px 22px -14px rgba(15, 23, 42, 0.28);
+        0 6px 14px -10px rgba(15, 23, 42, 0.28);
     transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s ease, border-color 0.25s ease, color 0.25s ease, background 0.25s ease;
 }
 
@@ -110,8 +110,8 @@ body {
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.78) 100%);
     box-shadow:
         0 0 0 1px rgba(0, 113, 227, 0.22),
-        0 2px 4px rgba(15, 23, 42, 0.05),
-        0 14px 28px -14px rgba(0, 113, 227, 0.45);
+        0 1px 2px rgba(15, 23, 42, 0.05),
+        0 10px 20px -12px rgba(0, 113, 227, 0.45);
 }
 
 .account-entry:active {
@@ -125,8 +125,8 @@ body {
 
 .account-entry-avatar {
     position: relative;
-    width: 28px;
-    height: 28px;
+    width: 20px;
+    height: 20px;
     flex-shrink: 0;
     border-radius: 50%;
     display: flex;
@@ -139,8 +139,8 @@ body {
 }
 
 .account-entry-avatar svg {
-    width: 16px;
-    height: 16px;
+    width: 12px;
+    height: 12px;
 }
 
 .account-entry:hover .account-entry-avatar {
@@ -150,26 +150,26 @@ body {
 .account-entry-avatar.is-user {
     background: linear-gradient(145deg, #4aa3ff 0%, #0071e3 70%, #0062c4 100%);
     color: #ffffff;
-    font-size: 13.5px;
-    font-weight: 800;
+    font-size: 10.5px;
+    font-weight: 700;
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.45),
         0 0 0 1px rgba(0, 113, 227, 0.25),
-        0 6px 12px -5px rgba(0, 113, 227, 0.75);
+        0 4px 8px -4px rgba(0, 113, 227, 0.7);
 }
 
 /* 已登录头像右下角的在线小圆点 */
 .account-entry-avatar.is-user::after {
     content: "";
     position: absolute;
-    right: -2px;
-    bottom: -2px;
-    width: 7px;
-    height: 7px;
+    right: -1.5px;
+    bottom: -1.5px;
+    width: 5px;
+    height: 5px;
     border-radius: 50%;
     background: #34c759;
-    border: 2px solid #ffffff;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+    border: 1.5px solid #ffffff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
 }
 
 .account-entry:hover .account-entry-avatar.is-user {
