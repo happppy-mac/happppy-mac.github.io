@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Contact · MQA MacLite</title>
+    <title data-i18n="title.contact">Contact · MQA MacLite</title>
 
     <!-- 网页图标 -->
     <link rel="icon" type="image/png" href="IYM-AutoClicker.png">
@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=18">
+    <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 
@@ -29,18 +29,22 @@
     <header class="navbar">
         <div class="logo">MQA-MacLite</div>
         <nav class="menu">
-            <a href="index.html">Home</a>
-            <a href="software.html">Software</a>
-            <a href="contact.html" class="active">Contact</a>
-            <a href="account.html">Account</a>
+            <a href="index.html" data-i18n="nav.home">Home</a>
+            <a href="software.html" data-i18n="nav.software">Software</a>
+            <a href="contact.html" class="active" data-i18n="nav.contact">Contact</a>
+            <a href="account.html" data-i18n="nav.account">Account</a>
         </nav>
+        <div class="lang-switch" role="group" aria-label="Language" data-i18n-aria-label="lang.label">
+            <button type="button" data-lang="en">EN</button>
+            <button type="button" data-lang="zh">中文</button>
+        </div>
     </header>
 
     <!-- 联系方式主体区 -->
     <main class="contact-container">
-        <span class="contact-eyebrow">CONTACT</span>
-        <h1 class="contact-title">Get in touch.</h1>
-        <p class="contact-subtitle">Questions, feedback, or a project idea? Pick whichever way suits you — I read every message myself.</p>
+        <span class="contact-eyebrow" data-i18n="contact.eyebrow">CONTACT</span>
+        <h1 class="contact-title" data-i18n="contact.title">Get in touch.</h1>
+        <p class="contact-subtitle" data-i18n="contact.subtitle">Questions, feedback, or a project idea? Pick whichever way suits you — I read every message myself.</p>
 
         <div class="contact-links">
             <!-- 邮箱卡片 -->
@@ -53,11 +57,11 @@
                         </svg>
                     </div>
                     <div class="contact-info">
-                        <h3>Email</h3>
+                        <h3 data-i18n="contact.email">Email</h3>
                         <p>maxtt.q@icloud.com</p>
                     </div>
                 </a>
-                <button type="button" class="contact-copy" data-copy="maxtt.q@icloud.com">Copy</button>
+                <button type="button" class="contact-copy" data-copy="maxtt.q@icloud.com" data-i18n="contact.copy">Copy</button>
             </div>
 
             <!-- GitHub 卡片 -->
@@ -83,8 +87,8 @@
                     </svg>
                 </div>
                 <div class="contact-info">
-                    <h3>IYS Collaboration</h3>
-                    <p>Official distribution partner</p>
+                    <h3 data-i18n="contact.iys.title">IYS Collaboration</h3>
+                    <p data-i18n="contact.iys.desc">Official distribution partner</p>
                 </div>
                 <span class="contact-arrow" aria-hidden="true">→</span>
             </a>
@@ -92,25 +96,25 @@
 
         <!-- 留言表单：后端已配置时直接提交到 backend/，否则自动改用邮件发送 -->
         <section class="contact-form-section" aria-labelledby="contact-form-title">
-            <h2 class="help-title" id="contact-form-title">Send a message</h2>
+            <h2 class="help-title" id="contact-form-title" data-i18n="form.title">Send a message</h2>
             <form class="contact-form" id="contact-form" novalidate>
                 <div class="form-row">
                     <div class="form-field">
-                        <label for="cf-name">Name</label>
-                        <input id="cf-name" name="name" type="text" autocomplete="name" required maxlength="80" placeholder="Your name">
+                        <label for="cf-name" data-i18n="form.name">Name</label>
+                        <input id="cf-name" name="name" type="text" autocomplete="name" required maxlength="80" placeholder="Your name" data-i18n-placeholder="form.name.ph">
                     </div>
                     <div class="form-field">
-                        <label for="cf-email">Email</label>
-                        <input id="cf-email" name="email" type="email" autocomplete="email" required maxlength="160" placeholder="you@example.com">
+                        <label for="cf-email" data-i18n="form.email">Email</label>
+                        <input id="cf-email" name="email" type="email" autocomplete="email" required maxlength="160" placeholder="you@example.com" data-i18n-placeholder="form.email.ph">
                     </div>
                 </div>
                 <div class="form-field">
-                    <label for="cf-subject">Subject <span class="form-optional">optional</span></label>
-                    <input id="cf-subject" name="subject" type="text" maxlength="120" placeholder="Bug report, feature idea, partnership…">
+                    <label for="cf-subject"><span data-i18n="form.subject">Subject</span> <span class="form-optional" data-i18n="form.optional">optional</span></label>
+                    <input id="cf-subject" name="subject" type="text" maxlength="120" placeholder="Bug report, feature idea, partnership…" data-i18n-placeholder="form.subject.ph">
                 </div>
                 <div class="form-field">
-                    <label for="cf-message">Message</label>
-                    <textarea id="cf-message" name="message" rows="5" required maxlength="5000" placeholder="Tell me what happened or what you'd like to see…"></textarea>
+                    <label for="cf-message" data-i18n="form.message">Message</label>
+                    <textarea id="cf-message" name="message" rows="5" required maxlength="5000" placeholder="Tell me what happened or what you'd like to see…" data-i18n-placeholder="form.message.ph"></textarea>
                 </div>
                 <!-- 蜜罐字段：正常用户看不到，填写了说明是机器人 -->
                 <div class="form-honeypot" aria-hidden="true">
@@ -118,7 +122,7 @@
                     <input id="cf-website" name="website" type="text" tabindex="-1" autocomplete="off">
                 </div>
                 <div class="form-footer">
-                    <button type="submit" class="form-submit">Send message</button>
+                    <button type="submit" class="form-submit" data-i18n="form.send">Send message</button>
                     <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
                 </div>
             </form>
@@ -126,10 +130,10 @@
 
         <!-- 可以找我做什么 -->
         <section class="help-section">
-            <h2 class="help-title">What can I help with?</h2>
+            <h2 class="help-title" data-i18n="help.title">What can I help with?</h2>
             <div class="help-text">
-                <p>Found a bug, or have an idea that would make the apps more useful? Send me a message and tell me what happened or what you'd like to see — I read every one myself.</p>
-                <p>If you'd like to work with IYS or have your app featured on MQA MacLite, the same inbox works for that too. For bug reports, including your macOS version and a screenshot helps me fix things faster. I usually reply within 1–2 days.</p>
+                <p data-i18n="help.p1">Found a bug, or have an idea that would make the apps more useful? Send me a message and tell me what happened or what you'd like to see — I read every one myself.</p>
+                <p data-i18n="help.p2">If you'd like to work with IYS or have your app featured on MQA MacLite, the same inbox works for that too. For bug reports, including your macOS version and a screenshot helps me fix things faster. I usually reply within 1–2 days.</p>
             </div>
         </section>
     </main>
@@ -137,6 +141,7 @@
     <!-- 引入 JS (用于触发背景特效) -->
     <script src="script.js"></script>
     <script src="site-content.js"></script>
+    <script src="i18n.js"></script>
     <script>
         // 联系表单
         (function () {
@@ -144,6 +149,7 @@
             const statusEl = document.getElementById('form-status');
             const submitBtn = form ? form.querySelector('.form-submit') : null;
             if (!form || !statusEl || !submitBtn || !window.MQA) return;
+            const t = MQA.t;
 
             // 已登录且没关掉“自动填充”时，自动填好名字和邮箱
             const signedIn = MQA.currentUser ? MQA.currentUser() : null;
@@ -160,15 +166,15 @@
 
             function setBusy(busy) {
                 submitBtn.disabled = busy;
-                submitBtn.textContent = busy ? 'Sending…' : 'Send message';
+                submitBtn.textContent = busy ? t('form.sending') : t('form.send');
             }
 
             function openMailFallback(payload) {
-                const subject = payload.subject || 'Hello MQA MacLite';
+                const subject = payload.subject || t('form.mail.subject');
                 const body = payload.message + '\n\n— ' + payload.name + ' (' + payload.email + ')';
                 window.location.href = 'mailto:maxtt.q@icloud.com?subject=' +
                     encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
-                setStatus('Opening your email app…', 'info');
+                setStatus(t('form.mail.opening'), 'info');
             }
 
             form.addEventListener('submit', function (event) {
@@ -196,10 +202,10 @@
                 setStatus('', '');
                 MQA.sendContact(payload).then(function () {
                     form.reset();
-                    setStatus('Thanks! Your message has been sent. I usually reply within 1–2 days.', 'success');
+                    setStatus(t('form.success'), 'success');
                 }).catch(function (error) {
                     if (error && error.status && error.status !== 404 && error.status !== 503) {
-                        setStatus(error.message || 'Something went wrong. Please try again.', 'error');
+                        setStatus(MQA.errorMessage(error), 'error');
                     } else {
                         openMailFallback(payload);
                     }
@@ -215,10 +221,10 @@
             btn.addEventListener('click', function () {
                 const text = btn.getAttribute('data-copy');
                 function done() {
-                    btn.textContent = 'Copied!';
+                    btn.textContent = MQA.t('contact.copied');
                     btn.classList.add('copied');
                     setTimeout(function () {
-                        btn.textContent = 'Copy';
+                        btn.textContent = MQA.t('contact.copy');
                         btn.classList.remove('copied');
                     }, 1600);
                 }

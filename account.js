@@ -4,6 +4,7 @@
 
     const MQA = window.MQA;
     if (!MQA) return;
+    const t = MQA.t;
 
     const authView = document.getElementById('auth-view');
     const profileView = document.getElementById('profile-view');
@@ -40,7 +41,7 @@
     function formatDate(value) {
         const date = new Date(value);
         if (isNaN(date.getTime())) return '—';
-        return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+        return date.toLocaleDateString(MQA.locale(), { year: 'numeric', month: 'long', day: 'numeric' });
     }
 
     function setStatus(el, text, type) {
@@ -52,7 +53,7 @@
         const btn = form.querySelector('.form-submit, .settings-danger-btn');
         if (!btn) return;
         btn.disabled = busy;
-        btn.textContent = busy ? 'Please wait…' : idleText;
+        btn.textContent = busy ? t('acct.wait') : idleText;
     }
 
     function switchTab(name) {
@@ -64,11 +65,11 @@
         loginForm.hidden = name !== 'login';
         registerForm.hidden = name !== 'register';
         if (name === 'register') {
-            authTitle.textContent = 'Create your account.';
-            authSubtitle.textContent = 'Join MQA MacLite — it only takes a few seconds.';
+            authTitle.textContent = t('acct.register.title');
+            authSubtitle.textContent = t('acct.register.subtitle');
         } else {
-            authTitle.textContent = 'Welcome back.';
-            authSubtitle.textContent = 'Sign in to your MQA MacLite account.';
+            authTitle.textContent = t('acct.welcome.title');
+            authSubtitle.textContent = t('acct.welcome.subtitle');
         }
         setStatus(loginStatus, '', '');
         setStatus(registerStatus, '', '');
@@ -78,7 +79,7 @@
         profileView.hidden = true;
         authView.hidden = false;
         if (!MQA.apiEnabled()) {
-            notice.textContent = 'Accounts are not available right now. Please try again later.';
+            notice.textContent = t('acct.notavailable');
             notice.hidden = false;
             loginForm.querySelector('.form-submit').disabled = true;
             registerForm.querySelector('.form-submit').disabled = true;
@@ -93,7 +94,7 @@
         const joined = new Date(user.createdAt);
         profileMeta.textContent = isNaN(joined.getTime())
             ? ''
-            : 'Member since ' + joined.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+            : t('acct.member.since', { date: formatDate(user.createdAt) });
         if (settingsName && document.activeElement !== settingsName) {
             settingsName.value = user.name || '';
         }
@@ -110,9 +111,7 @@
     }
 
     function describeError(error) {
-        if (!error) return 'Something went wrong. Please try again.';
-        if (error.status === 0) return 'Could not reach the server. Check your connection and try again.';
-        return error.message || 'Something went wrong. Please try again.';
+        return MQA.errorMessage(error);
     }
 
     tabs.forEach(function (tab) {
@@ -131,7 +130,7 @@
             email: loginForm.elements.email.value.trim(),
             password: loginForm.elements.password.value
         };
-        setBusy(loginForm, true, 'Sign in');
+        setBusy(loginForm, true, t('acct.tab.login'));
         setStatus(loginStatus, '', '');
         MQA.login(payload).then(function (user) {
             loginForm.reset();
@@ -139,7 +138,7 @@
         }).catch(function (error) {
             setStatus(loginStatus, describeError(error), 'error');
         }).then(function () {
-            setBusy(loginForm, false, 'Sign in');
+            setBusy(loginForm, false, t('acct.tab.login'));
         });
     });
 
@@ -154,7 +153,7 @@
             email: registerForm.elements.email.value.trim(),
             password: registerForm.elements.password.value
         };
-        setBusy(registerForm, true, 'Create account');
+        setBusy(registerForm, true, t('acct.tab.register'));
         setStatus(registerStatus, '', '');
         MQA.register(payload).then(function (user) {
             registerForm.reset();
@@ -162,7 +161,7 @@
         }).catch(function (error) {
             setStatus(registerStatus, describeError(error), 'error');
         }).then(function () {
-            setBusy(registerForm, false, 'Create account');
+            setBusy(registerForm, false, t('acct.tab.register'));
         });
     });
 
@@ -216,19 +215,19 @@
         }
         const name = settingsName.value.trim();
         if (!name) {
-            setStatus(nameStatus, 'Please enter your name.', 'error');
+            setStatus(nameStatus, t('acct.name.required'), 'error');
             settingsName.focus();
             return;
         }
-        setBusy(nameForm, true, 'Save name');
+        setBusy(nameForm, true, t('acct.save.name'));
         setStatus(nameStatus, '', '');
         MQA.updateProfileName(name).then(function (user) {
             showProfile(user);
-            setStatus(nameStatus, 'Name updated.', 'success');
+            setStatus(nameStatus, t('acct.name.updated'), 'success');
         }).catch(function (error) {
             setStatus(nameStatus, describeError(error), 'error');
         }).then(function () {
-            setBusy(nameForm, false, 'Save name');
+            setBusy(nameForm, false, t('acct.save.name'));
         });
     });
 
@@ -243,19 +242,19 @@
         const newPassword = passwordForm.elements.newPassword.value;
         const confirmPassword = passwordForm.elements.confirmPassword.value;
         if (newPassword !== confirmPassword) {
-            setStatus(passwordStatus, 'New passwords do not match.', 'error');
+            setStatus(passwordStatus, t('acct.pw.mismatch'), 'error');
             passwordForm.elements.confirmPassword.focus();
             return;
         }
-        setBusy(passwordForm, true, 'Update password');
+        setBusy(passwordForm, true, t('acct.pw.update'));
         setStatus(passwordStatus, '', '');
         MQA.changePassword(currentPassword, newPassword).then(function () {
             passwordForm.reset();
-            setStatus(passwordStatus, 'Password updated. Other devices have been signed out.', 'success');
+            setStatus(passwordStatus, t('acct.pw.updated'), 'success');
         }).catch(function (error) {
             setStatus(passwordStatus, describeError(error), 'error');
         }).then(function () {
-            setBusy(passwordForm, false, 'Update password');
+            setBusy(passwordForm, false, t('acct.pw.update'));
         });
     });
 
@@ -266,18 +265,18 @@
             deleteForm.reportValidity();
             return;
         }
-        if (!window.confirm('Delete your account permanently? This cannot be undone.')) return;
+        if (!window.confirm(t('acct.danger.dialog'))) return;
         const password = deleteForm.elements.password.value;
-        setBusy(deleteForm, true, 'Deleting…');
+        setBusy(deleteForm, true, t('acct.danger.button'));
         setStatus(deleteStatus, '', '');
         MQA.deleteAccount(password).then(function () {
             deleteForm.reset();
             switchTab('login');
             showAuth();
-            setStatus(loginStatus, 'Your account has been deleted.', 'info');
+            setStatus(loginStatus, t('acct.deleted'), 'info');
         }).catch(function (error) {
             setStatus(deleteStatus, describeError(error), 'error');
-            setBusy(deleteForm, false, 'Delete my account');
+            setBusy(deleteForm, false, t('acct.danger.button'));
         });
     });
 

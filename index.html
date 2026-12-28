@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MQA MacLite · Lightweight Mac Software</title>
+    <title data-i18n="title.index">MQA MacLite · Lightweight Mac Software</title>
 
     <!-- 网页图标 -->
     <link rel="icon" type="image/png" href="IYM-AutoClicker.png">
@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=18">
+    <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
     
@@ -33,23 +33,27 @@
     <header class="navbar">
         <div class="logo">MQA-MacLite</div>
         <nav class="menu">
-            <a href="index.html">Home</a>
-            <a href="software.html">Software</a>
-            <a href="contact.html">Contact</a>
-            <a href="account.html">Account</a>
+            <a href="index.html" data-i18n="nav.home">Home</a>
+            <a href="software.html" data-i18n="nav.software">Software</a>
+            <a href="contact.html" data-i18n="nav.contact">Contact</a>
+            <a href="account.html" data-i18n="nav.account">Account</a>
         </nav>
+        <div class="lang-switch" role="group" aria-label="Language" data-i18n-aria-label="lang.label">
+            <button type="button" data-lang="en">EN</button>
+            <button type="button" data-lang="zh">中文</button>
+        </div>
     </header>
 
     <!-- 第一屏：欢迎区 -->
     <div class="hero-fullscreen">
-        <h1 class="title">Welcome to MQA·MacLite</h1>
-        <p class="subtitle">A lightweight and efficient software collection for macOS.</p>
-        <div class="scroll-hint">Scroll down to read my story ↓</div>
+        <h1 class="title" data-i18n="index.hero.title">Welcome to MQA·MacLite</h1>
+        <p class="subtitle" data-i18n="index.hero.subtitle">A lightweight and efficient software collection for macOS.</p>
+        <div class="scroll-hint" data-i18n="index.hero.scroll">Scroll down to read my story ↓</div>
     </div>
 
     <!-- 第二屏：故事区 -->
     <div class="about-section" id="software">
-        <h2 class="about-title">Why I created MQA MacLite?</h2>
+        <h2 class="about-title" data-i18n="index.about.title">Why I created MQA MacLite?</h2>
         
         <!-- SVG 画布 -->
         <div class="tree-container">
@@ -72,32 +76,33 @@
         <div class="timeline-container">
             <div class="card-wrapper">
                 <div class="story-card">
-                    <h3>🧑‍💻 The Beginning</h3>
-                    <p>When I was 14, I became a Mac user. (Also, I'm 14 years old now!) I tried many apps and spent time on GitHub exploring, but found that many were heavy and useless.</p>
+                    <h3 data-i18n="index.story1.title">🧑‍💻 The Beginning</h3>
+                    <p data-i18n="index.story1.text">When I was 14, I became a Mac user. (Also, I'm 14 years old now!) I tried many apps and spent time on GitHub exploring, but found that many were heavy and useless.</p>
                 </div>
             </div>
             <div class="card-wrapper">
                 <div class="story-card">
-                    <h3>🛠️ The Solution</h3>
-                    <p>So, I decided to take matters into my own hands. I created this website to build and find lightweight, useful apps for users like you.</p>
+                    <h3 data-i18n="index.story2.title">🛠️ The Solution</h3>
+                    <p data-i18n="index.story2.text">So, I decided to take matters into my own hands. I created this website to build and find lightweight, useful apps for users like you.</p>
                 </div>
             </div>
             <div class="card-wrapper">
                 <div class="story-card">
-                    <h3>🎯 The Goal</h3>
-                    <p>MQA MacLite aims to provide a minimalist, efficient, and hassle-free experience. If you love lightweight tools, try my projects and share your feedback!</p>
+                    <h3 data-i18n="index.story3.title">🎯 The Goal</h3>
+                    <p data-i18n="index.story3.text">MQA MacLite aims to provide a minimalist, efficient, and hassle-free experience. If you love lightweight tools, try my projects and share your feedback!</p>
                 </div>
             </div>
         </div>
 
         <!-- 底部跳转按钮 -->
         <div class="btn-container">
-            <a href="software.html" class="btn-primary">Discover software</a>
+            <a href="software.html" class="btn-primary" data-i18n="index.cta">Discover software</a>
         </div>
     </div>
 
     <!-- 引入 JS -->
     <script src="site-content.js"></script>
+    <script src="i18n.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

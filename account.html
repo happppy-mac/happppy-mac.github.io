@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Account · MQA MacLite</title>
+    <title data-i18n="title.account">Account · MQA MacLite</title>
 
     <!-- 网页图标 -->
     <link rel="icon" type="image/png" href="IYM-AutoClicker.png">
@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=18">
+    <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 
@@ -29,11 +29,15 @@
     <header class="navbar">
         <div class="logo">MQA-MacLite</div>
         <nav class="menu">
-            <a href="index.html">Home</a>
-            <a href="software.html">Software</a>
-            <a href="contact.html">Contact</a>
-            <a href="account.html" class="active">Account</a>
+            <a href="index.html" data-i18n="nav.home">Home</a>
+            <a href="software.html" data-i18n="nav.software">Software</a>
+            <a href="contact.html" data-i18n="nav.contact">Contact</a>
+            <a href="account.html" class="active" data-i18n="nav.account">Account</a>
         </nav>
+        <div class="lang-switch" role="group" aria-label="Language" data-i18n-aria-label="lang.label">
+            <button type="button" data-lang="en">EN</button>
+            <button type="button" data-lang="zh">中文</button>
+        </div>
     </header>
 
     <main class="account-container">
@@ -53,61 +57,61 @@
                 <nav class="settings-nav" role="tablist" aria-orientation="vertical" aria-label="Account settings">
                     <button type="button" role="tab" data-settings-tab="profile" class="active" aria-selected="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6"/></svg>
-                        Profile
+                        <span data-i18n="acct.nav.profile">Profile</span>
                     </button>
                     <button type="button" role="tab" data-settings-tab="preferences" aria-selected="false">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="17" r="2"/></svg>
-                        Preferences
+                        <span data-i18n="acct.nav.preferences">Preferences</span>
                     </button>
                     <button type="button" role="tab" data-settings-tab="password" aria-selected="false">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-                        Password
+                        <span data-i18n="acct.nav.password">Password</span>
                     </button>
                     <button type="button" role="tab" data-settings-tab="danger" aria-selected="false">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>
-                        Danger zone
+                        <span data-i18n="acct.nav.danger">Danger zone</span>
                     </button>
                 </nav>
 
                 <div class="sidebar-actions">
-                    <a href="software.html" class="btn-primary account-btn">Browse apps</a>
-                    <button type="button" class="account-btn-ghost" id="logout-btn">Sign out</button>
+                    <a href="software.html" class="btn-primary account-btn" data-i18n="acct.browse">Browse apps</a>
+                    <button type="button" class="account-btn-ghost" id="logout-btn" data-i18n="acct.signout">Sign out</button>
                 </div>
             </aside>
 
             <div class="account-card settings-card">
                 <!-- 资料 -->
                 <div class="settings-pane" data-settings-pane="profile" role="tabpanel">
-                    <h2 class="settings-heading">Profile</h2>
-                    <p class="settings-note">Your account details and the name shown across MQA MacLite.</p>
+                    <h2 class="settings-heading" data-i18n="acct.profile.heading">Profile</h2>
+                    <p class="settings-note" data-i18n="acct.profile.note">Your account details and the name shown across MQA MacLite.</p>
                     <dl class="info-list">
                         <div class="info-row">
-                            <dt>Email</dt>
+                            <dt data-i18n="acct.info.email">Email</dt>
                             <dd id="info-email">…</dd>
                         </div>
                         <div class="info-row">
-                            <dt>Member since</dt>
+                            <dt data-i18n="acct.info.joined">Member since</dt>
                             <dd id="info-joined">…</dd>
                         </div>
                         <div class="info-row">
-                            <dt>Account ID</dt>
+                            <dt data-i18n="acct.info.id">Account ID</dt>
                             <dd id="info-id">…</dd>
                         </div>
                         <div class="info-row">
-                            <dt>This session expires</dt>
+                            <dt data-i18n="acct.info.session">This session expires</dt>
                             <dd id="info-session">…</dd>
                         </div>
                     </dl>
 
                     <form id="name-form" class="settings-block" novalidate>
-                        <h3 class="settings-subheading">Display name</h3>
-                        <p class="settings-note settings-note-tight">This is the name shown on your profile and filled in automatically on the contact form.</p>
+                        <h3 class="settings-subheading" data-i18n="acct.displayname">Display name</h3>
+                        <p class="settings-note settings-note-tight" data-i18n="acct.displayname.note">This is the name shown on your profile and filled in automatically on the contact form.</p>
                         <div class="form-field">
-                            <label for="settings-name">Display name</label>
-                            <input id="settings-name" name="name" type="text" autocomplete="name" required maxlength="60" placeholder="Your name">
+                            <label for="settings-name" data-i18n="acct.displayname">Display name</label>
+                            <input id="settings-name" name="name" type="text" autocomplete="name" required maxlength="60" placeholder="Your name" data-i18n-placeholder="acct.displayname.ph">
                         </div>
                         <div class="settings-row">
-                            <button type="submit" class="form-submit settings-submit">Save name</button>
+                            <button type="submit" class="form-submit settings-submit" data-i18n="acct.save.name">Save name</button>
                             <p class="form-status" id="name-status" role="status" aria-live="polite"></p>
                         </div>
                     </form>
@@ -115,27 +119,27 @@
 
                 <!-- 偏好设置 -->
                 <div class="settings-pane" data-settings-pane="preferences" role="tabpanel" hidden>
-                    <h2 class="settings-heading">Preferences</h2>
-                    <p class="settings-note">These options are saved in this browser only.</p>
+                    <h2 class="settings-heading" data-i18n="acct.prefs.heading">Preferences</h2>
+                    <p class="settings-note" data-i18n="acct.prefs.note">These options are saved in this browser only.</p>
                     <div class="pref-list">
                         <label class="pref-row">
                             <span class="pref-text">
-                                <span class="pref-title">Stay signed in on this device</span>
-                                <span class="pref-desc">If turned off, you are signed out when you close this browser tab.</span>
+                                <span class="pref-title" data-i18n="acct.pref.stay.title">Stay signed in on this device</span>
+                                <span class="pref-desc" data-i18n="acct.pref.stay.desc">If turned off, you are signed out when you close this browser tab.</span>
                             </span>
                             <input type="checkbox" class="pref-switch" data-pref="staySignedIn">
                         </label>
                         <label class="pref-row">
                             <span class="pref-text">
-                                <span class="pref-title">Auto-fill the contact form</span>
-                                <span class="pref-desc">Use your account name and email when you send a message.</span>
+                                <span class="pref-title" data-i18n="acct.pref.prefill.title">Auto-fill the contact form</span>
+                                <span class="pref-desc" data-i18n="acct.pref.prefill.desc">Use your account name and email when you send a message.</span>
                             </span>
                             <input type="checkbox" class="pref-switch" data-pref="prefillContact">
                         </label>
                         <label class="pref-row">
                             <span class="pref-text">
-                                <span class="pref-title">Reduce background motion</span>
-                                <span class="pref-desc">Pause the animated glow and floating background effects across the site.</span>
+                                <span class="pref-title" data-i18n="acct.pref.motion.title">Reduce background motion</span>
+                                <span class="pref-desc" data-i18n="acct.pref.motion.desc">Pause the animated glow and floating background effects across the site.</span>
                             </span>
                             <input type="checkbox" class="pref-switch" data-pref="reduceMotion">
                         </label>
@@ -144,23 +148,23 @@
 
                 <!-- 修改密码 -->
                 <div class="settings-pane" data-settings-pane="password" role="tabpanel" hidden>
-                    <h2 class="settings-heading">Change password</h2>
-                    <p class="settings-note">Use at least 8 characters. Changing your password signs out all your other devices.</p>
+                    <h2 class="settings-heading" data-i18n="acct.pw.heading">Change password</h2>
+                    <p class="settings-note" data-i18n="acct.pw.note">Use at least 8 characters. Changing your password signs out all your other devices.</p>
                     <form id="password-form" class="settings-block" novalidate>
                         <div class="form-field">
-                            <label for="settings-current-password">Current password</label>
-                            <input id="settings-current-password" name="currentPassword" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your current password">
+                            <label for="settings-current-password" data-i18n="acct.pw.current">Current password</label>
+                            <input id="settings-current-password" name="currentPassword" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your current password" data-i18n-placeholder="acct.pw.current.ph">
                         </div>
                         <div class="form-field">
-                            <label for="settings-new-password">New password <span class="form-optional">at least 8 characters</span></label>
-                            <input id="settings-new-password" name="newPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Choose a new password">
+                            <label for="settings-new-password"><span data-i18n="acct.pw.new">New password</span> <span class="form-optional" data-i18n="acct.password.hint">at least 8 characters</span></label>
+                            <input id="settings-new-password" name="newPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Choose a new password" data-i18n-placeholder="acct.pw.choose.new">
                         </div>
                         <div class="form-field">
-                            <label for="settings-confirm-password">Confirm new password</label>
-                            <input id="settings-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Type it again">
+                            <label for="settings-confirm-password" data-i18n="acct.pw.confirm">Confirm new password</label>
+                            <input id="settings-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Type it again" data-i18n-placeholder="acct.pw.typeagain">
                         </div>
                         <div class="settings-row">
-                            <button type="submit" class="form-submit settings-submit">Update password</button>
+                            <button type="submit" class="form-submit settings-submit" data-i18n="acct.pw.update">Update password</button>
                             <p class="form-status" id="password-status" role="status" aria-live="polite"></p>
                         </div>
                     </form>
@@ -168,19 +172,19 @@
 
                 <!-- 删除账号 -->
                 <div class="settings-pane" data-settings-pane="danger" role="tabpanel" hidden>
-                    <h2 class="settings-heading settings-danger-title">Delete account</h2>
-                    <p class="settings-note">This cannot be undone. Please make sure you understand what happens:</p>
+                    <h2 class="settings-heading settings-danger-title" data-i18n="acct.danger.heading">Delete account</h2>
+                    <p class="settings-note" data-i18n="acct.danger.note">This cannot be undone. Please make sure you understand what happens:</p>
                     <ul class="settings-bullets">
-                        <li><strong>Removed:</strong> your profile, sign-in details and every active session on all devices.</li>
-                        <li><strong>Kept:</strong> messages you sent earlier and anonymous download counts.</li>
+                        <li><strong data-i18n="acct.danger.removed.title">Removed:</strong> <span data-i18n="acct.danger.removed.text">your profile, sign-in details and every active session on all devices.</span></li>
+                        <li><strong data-i18n="acct.danger.kept.title">Kept:</strong> <span data-i18n="acct.danger.kept.text">messages you sent earlier and anonymous download counts.</span></li>
                     </ul>
                     <form id="delete-form" class="settings-block" novalidate>
                         <div class="form-field">
-                            <label for="settings-delete-password">Confirm with your password</label>
-                            <input id="settings-delete-password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your password">
+                            <label for="settings-delete-password" data-i18n="acct.danger.confirm">Confirm with your password</label>
+                            <input id="settings-delete-password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your password" data-i18n-placeholder="acct.password.ph">
                         </div>
                         <div class="settings-row">
-                            <button type="submit" class="settings-danger-btn">Delete my account</button>
+                            <button type="submit" class="settings-danger-btn" data-i18n="acct.danger.button">Delete my account</button>
                             <p class="form-status" id="delete-status" role="status" aria-live="polite"></p>
                         </div>
                     </form>
@@ -191,44 +195,44 @@
         <!-- 未登录：登录 / 注册 -->
         <section id="auth-view">
             <div class="account-card">
-                <span class="contact-eyebrow">ACCOUNT</span>
-                <h1 class="account-title" id="auth-title">Welcome back.</h1>
-                <p class="account-subtitle" id="auth-subtitle">Sign in to your MQA MacLite account.</p>
+                <span class="contact-eyebrow" data-i18n="acct.eyebrow">ACCOUNT</span>
+                <h1 class="account-title" id="auth-title" data-i18n="acct.welcome.title">Welcome back.</h1>
+                <p class="account-subtitle" id="auth-subtitle" data-i18n="acct.welcome.subtitle">Sign in to your MQA MacLite account.</p>
 
                 <div class="auth-tabs" role="tablist" aria-label="Account">
-                    <button type="button" role="tab" data-tab="login" class="active" aria-selected="true">Sign in</button>
-                    <button type="button" role="tab" data-tab="register" aria-selected="false">Create account</button>
+                    <button type="button" role="tab" data-tab="login" class="active" aria-selected="true" data-i18n="acct.tab.login">Sign in</button>
+                    <button type="button" role="tab" data-tab="register" aria-selected="false" data-i18n="acct.tab.register">Create account</button>
                 </div>
 
                 <!-- 登录 -->
                 <form id="login-form" class="auth-form" novalidate>
                     <div class="form-field">
-                        <label for="login-email">Email</label>
-                        <input id="login-email" name="email" type="email" autocomplete="email" required maxlength="160" placeholder="you@example.com">
+                        <label for="login-email" data-i18n="acct.email">Email</label>
+                        <input id="login-email" name="email" type="email" autocomplete="email" required maxlength="160" placeholder="you@example.com" data-i18n-placeholder="form.email.ph">
                     </div>
                     <div class="form-field">
-                        <label for="login-password">Password</label>
-                        <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your password">
+                        <label for="login-password" data-i18n="acct.password">Password</label>
+                        <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your password" data-i18n-placeholder="acct.password.ph">
                     </div>
-                    <button type="submit" class="form-submit">Sign in</button>
+                    <button type="submit" class="form-submit" data-i18n="acct.tab.login">Sign in</button>
                     <p class="form-status" id="login-status" role="status" aria-live="polite"></p>
                 </form>
 
                 <!-- 注册 -->
                 <form id="register-form" class="auth-form" novalidate hidden>
                     <div class="form-field">
-                        <label for="register-name">Name</label>
-                        <input id="register-name" name="name" type="text" autocomplete="name" required maxlength="60" placeholder="What should I call you?">
+                        <label for="register-name" data-i18n="acct.name">Name</label>
+                        <input id="register-name" name="name" type="text" autocomplete="name" required maxlength="60" placeholder="What should I call you?" data-i18n-placeholder="acct.name.ph">
                     </div>
                     <div class="form-field">
-                        <label for="register-email">Email</label>
-                        <input id="register-email" name="email" type="email" autocomplete="email" required maxlength="160" placeholder="you@example.com">
+                        <label for="register-email" data-i18n="acct.email">Email</label>
+                        <input id="register-email" name="email" type="email" autocomplete="email" required maxlength="160" placeholder="you@example.com" data-i18n-placeholder="form.email.ph">
                     </div>
                     <div class="form-field">
-                        <label for="register-password">Password <span class="form-optional">at least 8 characters</span></label>
-                        <input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Choose a password">
+                        <label for="register-password"><span data-i18n="acct.password">Password</span> <span class="form-optional" data-i18n="acct.password.hint">at least 8 characters</span></label>
+                        <input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Choose a password" data-i18n-placeholder="acct.choose.password">
                     </div>
-                    <button type="submit" class="form-submit">Create account</button>
+                    <button type="submit" class="form-submit" data-i18n="acct.tab.register">Create account</button>
                     <p class="form-status" id="register-status" role="status" aria-live="polite"></p>
                 </form>
 
@@ -241,6 +245,7 @@
     <!-- 引入 JS -->
     <script src="script.js"></script>
     <script src="site-content.js"></script>
-    <script src="account.js?v=6"></script>
+    <script src="i18n.js"></script>
+    <script src="account.js?v=7"></script>
 </body>
 </html>

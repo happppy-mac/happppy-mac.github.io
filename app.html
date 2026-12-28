@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>App · MQA MacLite</title>
+    <title data-i18n="title.app">App · MQA MacLite</title>
 
     <!-- 网页图标 -->
     <link rel="icon" type="image/png" href="IYM-AutoClicker.png">
@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=18">
+    <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 
@@ -29,38 +29,44 @@
     <header class="navbar">
         <div class="logo">MQA-MacLite</div>
         <nav class="menu">
-            <a href="index.html">Home</a>
-            <a href="software.html" class="active">Software</a>
-            <a href="contact.html">Contact</a>
-            <a href="account.html">Account</a>
+            <a href="index.html" data-i18n="nav.home">Home</a>
+            <a href="software.html" class="active" data-i18n="nav.software">Software</a>
+            <a href="contact.html" data-i18n="nav.contact">Contact</a>
+            <a href="account.html" data-i18n="nav.account">Account</a>
         </nav>
+        <div class="lang-switch" role="group" aria-label="Language" data-i18n-aria-label="lang.label">
+            <button type="button" data-lang="en">EN</button>
+            <button type="button" data-lang="zh">中文</button>
+        </div>
     </header>
 
     <!-- 详情内容由 content/apps.json 自动渲染 -->
     <main class="article-container" id="app-root">
-        <p style="text-align:center; color:#86868b;">Loading…</p>
+        <p style="text-align:center; color:#86868b;" data-i18n="app.loading">Loading…</p>
     </main>
 
     <!-- 引入 JS -->
     <script src="script.js"></script>
     <script src="site-content.js"></script>
+    <script src="i18n.js"></script>
     <script>
         (function () {
             const root = document.getElementById('app-root');
             const esc = MQA.escapeHtml;
+            const t = MQA.t;
 
             function showNotice(title, text) {
                 root.innerHTML =
                     '<div class="app-notice">' +
                         '<h1>' + esc(title) + '</h1>' +
                         '<p>' + esc(text) + '</p>' +
-                        '<a href="software.html" class="btn-primary">Back to Apps</a>' +
+                        '<a href="software.html" class="btn-primary">' + esc(t('common.back')) + '</a>' +
                     '</div>';
             }
 
             const slug = new URLSearchParams(window.location.search).get('slug');
             if (!slug) {
-                showNotice('App not found', 'No app was specified.');
+                showNotice(t('app.notfound.title'), t('app.notfound.noslug'));
                 return;
             }
 
@@ -76,13 +82,13 @@
             MQA.loadApps().then(function (apps) {
                 const app = apps.find(function (item) { return item.slug === slug; });
                 if (!app) {
-                    showNotice('App not found', 'This app may have been removed or is not published yet.');
+                    showNotice(t('app.notfound.title'), t('app.notfound.removed'));
                     return;
                 }
                 renderApp(app);
             }).catch(function (err) {
                 console.error(err);
-                showNotice('Could not load this app', 'Please try again later.');
+                showNotice(t('app.error.title'), t('app.error.text'));
             });
 
             function renderApp(app) {
@@ -93,14 +99,14 @@
                     : '<span class="app-icon-placeholder">' + esc((app.name || '?').charAt(0).toUpperCase()) + '</span>';
 
                 const getBtn = app.file
-                    ? '<a href="' + esc(MQA.resolveUrl(app.file)) + '" class="app-btn get-btn-large" data-download-slug="' + esc(app.slug) + '" download>GET</a>'
+                    ? '<a href="' + esc(MQA.resolveUrl(app.file)) + '" class="app-btn get-btn-large" data-download-slug="' + esc(app.slug) + '" download>' + esc(t('common.get')) + '</a>'
                     : '';
 
                 const specs = [
-                    ['Version', app.version],
-                    ['Size', app.size],
-                    ['Requires', app.min_macos],
-                    ['Category', app.category]
+                    [t('spec.version'), app.version],
+                    [t('spec.size'), app.size],
+                    [t('spec.requires'), app.min_macos],
+                    [t('spec.category'), app.category]
                 ].filter(function (pair) { return pair[1]; });
 
                 const specsHtml = specs.length
