@@ -100,10 +100,10 @@ body {
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    gap: 9px;
     flex-shrink: 0;
     margin-left: 32px;
-    padding: 1px 11px 1px 1px;
+    padding: 5px 17px 5px 5px;
     border-radius: 999px;
     border: 1px solid rgba(255, 255, 255, 0.9);
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.62) 100%);
@@ -143,8 +143,8 @@ body {
 
 .account-entry-avatar {
     position: relative;
-    width: 20px;
-    height: 20px;
+    width: 26px;
+    height: 26px;
     flex-shrink: 0;
     border-radius: 50%;
     display: flex;
@@ -157,8 +157,8 @@ body {
 }
 
 .account-entry-avatar svg {
-    width: 12px;
-    height: 12px;
+    width: 15px;
+    height: 15px;
 }
 
 .account-entry:hover .account-entry-avatar {
@@ -168,7 +168,7 @@ body {
 .account-entry-avatar.is-user {
     background: linear-gradient(145deg, #4aa3ff 0%, #0071e3 70%, #0062c4 100%);
     color: #ffffff;
-    font-size: 10.5px;
+    font-size: 13px;
     font-weight: 700;
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.45),
@@ -180,13 +180,13 @@ body {
 .account-entry-avatar.is-user::after {
     content: "";
     position: absolute;
-    right: -1.5px;
-    bottom: -1.5px;
-    width: 5px;
-    height: 5px;
+    right: -1px;
+    bottom: -1px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
     background: #34c759;
-    border: 1.5px solid #ffffff;
+    border: 2px solid #ffffff;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
 }
 
