@@ -16,13 +16,41 @@
     unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
+/* 统一的缓动曲线与时长（动效全部只改 transform / opacity / 颜色 / 阴影） */
+:root {
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --dur-fast: 0.18s;
+    --dur-med: 0.3s;
+    --dur-slow: 0.7s;
+}
+
+/* 字体加载完成前的兜底字体，度量接近 Inter，减少切换时的轻微跳动 */
+@font-face {
+    font-family: 'Inter Fallback';
+    src: local('Arial');
+    size-adjust: 107%;
+    ascent-override: 90.2%;
+    descent-override: 22.48%;
+    line-gap-override: 0%;
+}
+
 /* ===== 1. 基础全局设置 ===== */
 * {
     box-sizing: border-box;
 }
 
+html {
+    scrollbar-gutter: stable;
+}
+
+a,
+button {
+    -webkit-tap-highlight-color: transparent;
+}
+
 body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    font-family: 'Inter', 'Inter Fallback', -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
     margin: 0;
     padding: 0;
     background-color: #ffffff;
@@ -45,6 +73,14 @@ body {
     position: sticky;
     top: 0;
     z-index: 100;
+    transition: background-color var(--dur-med) ease, box-shadow var(--dur-med) var(--ease-out), border-color var(--dur-med) ease;
+}
+
+/* 页面滚动后导航栏稍微「浮」起来 */
+.navbar.is-scrolled {
+    background-color: rgba(255, 255, 255, 0.78);
+    border-bottom-color: rgba(0, 0, 0, 0.06);
+    box-shadow: 0 10px 28px -18px rgba(15, 23, 42, 0.28);
 }
 
 .logo {
@@ -331,6 +367,8 @@ body {
 
 /* 卡片本体 */
 .story-card {
+    position: relative;
+    overflow: hidden;
     flex: 1;
     margin: 0 10px;
     background-color: #ffffff;
@@ -339,7 +377,24 @@ body {
     text-align: left;
     border: 1px solid transparent;
     box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04);
-    transition: transform 0.1s ease, box-shadow 0.5s ease;
+    will-change: transform;
+    transition: transform 0.5s var(--ease-out), box-shadow 0.5s ease;
+}
+
+/* 鼠标在卡片上移动时，跟随鼠标的柔和蓝色高光 */
+.story-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(0, 113, 227, 0.1), transparent 65%);
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    pointer-events: none;
+}
+
+.story-card.is-tilting::after {
+    opacity: 1;
 }
 
 .story-card:hover {
@@ -379,7 +434,7 @@ body {
     text-decoration: none;
     font-size: 17px;
     font-weight: 500;
-    transition: all 0.3s ease;
+    transition: transform 0.3s var(--ease-out), box-shadow 0.3s ease, background-color 0.2s ease;
 }
 
 .btn-primary:hover {
@@ -396,6 +451,7 @@ body {
     opacity: 0.6;
     z-index: -10;
     pointer-events: none;
+    will-change: transform;
 }
 
 .bg-glow-1 {
@@ -437,9 +493,16 @@ body {
     background: radial-gradient(circle, rgba(0, 113, 227, 0.05) 0%, rgba(0, 113, 227, 0) 70%);
     pointer-events: none;
     z-index: -4;
-    transform: translate(-50%, -50%);
+    transform: translate3d(-300px, -300px, 0);
+    will-change: transform, opacity;
     transition: opacity 0.3s ease;
     opacity: 0;
+}
+
+@media (hover: none), (pointer: coarse) {
+    .mouse-glow {
+        display: none;
+    }
 }
 
 /* ===== 8. 左右滑入的三角形 ===== */
@@ -456,8 +519,9 @@ body {
     background: linear-gradient(135deg, rgba(0, 113, 227, 0.12), rgba(0, 113, 227, 0.02));
     z-index: -5;
     pointer-events: none;
+    will-change: transform;
     transform: translate(100%, 100%);
-    transition: transform 1.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: transform 1.1s var(--ease-out);
 }
 
 .bg-triangle-right.active {
@@ -477,8 +541,9 @@ body {
     background: linear-gradient(135deg, rgba(175, 82, 222, 0.1), rgba(175, 82, 222, 0.01));
     z-index: -5;
     pointer-events: none;
+    will-change: transform;
     transform: translate(-100%, -100%);
-    transition: transform 1.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: transform 1.1s var(--ease-out);
 }
 
 .bg-triangle-left.active {
@@ -2365,4 +2430,148 @@ body {
         font-size: 13px;
         gap: 6px 14px;
     }
+}
+
+/* ===== 17. 动效优化：页面切换过渡、滚动入场、减弱动态效果 ===== */
+
+/* 页面之间的平滑过渡（Safari 18+ / Chrome 126+ 自动启用；不支持的浏览器无影响） */
+@view-transition {
+    navigation: auto;
+}
+
+.navbar {
+    view-transition-name: site-nav;
+}
+
+::view-transition-old(root) {
+    animation: vt-fade-out 0.18s ease both;
+}
+
+::view-transition-new(root) {
+    animation: vt-fade-in 0.34s var(--ease-out) both;
+}
+
+::view-transition-group(site-nav) {
+    animation-duration: 0.3s;
+    animation-timing-function: var(--ease-out);
+}
+
+@keyframes vt-fade-out {
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes vt-fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+/* 首页标题与故事区：滚动进入视口时淡入上浮（由 script.js 添加 .reveal / .is-visible） */
+.reveal {
+    opacity: 0;
+    transform: translateY(18px);
+    transition:
+        opacity var(--dur-slow) var(--ease-out) var(--reveal-delay, 0ms),
+        transform 0.85s var(--ease-out) var(--reveal-delay, 0ms);
+    will-change: opacity, transform;
+}
+
+.reveal.is-visible {
+    opacity: 1;
+    transform: none;
+}
+
+/* 软件列表行：进入页面时依次淡入 */
+.app-row {
+    animation: row-in 0.5s var(--ease-out) both;
+}
+
+.app-row:nth-child(2) {
+    animation-delay: 0.06s;
+}
+
+.app-row:nth-child(3) {
+    animation-delay: 0.12s;
+}
+
+.app-row:nth-child(4) {
+    animation-delay: 0.18s;
+}
+
+.app-row:nth-child(n + 5) {
+    animation-delay: 0.24s;
+}
+
+@keyframes row-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* 部分交互动效统一用更柔的缓动 */
+.app-row::before {
+    transition: opacity 0.25s ease, transform 0.35s var(--ease-out), box-shadow 0.25s ease;
+}
+
+.app-row .app-icon-wrapper {
+    transition: transform 0.45s var(--ease-out);
+}
+
+.contact-card {
+    transition: transform 0.3s var(--ease-out), box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+.btn-primary:hover,
+.app-btn:hover {
+    transition-timing-function: var(--ease-out);
+}
+
+/* 手机端：缩小模糊光晕，降低滚动时的开销 */
+@media (max-width: 640px) {
+    .bg-glow-1 {
+        width: 340px;
+        height: 340px;
+        filter: blur(70px);
+    }
+    .bg-glow-2 {
+        width: 400px;
+        height: 400px;
+        filter: blur(80px);
+    }
+}
+
+/* 系统开启「减弱动态效果」时：自动关闭所有动画与过渡 */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
+    }
+    .bg-glow,
+    .mouse-glow,
+    .scroll-hint {
+        animation: none !important;
+    }
+}
+
+html.reduce-motion {
+    scroll-behavior: auto;
 }

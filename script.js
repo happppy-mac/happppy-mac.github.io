@@ -1,17 +1,31 @@
 (function () {
+    const reduceMotionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    function isReducedMotion() {
+        return !!(
+            (reduceMotionQuery && reduceMotionQuery.matches) ||
+            document.documentElement.classList.contains('reduce-motion')
+        );
+    }
+
     // ==========================================
-    // 1. 滚动效果（三角形滑入 + 线条生长变色）
+    // 1. 滚动效果（导航栏状态 + 三角形滑入 + 线条生长变色）
     //    合并为单个 passive 滚动监听，用 rAF 节流
     // ==========================================
+    const navbar = document.querySelector('.navbar');
     const triangleRight = document.querySelector('.bg-triangle-right');
     const triangleLeft = document.querySelector('.bg-triangle-left');
     const treeSvg = document.querySelector('.tree-svg');
     const treeLines = document.querySelectorAll('.tree-line');
 
     let scrollTicking = false;
+    let lastTreeProgress = -1;
 
     function updateScrollEffects() {
         scrollTicking = false;
+
+        if (navbar) {
+            navbar.classList.toggle('is-scrolled', window.scrollY > 8);
+        }
 
         if (triangleRight && triangleLeft) {
             const active = window.scrollY > 50;
@@ -29,7 +43,12 @@
         if (progress < 0) progress = 0;
         if (progress > 1) progress = 1;
 
+        // 进度没变就不重复写样式
+        if (Math.abs(progress - lastTreeProgress) < 0.001) return;
+        lastTreeProgress = progress;
+
         const totalLength = 2000;
+        const lit = progress > 0.2;
 
         treeLines.forEach(function (line, index) {
             let lineProgress = progress;
@@ -43,14 +62,8 @@
             if (lineProgress > 1) lineProgress = 1;
 
             line.style.strokeDashoffset = totalLength - (totalLength * lineProgress);
-
-            if (progress > 0.2) {
-                line.style.stroke = '#0071e3';
-                line.style.filter = 'drop-shadow(0 0 6px rgba(0, 113, 227, 0.6))';
-            } else {
-                line.style.stroke = 'rgba(0, 113, 227, 0.3)';
-                line.style.filter = 'none';
-            }
+            line.style.stroke = lit ? '#0071e3' : 'rgba(0, 113, 227, 0.3)';
+            line.style.filter = lit ? 'drop-shadow(0 0 6px rgba(0, 113, 227, 0.6))' : 'none';
         });
     }
 
@@ -59,73 +72,173 @@
         scrollTicking = true;
         requestAnimationFrame(updateScrollEffects);
     }, { passive: true });
+    updateScrollEffects();
 
     // ==========================================
-    // 2. 鼠标手电筒光晕（rAF 节流）
+    // 2. 鼠标跟随光晕：transform 移动 + 缓动拖尾
+    //    鼠标停下后自动停止 rAF，触屏设备由 CSS 隐藏
     // ==========================================
     const glow = document.querySelector('.mouse-glow');
-    if (glow) {
-        let mouseTicking = false;
-        let mouseX = 0;
-        let mouseY = 0;
+    const finePointer = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)').matches : true;
+    if (glow && finePointer) {
+        const GLOW_RADIUS = 300;
+        let targetX = 0;
+        let targetY = 0;
+        let currentX = 0;
+        let currentY = 0;
+        let started = false;
+        let visible = false;
+        let rafId = null;
+
+        function glowTick() {
+            rafId = null;
+            currentX += (targetX - currentX) * 0.16;
+            currentY += (targetY - currentY) * 0.16;
+            glow.style.transform = 'translate3d(' + (currentX - GLOW_RADIUS).toFixed(1) + 'px,' + (currentY - GLOW_RADIUS).toFixed(1) + 'px,0)';
+
+            if (Math.abs(targetX - currentX) > 0.3 || Math.abs(targetY - currentY) > 0.3) {
+                rafId = requestAnimationFrame(glowTick);
+            }
+        }
 
         document.addEventListener('mousemove', function (e) {
-            mouseX = e.clientX;
-            mouseY = e.clientY;
-            if (mouseTicking) return;
-            mouseTicking = true;
-            requestAnimationFrame(function () {
+            if (isReducedMotion()) return;
+            targetX = e.clientX;
+            targetY = e.clientY;
+            if (!started) {
+                currentX = targetX;
+                currentY = targetY;
+                started = true;
+            }
+            if (!visible) {
+                visible = true;
                 glow.style.opacity = '1';
-                glow.style.left = mouseX + 'px';
-                glow.style.top = mouseY + 'px';
-                mouseTicking = false;
-            });
-        });
+            }
+            if (rafId === null) rafId = requestAnimationFrame(glowTick);
+        }, { passive: true });
 
         document.addEventListener('mouseleave', function () {
+            visible = false;
             glow.style.opacity = '0';
         });
     }
 
     // ==========================================
-    // 3. 卡片 3D 倾斜 (丝滑防抖版)
+    // 3. 首页滚动入场（标题 → 故事区依次淡入上浮）
+    // 4. 卡片 3D 倾斜（小角度 + 平滑跟随 + 跟随高光）
     // ==========================================
-    document.querySelectorAll('.card-wrapper').forEach(function (wrapper) {
-        const card = wrapper.querySelector('.story-card');
-        if (!card) return;
+    function initEntranceAndTilt() {
+        if (isReducedMotion()) return;
 
-        let rafId = null;
+        const heroItems = Array.prototype.slice.call(document.querySelectorAll('.hero-fullscreen > *'));
+        heroItems.forEach(function (el, index) {
+            el.classList.add('reveal');
+            el.style.setProperty('--reveal-delay', (80 + index * 90) + 'ms');
+        });
+        if (heroItems.length) {
+            requestAnimationFrame(function () {
+                requestAnimationFrame(function () {
+                    heroItems.forEach(function (el) { el.classList.add('is-visible'); });
+                });
+            });
+        }
 
-        wrapper.addEventListener('mousemove', function (e) {
-            if (rafId) return;
+        const scrollReveals = Array.prototype.slice.call(
+            document.querySelectorAll('.about-section .about-title, .about-section .card-wrapper, .about-section .btn-container')
+        );
+        scrollReveals.forEach(function (el, index) {
+            el.classList.add('reveal');
+            el.style.setProperty('--reveal-delay', (index * 90) + 'ms');
+        });
+        if (scrollReveals.length && 'IntersectionObserver' in window) {
+            const observer = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('is-visible');
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+            scrollReveals.forEach(function (el) { observer.observe(el); });
+        } else {
+            scrollReveals.forEach(function (el) { el.classList.add('is-visible'); });
+        }
 
-            rafId = requestAnimationFrame(function () {
-                const rect = wrapper.getBoundingClientRect();
-                const x = e.clientX - rect.left;
-                const y = e.clientY - rect.top;
+        document.querySelectorAll('.card-wrapper').forEach(function (wrapper) {
+            const card = wrapper.querySelector('.story-card');
+            if (!card) return;
 
-                const centerX = rect.width / 2;
-                const centerY = rect.height / 2;
+            let targetX = 0;
+            let targetY = 0;
+            let currentX = 0;
+            let currentY = 0;
+            let hover = 0;
+            let targetHover = 0;
+            let rafId = null;
 
-                const rotateX = ((y - centerY) / centerY) * -20;
-                const rotateY = ((x - centerX) / centerX) * 20;
-
-                card.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(1.05)`;
+            function tiltTick() {
                 rafId = null;
+                currentX += (targetX - currentX) * 0.16;
+                currentY += (targetY - currentY) * 0.16;
+                hover += (targetHover - hover) * 0.18;
+
+                const settled =
+                    Math.abs(targetX - currentX) < 0.02 &&
+                    Math.abs(targetY - currentY) < 0.02 &&
+                    Math.abs(targetHover - hover) < 0.002;
+
+                if (settled) {
+                    currentX = targetX;
+                    currentY = targetY;
+                    hover = targetHover;
+                }
+
+                card.style.transform =
+                    'translateY(' + (-6 * hover).toFixed(2) + 'px) ' +
+                    'rotateX(' + currentX.toFixed(2) + 'deg) ' +
+                    'rotateY(' + currentY.toFixed(2) + 'deg) ' +
+                    'scale(' + (1 + 0.025 * hover).toFixed(4) + ')';
+
+                if (!settled) {
+                    rafId = requestAnimationFrame(tiltTick);
+                }
+            }
+
+            function startTilt() {
+                if (rafId === null) rafId = requestAnimationFrame(tiltTick);
+            }
+
+            wrapper.addEventListener('mouseenter', function () {
+                targetHover = 1;
+                card.classList.add('is-tilting');
+                startTilt();
+            });
+
+            wrapper.addEventListener('mousemove', function (e) {
+                const rect = wrapper.getBoundingClientRect();
+                const px = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+                const py = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
+                const MAX = 7; // 最大倾斜角度（原来是 20°，这里收到 ±7°）
+                targetY = (px - 0.5) * 2 * MAX;
+                targetX = (0.5 - py) * 2 * MAX;
+                card.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
+                card.style.setProperty('--my', (py * 100).toFixed(1) + '%');
+                startTilt();
+            }, { passive: true });
+
+            wrapper.addEventListener('mouseleave', function () {
+                targetHover = 0;
+                targetX = 0;
+                targetY = 0;
+                card.classList.remove('is-tilting');
+                startTilt();
             });
         });
+    }
 
-        wrapper.addEventListener('mouseleave', function () {
-            if (rafId) {
-                cancelAnimationFrame(rafId);
-                rafId = null;
-            }
-            card.style.transform = 'rotateX(0) rotateY(0) scale(1)';
-            card.style.transition = 'transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1)';
-        });
-
-        wrapper.addEventListener('mouseenter', function () {
-            card.style.transition = 'transform 0.1s ease';
-        });
-    });
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initEntranceAndTilt);
+    } else {
+        initEntranceAndTilt();
+    }
 })();
