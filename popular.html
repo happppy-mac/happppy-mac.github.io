@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="title.popular">Popular · MQA MacLite</title>
+
+    <!-- 网页图标 -->
+    <link rel="icon" type="image/png" href="IYM-AutoClicker.png">
+
+    <!-- Inter 字体：已自托管在 fonts/ 目录，由 style.css 里的 @font-face 引入 -->
+    <link rel="stylesheet" href="style.css?v=29">
+</head>
+<body>
+
+    <!-- 动态背景 -->
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+    <div class="bg-triangle-left"></div>
+    <div class="bg-triangle-right"></div>
+    <div class="mouse-glow"></div>
+
+    <!-- 顶部导航栏 -->
+    <header class="navbar">
+        <div class="logo">MQA-MacLite</div>
+        <nav class="menu">
+            <a href="index.html" data-i18n="nav.home">Home</a>
+            <a href="software.html" class="active" data-i18n="nav.software">Software</a>
+            <a href="contact.html" data-i18n="nav.contact">Contact</a>
+        </nav>
+        <a href="account.html" class="account-entry" id="account-entry">
+            <span class="account-entry-avatar" id="account-entry-avatar" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6"/></svg>
+            </span>
+            <span class="account-entry-label" id="account-entry-label" data-i18n="nav.signin">Sign in</span>
+        </a>
+    </header>
+
+    <main class="chart-container">
+        <!-- 头部：从 Software 页的 Popular 卡片平滑放大过来（共享 View Transition 元素） -->
+        <header class="chart-hero">
+            <span class="banner-tag" data-i18n="popular.tag">POPULAR</span>
+            <h1 data-i18n="popular.title">Top Charts</h1>
+            <p data-i18n="popular.text">The most downloaded apps on MQA MacLite, ranked by real downloads.</p>
+        </header>
+
+        <div class="chart-header-row">
+            <h2 class="section-title" data-i18n="popular.list.title">Ranking</h2>
+            <span class="app-count" id="chart-count"></span>
+        </div>
+
+        <div class="chart-list" id="chart-list">
+            <p class="chart-empty" data-i18n="popular.loading">Loading…</p>
+        </div>
+
+        <p class="app-more chart-back"><a href="software.html" data-i18n="popular.back">← Back to all software</a></p>
+    </main>
+
+    <!-- 引入 JS -->
+    <script src="script.js?v=2"></script>
+    <script src="site-content.js"></script>
+    <script src="i18n.js?v=4"></script>
+    <script>
+        // 排行榜：按真实下载量排序（来自后端 /v1/apps/stats），失败时退回 content/apps.json 顺序
+        (function () {
+            const list = document.getElementById('chart-list');
+            const countEl = document.getElementById('chart-count');
+            const t = MQA.t;
+            const esc = MQA.escapeHtml;
+
+            function fetchStats() {
+                if (!MQA.apiEnabled || !MQA.apiEnabled() || !MQA.apiRequest) return Promise.resolve({});
+                return MQA.apiRequest('/v1/apps/stats').then(function (data) {
+                    const map = {};
+                    (data.apps || []).forEach(function (item) {
+                        map[item.slug] = Number(item.downloads) || 0;
+                    });
+                    return map;
+                }).catch(function () { return {}; });
+            }
+
+            Promise.all([MQA.loadApps(), fetchStats()]).then(function (results) {
+                const apps = results[0].slice();
+                const stats = results[1];
+                apps.sort(function (a, b) {
+                    const da = stats[a.slug] || 0;
+                    const db = stats[b.slug] || 0;
+                    if (db !== da) return db - da;
+                    return (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0);
+                });
+                render(apps, stats);
+            }).catch(function (err) {
+                console.error(err);
+                render([], {});
+            });
+
+            function render(apps, stats) {
+                if (!apps.length) {
+                    list.innerHTML = '<p class="chart-empty">' + esc(t('popular.empty')) + '</p>';
+                    return;
+                }
+                if (countEl) {
+                    countEl.textContent = apps.length === 1 ? t('popular.count.one') : t('popular.count.many', { n: apps.length });
+                }
+                const max = apps.reduce(function (value, app) {
+                    return Math.max(value, stats[app.slug] || 0);
+                }, 1);
+
+                list.innerHTML = apps.map(function (app, index) {
+                    const rank = index + 1;
+                    const downloads = stats[app.slug] || 0;
+                    const percent = Math.max(4, Math.round((downloads / max) * 100));
+                    const icon = app.icon
+                        ? '<img src="' + esc(MQA.resolveUrl(app.icon)) + '" alt="" loading="lazy">'
+                        : '<span class="app-icon-placeholder">' + esc((app.name || '?').charAt(0).toUpperCase()) + '</span>';
+                    const meta = [app.category, app.size].filter(Boolean).map(esc).join(' · ');
+
+                    return '<article class="chart-row" style="--i:' + index + '">' +
+                        '<span class="chart-rank" aria-hidden="true">' + rank + '</span>' +
+                        '<a href="app.html?slug=' + encodeURIComponent(app.slug) + '" class="chart-link">' +
+                            '<div class="app-icon-wrapper">' + icon + '</div>' +
+                            '<div class="chart-info">' +
+                                '<h3>' + esc(app.name) + '</h3>' +
+                                (app.tagline ? '<p>' + esc(app.tagline) + '</p>' : '') +
+                                '<div class="chart-bar"><span style="--pct:' + percent + '%"></span></div>' +
+                                (meta ? '<span class="chart-meta">' + meta + '</span>' : '') +
+                            '</div>' +
+                        '</a>' +
+                        '<div class="chart-stats">' +
+                            '<strong class="chart-downloads" data-count="' + downloads + '">' + downloads + '</strong>' +
+                            '<span>' + esc(downloads === 1 ? t('popular.download.one') : t('popular.download.many')) + '</span>' +
+                        '</div>' +
+                        (app.file
+                            ? '<a href="' + esc(MQA.resolveUrl(app.file)) + '" class="app-btn" data-download-slug="' + esc(app.slug) + '" download><span>' + esc(t('common.get')) + '</span></a>'
+                            : '') +
+                    '</article>';
+                }).join('');
+
+                animateCounts();
+            }
+
+            // 下载数字从 0 滚动到真实值（减弱动态效果时直接显示最终值）
+            function animateCounts() {
+                const reduced = !!(
+                    (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
+                    document.documentElement.classList.contains('reduce-motion')
+                );
+                if (reduced) return;
+                Array.prototype.slice.call(list.querySelectorAll('.chart-downloads')).forEach(function (el) {
+                    const target = Number(el.getAttribute('data-count')) || 0;
+                    if (target <= 0) return;
+                    const start = performance.now();
+                    const duration = 900;
+                    function step(now) {
+                        const progress = Math.min(1, (now - start) / duration);
+                        const eased = 1 - Math.pow(1 - progress, 3);
+                        el.textContent = String(Math.round(target * eased));
+                        if (progress < 1) requestAnimationFrame(step);
+                    }
+                    el.textContent = '0';
+                    requestAnimationFrame(step);
+                });
+            }
+
+            // 点击 GET 时顺便上报一次下载
+            list.addEventListener('click', function (event) {
+                const target = event.target;
+                const btn = target && target.closest ? target.closest('[data-download-slug]') : null;
+                if (btn && MQA.trackDownload) {
+                    MQA.trackDownload(btn.getAttribute('data-download-slug'));
+                }
+            });
+        })();
+    </script>
+</body>
+</html>

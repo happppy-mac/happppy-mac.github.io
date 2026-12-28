@@ -9,6 +9,7 @@
 ```
 index.html            首页
 software.html         Apps 列表页（读取 content/apps.json 自动渲染）
+popular.html          排行榜 Top Charts（按后端 /v1/apps/stats 的真实下载量排序）
 app.html              通用软件详情页（app.html?slug=xxx）
 contact.html          联系页（含留言表单，后端未配置时自动改用邮件发送）
 admin.html            管理后台（输入 ADMIN_TOKEN 登录后查看留言、标记已读、删除、看下载统计）

@@ -589,7 +589,7 @@ body {
 .featured-track {
     position: relative;
     display: flex;
-    gap: 16px;
+    gap: 24px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
@@ -599,11 +599,8 @@ body {
     -ms-overflow-style: none;
     /* 四周留出足够的内边距，避免卡片的投影被滚动容器裁成直角 */
     margin: -8px -20px 0 -20px;
-    padding: 8px 20px 34px 20px;
+    padding: 8px 20px 30px 20px;
     scroll-padding-left: 20px;
-    /* 两侧轻微渐隐，像 App Store 轮播一样柔化露出的边角 */
-    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 12px), transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 12px), transparent 100%);
     cursor: grab;
     outline: none;
 }
@@ -631,14 +628,14 @@ body {
 
 .featured-slide {
     position: relative;
-    flex: 0 0 calc(100% - 56px);
+    flex: 0 0 100%;
     scroll-snap-align: start;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 24px;
-    min-height: 264px;
-    padding: 44px 46px;
+    min-height: 270px;
+    padding: 40px 46px 66px;
     border-radius: 30px;
     color: #ffffff;
     overflow: hidden;
@@ -756,13 +753,18 @@ body {
     transform: rotate(-2deg) scale(1.04);
 }
 
-/* 圆点 */
+/* 圆点：放在卡片内部底部居中（白色半透明） */
 .featured-dots {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 40px;
+    z-index: 3;
     display: flex;
     justify-content: center;
     align-items: center;
     gap: 2px;
-    margin-top: 2px;
+    pointer-events: none;
 }
 
 .featured-dots button {
@@ -774,6 +776,7 @@ body {
     background: transparent;
     cursor: pointer;
     outline: none;
+    pointer-events: auto;
 }
 
 .featured-dots button::before {
@@ -785,21 +788,22 @@ body {
     width: 8px;
     height: 8px;
     border-radius: 999px;
-    background: rgba(15, 23, 42, 0.2);
+    background: rgba(255, 255, 255, 0.42);
     transition: width 0.3s var(--ease-out), background 0.3s ease;
 }
 
 .featured-dots button:hover::before {
-    background: rgba(15, 23, 42, 0.38);
+    background: rgba(255, 255, 255, 0.72);
 }
 
 .featured-dots button.active::before {
-    width: 22px;
-    background: #0071e3;
+    width: 24px;
+    background: #ffffff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 }
 
 .featured-dots button:focus-visible::before {
-    box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.3);
+    box-shadow: 0 0 0 2px #ffffff;
 }
 
 @media (max-width: 720px) {
@@ -808,17 +812,18 @@ body {
     }
     .featured-track {
         margin: -8px -14px 0 -14px;
-        padding: 8px 14px 28px 14px;
+        padding: 8px 14px 24px 14px;
         scroll-padding-left: 14px;
-        -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 8px), transparent 100%);
-        mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 8px), transparent 100%);
     }
     .featured-slide {
-        flex-basis: calc(100% - 30px);
-        min-height: 220px;
-        padding: 30px 24px;
+        flex-basis: 100%;
+        min-height: 230px;
+        padding: 28px 24px 52px;
         gap: 14px;
         border-radius: 26px;
+    }
+    .featured-dots {
+        bottom: 32px;
     }
     .featured-slide h2 {
         font-size: 27px;
@@ -840,7 +845,7 @@ body {
 
 @media (max-width: 420px) {
     .featured-slide {
-        padding: 26px 20px;
+        padding: 24px 20px 48px;
     }
     .featured-art {
         width: 72px;
@@ -2811,4 +2816,420 @@ body {
 
 html.reduce-motion {
     scroll-behavior: auto;
+}
+
+
+/* ===== 18. 热门入口 & Top Charts 排行榜 ===== */
+.popular-entry {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    margin-top: 44px;
+    padding: 30px 36px;
+    border-radius: 30px;
+    background: linear-gradient(120deg, #0a2540, #0071e3);
+    color: #ffffff;
+    text-decoration: none;
+    overflow: hidden;
+    view-transition-name: popular-card;
+    box-shadow: 0 22px 44px -24px rgba(15, 23, 42, 0.45);
+    transition: transform 0.35s var(--ease-out), box-shadow 0.35s ease;
+}
+
+.popular-entry::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(120% 160% at 100% 0%, rgba(255, 255, 255, 0.16), transparent 55%);
+    pointer-events: none;
+}
+
+.popular-entry:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 30px 54px -24px rgba(0, 113, 227, 0.55);
+}
+
+.popular-entry-text {
+    position: relative;
+    z-index: 1;
+    min-width: 0;
+}
+
+.popular-entry h2 {
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.8px;
+    margin: 0 0 6px;
+    line-height: 1.1;
+}
+
+.popular-entry p {
+    margin: 0;
+    font-size: 16px;
+    opacity: 0.9;
+    line-height: 1.5;
+}
+
+.popular-entry-icon {
+    position: relative;
+    z-index: 1;
+    flex-shrink: 0;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    transition: transform 0.35s var(--ease-out), background 0.2s ease;
+}
+
+.popular-entry-icon svg {
+    width: 22px;
+    height: 22px;
+}
+
+.popular-entry:hover .popular-entry-icon {
+    transform: translateX(4px);
+    background: rgba(255, 255, 255, 0.26);
+}
+
+/* 排行榜页面 */
+.chart-container {
+    max-width: 1000px;
+    margin: 48px auto 100px;
+    padding: 0 20px;
+    position: relative;
+    z-index: 10;
+}
+
+.chart-hero {
+    position: relative;
+    overflow: hidden;
+    view-transition-name: popular-card;
+    background: linear-gradient(120deg, #0a2540, #0071e3);
+    color: #ffffff;
+    border-radius: 30px;
+    padding: 44px 46px;
+    margin-bottom: 40px;
+    box-shadow: 0 26px 50px -26px rgba(15, 23, 42, 0.5);
+}
+
+.chart-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(120% 160% at 100% 0%, rgba(255, 255, 255, 0.16), transparent 55%);
+    pointer-events: none;
+}
+
+.chart-hero .banner-tag,
+.chart-hero h1,
+.chart-hero p {
+    position: relative;
+    z-index: 1;
+}
+
+.chart-hero h1 {
+    font-size: 42px;
+    font-weight: 800;
+    letter-spacing: -1.2px;
+    margin: 0 0 10px;
+    line-height: 1.08;
+}
+
+.chart-hero p {
+    font-size: 18px;
+    opacity: 0.9;
+    margin: 0;
+    max-width: 580px;
+    line-height: 1.5;
+}
+
+.chart-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 14px;
+}
+
+.chart-list {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid rgba(15, 23, 42, 0.12);
+}
+
+.chart-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 22px 0;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.12);
+    animation: chart-row-in 0.6s var(--ease-out) both;
+    animation-delay: calc(80ms + var(--i, 0) * 70ms);
+}
+
+@keyframes chart-row-in {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.chart-rank {
+    width: 46px;
+    flex-shrink: 0;
+    text-align: center;
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: -1px;
+    line-height: 1;
+    color: #1d1d1f;
+    font-variant-numeric: tabular-nums;
+}
+
+.chart-link {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex: 1 1 auto;
+    min-width: 0;
+    text-decoration: none;
+    color: inherit;
+}
+
+.chart-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+}
+
+.chart-link:focus-visible {
+    outline: none;
+}
+
+.chart-row:has(.chart-link:focus-visible) {
+    outline: 2px solid #0071e3;
+    outline-offset: 2px;
+    border-radius: 14px;
+}
+
+.chart-row .app-icon-wrapper {
+    width: 68px;
+    height: 68px;
+}
+
+.chart-info {
+    min-width: 0;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.chart-info h3 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+    color: #1d1d1f;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.chart-info p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.4;
+    color: #6e6e73;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.chart-meta {
+    font-size: 12px;
+    font-weight: 600;
+    color: #86868b;
+    letter-spacing: 0.02em;
+}
+
+.chart-bar {
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.07);
+    overflow: hidden;
+    max-width: 320px;
+    margin-top: 3px;
+}
+
+.chart-bar span {
+    display: block;
+    height: 100%;
+    width: var(--pct, 0%);
+    border-radius: inherit;
+    background: linear-gradient(90deg, #0071e3, #4aa3ff);
+    transform-origin: left;
+    animation: chart-bar-grow 1s var(--ease-out) both;
+    animation-delay: calc(220ms + var(--i, 0) * 70ms);
+}
+
+@keyframes chart-bar-grow {
+    from {
+        transform: scaleX(0);
+    }
+    to {
+        transform: scaleX(1);
+    }
+}
+
+.chart-stats {
+    flex-shrink: 0;
+    text-align: right;
+    padding-left: 8px;
+}
+
+.chart-stats strong {
+    display: block;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.1;
+    color: #1d1d1f;
+    font-variant-numeric: tabular-nums;
+}
+
+.chart-stats span {
+    font-size: 12px;
+    font-weight: 600;
+    color: #86868b;
+}
+
+.chart-row .app-btn {
+    padding: 12px 24px;
+    font-size: 15px;
+}
+
+.chart-empty {
+    margin: 0;
+    padding: 40px 0;
+    text-align: center;
+    color: #86868b;
+    font-size: 15px;
+}
+
+.chart-back {
+    margin-top: 24px;
+}
+
+@media (max-width: 720px) {
+    .popular-entry {
+        margin-top: 34px;
+        padding: 24px 22px;
+        border-radius: 26px;
+    }
+    .popular-entry h2 {
+        font-size: 24px;
+    }
+    .popular-entry p {
+        font-size: 14.5px;
+    }
+    .popular-entry-icon {
+        width: 44px;
+        height: 44px;
+    }
+    .chart-container {
+        margin-top: 32px;
+        padding: 0 16px;
+    }
+    .chart-hero {
+        padding: 30px 24px;
+        border-radius: 26px;
+        margin-bottom: 28px;
+    }
+    .chart-hero h1 {
+        font-size: 32px;
+    }
+    .chart-hero p {
+        font-size: 15.5px;
+    }
+    .chart-row {
+        gap: 10px;
+        padding: 16px 0;
+    }
+    .chart-rank {
+        width: 28px;
+        font-size: 24px;
+    }
+    .chart-link {
+        gap: 12px;
+    }
+    .chart-row .app-icon-wrapper {
+        width: 52px;
+        height: 52px;
+    }
+    .chart-info h3 {
+        font-size: 16.5px;
+    }
+    .chart-info p {
+        font-size: 13px;
+    }
+    .chart-bar {
+        display: none;
+    }
+    .chart-stats strong {
+        font-size: 18px;
+    }
+    .chart-row .app-btn {
+        padding: 9px 14px;
+        font-size: 13px;
+    }
+}
+
+@media (max-width: 420px) {
+    .chart-rank {
+        width: 22px;
+        font-size: 20px;
+    }
+    .chart-stats span {
+        font-size: 10.5px;
+    }
+    .chart-stats strong {
+        font-size: 16px;
+    }
+    .chart-row .app-btn {
+        padding: 8px 12px;
+        font-size: 12.5px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chart-row,
+    .chart-bar span {
+        animation-delay: 0s !important;
+    }
+}
+
+.reduce-motion .chart-row,
+.reduce-motion .chart-bar span {
+    animation-delay: 0s !important;
+}
+
+/* 浏览器支持 View Transitions 时，卡片 → 排行榜头部的共享元素过渡再柔一点 */
+::view-transition-group(popular-card) {
+    animation-duration: 0.45s;
+    animation-timing-function: var(--ease-out);
 }
