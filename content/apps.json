@@ -5,8 +5,8 @@
       "name": "IYM Autoclicker",
       "tagline": "Lightweight automation tool for macOS",
       "category": "Automation",
-      "version": "1.0",
-      "size": "4.4 MB",
+      "version": "2.1.2",
+      "size": "10.9 MB",
       "min_macos": "",
       "updated": "2026-12-29",
       "icon": "IYM-AutoClicker.png",
@@ -14,7 +14,7 @@
       "file": "IYM-AutoClicker.zip",
       "changelog": [
         {
-          "version": "1.0",
+          "version": "2.1.2",
           "date": "2026-12-29",
           "notes": "- First public release on MQA MacLite\n- Lightweight native macOS tool for automated clicking and text input\n- Two clean interface styles to choose from"
         }
