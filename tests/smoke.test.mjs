@@ -18,6 +18,7 @@ const pages = [
 	["popular.html", ["MQA-MacLite", "chart-list", "chart-periods"]],
 	["contact.html", ["MQA-MacLite", "contact-form", "home-stats"]],
 	["account.html", ["MQA-MacLite", "auth-view", "forgot-view"]],
+	["submit.html", ["MQA-MacLite", "submit-auth", "submission-form", "my-submissions"]],
 	["privacy.html", ["MQA-MacLite", "legal-container"]],
 	["terms.html", ["MQA-MacLite", "legal-container"]],
 	["admin.html", ["MQA-MacLite", "login-view", "dashboard-view", "broadcast-form"]],

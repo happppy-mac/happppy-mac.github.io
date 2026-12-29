@@ -1114,7 +1114,10 @@ async function githubStart(request: Request): Promise<Response> {
 			isOriginAllowed(parsed.origin) &&
 			(parsed.protocol === "https:" || env.LOCAL_DEV === "true")
 		) {
-			returnTo = `${parsed.origin}/account.html`;
+			// Only the account page is a valid OAuth return target; keep its query
+			// string (e.g. ?next=submit.html) so we can redirect after sign-in.
+			const query = parsed.pathname === "/account.html" ? parsed.search : "";
+			returnTo = `${parsed.origin}/account.html${query}`;
 		}
 	} catch {
 		// Keep the default return URL.

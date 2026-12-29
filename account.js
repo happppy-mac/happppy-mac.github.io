@@ -61,34 +61,6 @@
     const saveNameBtn = nameForm ? nameForm.querySelector('.form-submit') : null;
     let savedName = '';
 
-    // 提交软件
-    const submissionForm = document.getElementById('submission-form');
-    const submissionStatus = document.getElementById('submission-status');
-    const mySubmissions = document.getElementById('my-submissions');
-    const subName = document.getElementById('sub-name');
-    const subTagline = document.getElementById('sub-tagline');
-    const subCategory = document.getElementById('sub-category');
-    const subVersion = document.getElementById('sub-version');
-    const subMinMacos = document.getElementById('sub-minmacos');
-    const subDescription = document.getElementById('sub-description');
-    const subIcon = document.getElementById('sub-icon');
-    const subIconDrop = document.getElementById('sub-icon-drop');
-    const subIconPreview = document.getElementById('sub-icon-preview');
-    const subShots = document.getElementById('sub-screenshots');
-    const subShotsDrop = document.getElementById('sub-shots-drop');
-    const subShotsPreview = document.getElementById('sub-shots-preview');
-    const subPackage = document.getElementById('sub-package');
-    const subPackageDrop = document.getElementById('sub-package-drop');
-    const subPackageName = document.getElementById('sub-package-name');
-    const subDownloadUrl = document.getElementById('sub-download-url');
-    const subEditing = document.getElementById('sub-editing');
-    const subKeepFiles = document.getElementById('sub-keep-files');
-    const subSubmit = document.getElementById('sub-submit');
-    const subCancelEdit = document.getElementById('sub-cancel-edit');
-    let editingId = null;
-    let submissionsCache = [];
-    let iconPreviewUrl = '';
-    let shotPreviewUrls = [];
 
     function formatDate(value) {
         const date = new Date(value);
@@ -140,10 +112,27 @@
         }
     }
 
+    let nextUrl = '';
+    try {
+        const nextRaw = new URLSearchParams(window.location.search).get('next') || '';
+        if (nextRaw) {
+            const target = new URL(nextRaw, window.location.href);
+            const file = target.pathname.split('/').pop();
+            if (target.origin === window.location.origin && /^[a-z0-9-]+\.html$/i.test(file) && file !== 'account.html') {
+                nextUrl = target.href;
+            }
+        }
+    } catch (e) { nextUrl = ''; }
+
     function showProfile(user) {
+        if (nextUrl) {
+            const target = nextUrl;
+            nextUrl = '';
+            window.location.href = target;
+            return;
+        }
         const hashPane = (window.location.hash || '').replace(/^#/, '');
         if (SETTINGS_PANE_NAMES.indexOf(hashPane) !== -1) selectSettingsPane(hashPane, false);
-        if (submissionForm && MQA.currentUser()) loadSubmissions();
         const initial = String(user.name || user.email || '?').trim().charAt(0).toUpperCase();
         profileAvatar.textContent = initial || '?';
         profileName.textContent = user.name || '';
@@ -241,16 +230,13 @@
         logoutBtn.disabled = true;
         MQA.logout().then(function () {
             logoutBtn.disabled = false;
-            resetSubmissionForm();
-            submissionsCache = [];
-            if (mySubmissions) mySubmissions.innerHTML = '';
             switchTab('login');
             showAuth();
         });
     });
 
     // ---------- 设置分页切换（记住当前分页，刷新或切换语言后仍停留在这一页） ----------
-    const SETTINGS_PANE_NAMES = ['profile', 'preferences', 'submissions', 'password', 'danger'];
+    const SETTINGS_PANE_NAMES = ['profile', 'preferences', 'password', 'danger'];
 
     function selectSettingsPane(target, updateHash) {
         if (SETTINGS_PANE_NAMES.indexOf(target) === -1) target = 'profile';
@@ -581,363 +567,13 @@
         return t('acct.github.error.generic');
     }
 
-    // ---------- 用户中心：提交软件 ----------
-    const MAX_ICON = 1.5 * 1024 * 1024;
-    const MAX_SHOT = 4 * 1024 * 1024;
-    const MAX_PACKAGE = 24 * 1024 * 1024;
-    const IMAGE_TYPE = /^image\/(png|jpeg|webp)$/;
-
-    function categoryLabel(cat) {
-        const key = 'acct.cat.' + cat;
-        const label = t(key);
-        return label === key ? String(cat || '') : label;
-    }
-
-    function formatFileSize(bytes) {
-        if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
-        if (bytes >= 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
-        return bytes + ' B';
-    }
-
-    function clearIconPreviewUrl() {
-        if (iconPreviewUrl) {
-            try { URL.revokeObjectURL(iconPreviewUrl); } catch (e) {}
-            iconPreviewUrl = '';
-        }
-    }
-
-    function clearShotPreviewUrls() {
-        shotPreviewUrls.forEach(function (url) {
-            try { URL.revokeObjectURL(url); } catch (e) {}
-        });
-        shotPreviewUrls = [];
-    }
-
-    function clearPreviewUrls() {
-        clearIconPreviewUrl();
-        clearShotPreviewUrls();
-    }
-
-    function refreshIconPreview() {
-        if (!subIconPreview) return;
-        clearIconPreviewUrl();
-        const file = subIcon && subIcon.files && subIcon.files[0];
-        if (file) {
-            iconPreviewUrl = URL.createObjectURL(file);
-            subIconPreview.src = iconPreviewUrl;
-            subIconPreview.hidden = false;
-        } else {
-            subIconPreview.hidden = true;
-            subIconPreview.removeAttribute('src');
-        }
-    }
-
-    function refreshShotsPreview() {
-        if (!subShotsPreview) return;
-        clearShotPreviewUrls();
-        const files = subShots && subShots.files ? Array.prototype.slice.call(subShots.files, 0, 5) : [];
-        subShotsPreview.innerHTML = '';
-        if (!files.length) {
-            subShotsPreview.hidden = true;
-            return;
-        }
-        files.forEach(function (file) {
-            const img = document.createElement('img');
-            shotPreviewUrls.push(URL.createObjectURL(file));
-            img.src = shotPreviewUrls[shotPreviewUrls.length - 1];
-            img.alt = file.name || '';
-            img.loading = 'lazy';
-            subShotsPreview.appendChild(img);
-        });
-        subShotsPreview.hidden = false;
-    }
-
-    function refreshPackageLabel() {
-        if (!subPackageName) return;
-        const file = subPackage && subPackage.files && subPackage.files[0];
-        subPackageName.textContent = file
-            ? file.name + ' · ' + formatFileSize(file.size)
-            : t('acct.sub.package.drop');
-    }
-
-    function resetSubmissionForm() {
-        editingId = null;
-        if (submissionForm) submissionForm.reset();
-        clearPreviewUrls();
-        refreshIconPreview();
-        refreshShotsPreview();
-        refreshPackageLabel();
-        if (subEditing) subEditing.hidden = true;
-        if (subKeepFiles) subKeepFiles.hidden = true;
-        if (subCancelEdit) subCancelEdit.hidden = true;
-        if (subSubmit) subSubmit.textContent = t('acct.sub.submit');
-    }
-
-    function startEdit(sub) {
-        if (!submissionForm || !sub) return;
-        editingId = sub.id;
-        submissionForm.reset();
-        clearPreviewUrls();
-        subName.value = sub.name || '';
-        subTagline.value = sub.tagline || '';
-        subCategory.value = sub.category || 'Utilities';
-        subVersion.value = sub.version || '';
-        subMinMacos.value = sub.minMacos || '';
-        subDescription.value = sub.description || '';
-        subDownloadUrl.value = sub.downloadUrl || '';
-        refreshIconPreview();
-        refreshShotsPreview();
-        refreshPackageLabel();
-        if (subEditing) {
-            subEditing.textContent = t('acct.sub.editing', { name: sub.name || '' });
-            subEditing.hidden = false;
-        }
-        if (subKeepFiles) subKeepFiles.hidden = false;
-        if (subCancelEdit) subCancelEdit.hidden = false;
-        if (subSubmit) subSubmit.textContent = t('acct.sub.update');
-        setStatus(submissionStatus, '', '');
-        selectSettingsPane('submissions', true);
-        if (subName && subName.scrollIntoView) subName.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        subName.focus();
-    }
-
-    function describeVerdict(sub) {
-        const decision = sub.aiDecision;
-        if (!decision) return '';
-        const key = 'acct.sub.ai.' + decision;
-        const known = ['approve', 'review', 'reject'].indexOf(decision) !== -1;
-        const label = known ? t(key) : decision;
-        const parts = [t('acct.sub.ai.label'), label];
-        if (sub.aiScore != null) parts.push(sub.aiScore + '/100');
-        let text = parts.join(' · ');
-        if (sub.aiReason) text += ' — ' + sub.aiReason;
-        return text;
-    }
-
-    function renderSubmissions() {
-        if (!mySubmissions) return;
-        if (!submissionsCache.length) {
-            mySubmissions.innerHTML = '<p class="admin-empty">' + MQA.escapeHtml(t('acct.sub.mine.empty')) + '</p>';
-            return;
-        }
-        mySubmissions.innerHTML = submissionsCache.map(function (sub) {
-            const status = sub.status || 'pending';
-            const initial = String(sub.name || '?').trim().charAt(0).toUpperCase() || '?';
-            const icon = sub.icon
-                ? '<img class="submission-icon" src="' + MQA.escapeHtml(sub.icon) + '" alt="" loading="lazy">'
-                : '<span class="submission-icon submission-icon-placeholder">' + MQA.escapeHtml(initial) + '</span>';
-            const metaParts = [];
-            if (sub.version) metaParts.push('v' + sub.version);
-            if (sub.category) metaParts.push(categoryLabel(sub.category));
-            if (sub.size) metaParts.push(sub.size);
-            metaParts.push(t('acct.sub.date', { date: formatDate(sub.createdAt) }));
-            const verdict = describeVerdict(sub);
-            const ai = verdict
-                ? '<p class="submission-ai is-' + MQA.escapeHtml(sub.aiDecision || '') + '">' + MQA.escapeHtml(verdict) + '</p>'
-                : '';
-            const note = sub.adminNote
-                ? '<p class="submission-note"><strong>' + MQA.escapeHtml(t('acct.sub.note.label')) + ':</strong> ' + MQA.escapeHtml(sub.adminNote) + '</p>'
-                : '';
-            const actions = [];
-            if (status === 'approved') {
-                actions.push('<a class="settings-secondary-btn submission-action" href="app.html?slug=' + encodeURIComponent(sub.slug) + '">' + MQA.escapeHtml(t('acct.sub.view')) + '</a>');
-                actions.push('<span class="submission-locked">' + MQA.escapeHtml(t('acct.sub.locked')) + '</span>');
-            } else {
-                actions.push('<button type="button" class="settings-secondary-btn submission-action" data-sub-edit="' + MQA.escapeHtml(sub.id) + '">' + MQA.escapeHtml(t('acct.sub.edit')) + '</button>');
-                actions.push('<button type="button" class="settings-secondary-btn submission-action submission-delete" data-sub-delete="' + MQA.escapeHtml(sub.id) + '">' + MQA.escapeHtml(t('acct.sub.delete')) + '</button>');
-            }
-            return '<article class="submission-row is-' + MQA.escapeHtml(status) + '">' +
-                '<div class="submission-row-head">' + icon +
-                    '<div class="submission-row-main">' +
-                        '<p class="submission-name">' + MQA.escapeHtml(sub.name) +
-                            ' <span class="sub-status is-' + MQA.escapeHtml(status) + '">' + MQA.escapeHtml(t('acct.sub.status.' + status)) + '</span>' +
-                        '</p>' +
-                        '<p class="submission-meta">' + MQA.escapeHtml(metaParts.join(' · ')) + '</p>' +
-                    '</div>' +
-                '</div>' +
-                '<p class="submission-tagline">' + MQA.escapeHtml(sub.tagline) + '</p>' +
-                ai + note +
-                '<div class="submission-actions">' + actions.join('') + '</div>' +
-            '</article>';
-        }).join('');
-    }
-
-    function loadSubmissions() {
-        if (!mySubmissions || !MQA.getMySubmissions) return;
-        if (!MQA.apiEnabled() || !MQA.currentUser()) {
-            submissionsCache = [];
-            renderSubmissions();
-            return;
-        }
-        if (!submissionsCache.length) {
-            mySubmissions.innerHTML = '<p class="admin-empty">' + MQA.escapeHtml(t('acct.sub.mine.loading')) + '</p>';
-        }
-        MQA.getMySubmissions().then(function (data) {
-            submissionsCache = Array.isArray(data.submissions) ? data.submissions : [];
-            renderSubmissions();
-        }).catch(function (error) {
-            mySubmissions.innerHTML = '<p class="admin-empty">' + MQA.escapeHtml(MQA.errorMessage(error)) + '</p>';
-        });
-    }
-
-    function bindDrop(dropEl, inputEl, onChange) {
-        if (!dropEl || !inputEl) return;
-        dropEl.addEventListener('click', function () { inputEl.click(); });
-        dropEl.addEventListener('keydown', function (event) {
-            if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                inputEl.click();
-            }
-        });
-        ['dragenter', 'dragover'].forEach(function (name) {
-            dropEl.addEventListener(name, function (event) {
-                event.preventDefault();
-                dropEl.classList.add('is-drag');
-            });
-        });
-        ['dragleave', 'drop'].forEach(function (name) {
-            dropEl.addEventListener(name, function (event) {
-                event.preventDefault();
-                dropEl.classList.remove('is-drag');
-            });
-        });
-        dropEl.addEventListener('drop', function (event) {
-            const files = event.dataTransfer && event.dataTransfer.files;
-            if (!files || !files.length) return;
-            try {
-                inputEl.files = files;
-            } catch (e) {
-                return;
-            }
-            onChange();
-        });
-        inputEl.addEventListener('change', onChange);
-    }
-
-    if (submissionForm) {
-        bindDrop(subIconDrop, subIcon, refreshIconPreview);
-        bindDrop(subShotsDrop, subShots, function () {
-            refreshShotsPreview();
-            if (subShots.files && subShots.files.length > 5) {
-                setStatus(submissionStatus, t('acct.sub.too.many.shots'), 'error');
-            }
-        });
-        bindDrop(subPackageDrop, subPackage, refreshPackageLabel);
-
-        if (subCancelEdit) {
-            subCancelEdit.addEventListener('click', function () {
-                resetSubmissionForm();
-                setStatus(submissionStatus, '', '');
-            });
-        }
-
-        submissionForm.addEventListener('submit', function (event) {
-            event.preventDefault();
-            if (!submissionForm.checkValidity()) {
-                submissionForm.reportValidity();
-                return;
-            }
-            const name = subName.value.trim();
-            const tagline = subTagline.value.trim();
-            const description = subDescription.value.trim();
-            const downloadUrl = subDownloadUrl.value.trim();
-            const icon = subIcon && subIcon.files ? subIcon.files[0] : null;
-            const shots = subShots && subShots.files ? Array.prototype.slice.call(subShots.files) : [];
-            const pkg = subPackage && subPackage.files ? subPackage.files[0] : null;
-
-            if (name.length < 2) {
-                setStatus(submissionStatus, t('acct.sub.name') + '…', 'error');
-                subName.focus();
-                return;
-            }
-            if (tagline.length < 4) {
-                setStatus(submissionStatus, t('acct.sub.tagline') + '…', 'error');
-                subTagline.focus();
-                return;
-            }
-            if (description.length < 20) {
-                setStatus(submissionStatus, t('acct.sub.description') + '… (20+)', 'error');
-                subDescription.focus();
-                return;
-            }
-            if (icon) {
-                if (icon.size > MAX_ICON) { setStatus(submissionStatus, t('acct.sub.icon.big'), 'error'); return; }
-                if (icon.type && !IMAGE_TYPE.test(icon.type)) { setStatus(submissionStatus, t('acct.sub.img.type'), 'error'); return; }
-            }
-            if (shots.length > 5) { setStatus(submissionStatus, t('acct.sub.too.many.shots'), 'error'); return; }
-            for (let i = 0; i < shots.length; i += 1) {
-                if (shots[i].size > MAX_SHOT) { setStatus(submissionStatus, t('acct.sub.shot.big'), 'error'); return; }
-                if (shots[i].type && !IMAGE_TYPE.test(shots[i].type)) { setStatus(submissionStatus, t('acct.sub.img.type'), 'error'); return; }
-            }
-            if (pkg) {
-                if (pkg.size > MAX_PACKAGE) { setStatus(submissionStatus, t('acct.sub.pkg.big'), 'error'); return; }
-                if (!/\.(zip|dmg|pkg)$/i.test(pkg.name || '')) { setStatus(submissionStatus, t('acct.sub.pkg.type'), 'error'); return; }
-            }
-            const editingRow = editingId ? submissionsCache.filter(function (item) { return item.id === editingId; })[0] : null;
-            const hasExistingFile = editingRow && (editingRow.file || editingRow.downloadUrl);
-            if (!pkg && !downloadUrl && !hasExistingFile) {
-                setStatus(submissionStatus, t('acct.sub.required.files'), 'error');
-                return;
-            }
-
-            const fd = new FormData();
-            fd.append('name', name);
-            fd.append('tagline', tagline);
-            fd.append('category', subCategory.value || 'Utilities');
-            fd.append('version', subVersion.value.trim());
-            fd.append('min_macos', subMinMacos.value.trim());
-            fd.append('description', description);
-            fd.append('download_url', downloadUrl);
-            if (icon) fd.append('icon', icon);
-            shots.forEach(function (shot) { fd.append('screenshots', shot); });
-            if (pkg) fd.append('package', pkg);
-
-            const wasEditing = !!editingId;
-            if (subSubmit) subSubmit.disabled = true;
-            setStatus(submissionStatus, t('acct.sub.sending'), '');
-            MQA.submitApp(fd, editingId).then(function (data) {
-                const sub = data && data.submission ? data.submission : null;
-                resetSubmissionForm();
-                let message = wasEditing ? t('acct.sub.updated') : t('acct.sub.submitted');
-                if (sub && sub.status === 'approved') message = t('acct.sub.approved.live');
-                setStatus(submissionStatus, message, 'success');
-                loadSubmissions();
-            }).catch(function (error) {
-                setStatus(submissionStatus, MQA.errorMessage(error), 'error');
-            }).then(function () {
-                if (subSubmit) subSubmit.disabled = false;
-            });
-        });
-
-        if (mySubmissions) {
-            mySubmissions.addEventListener('click', function (event) {
-                const target = event.target && event.target.closest ? event.target : null;
-                if (!target) return;
-                const editBtn = target.closest('[data-sub-edit]');
-                if (editBtn) {
-                    const id = Number(editBtn.getAttribute('data-sub-edit'));
-                    const row = submissionsCache.filter(function (item) { return item.id === id; })[0];
-                    if (row) startEdit(row);
-                    return;
-                }
-                const delBtn = target.closest('[data-sub-delete]');
-                if (delBtn) {
-                    if (!window.confirm(t('acct.sub.delete.confirm'))) return;
-                    const id = Number(delBtn.getAttribute('data-sub-delete'));
-                    delBtn.disabled = true;
-                    MQA.deleteSubmission(id).then(function () {
-                        if (editingId === id) resetSubmissionForm();
-                        loadSubmissions();
-                    }).catch(function (error) {
-                        delBtn.disabled = false;
-                        setStatus(submissionStatus, MQA.errorMessage(error), 'error');
-                    });
-                }
-            });
-        }
-    }
-
     // 启动：处理 URL 里的特殊参数，再看本地有没有登录态
+    function initialTab() {
+        try {
+            return new URLSearchParams(window.location.search).get('tab') === 'register' ? 'register' : 'login';
+        } catch (e) { return 'login'; }
+    }
+
     function restoreSession() {
         const cached = MQA.currentUser();
         if (cached) {
@@ -946,12 +582,12 @@
                 if (user) {
                     showProfile(user);
                 } else {
-                    switchTab('login');
+                    switchTab(initialTab());
                     showAuth();
                 }
             });
         } else {
-            switchTab('login');
+            switchTab(initialTab());
             showAuth();
         }
     }
@@ -984,7 +620,7 @@
 
         if (oauthError) {
             try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
-            switchTab('login');
+            switchTab(initialTab());
             showAuth();
             setStatus(loginStatus, githubErrorMessage(oauthError), 'error');
             return;

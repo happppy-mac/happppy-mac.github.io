@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="title.submit">Submit · MQA MacLite</title>
+
+    <meta name="description" content="Submit your macOS app to MQA MacLite. Upload an icon, screenshots and package — our AI pre-reviews it and approved apps go live automatically.">
+    <meta name="theme-color" content="#0071e3">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#05070d">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="MQA MacLite">
+    <meta property="og:title" content="Submit · MQA MacLite">
+    <meta property="og:description" content="Submit your macOS app to MQA MacLite. Upload an icon, screenshots and package — our AI pre-reviews it and approved apps go live automatically.">
+    <meta property="og:image" content="https://happppy-mac.github.io/IYM-AutoClicker.png">
+    <meta property="og:url" content="https://happppy-mac.github.io/submit.html">
+    <meta name="twitter:card" content="summary">
+    <link rel="canonical" href="https://happppy-mac.github.io/submit.html">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+
+    <!-- 网页图标 -->
+    <link rel="icon" type="image/png" href="IYM-AutoClicker.png">
+
+    <!-- Inter 字体：已自托管在 fonts/ 目录，由 style.css 里的 @font-face 引入 -->
+
+    <!-- 引入 CSS -->
+    <link rel="stylesheet" href="style.css?v=37">
+</head>
+<body>
+
+    <!-- 动态背景 -->
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+    <div class="bg-triangle-left"></div>
+    <div class="bg-triangle-right"></div>
+    <div class="mouse-glow"></div>
+
+    <!-- 顶部导航栏 -->
+    <header class="navbar">
+        <div class="logo">MQA-MacLite</div>
+        <nav class="menu">
+            <a href="index.html" data-i18n="nav.home">Home</a>
+            <a href="software.html" data-i18n="nav.software">Software</a>
+            <a href="submit.html" class="active" data-i18n="nav.submit">Submit</a>
+            <a href="contact.html" data-i18n="nav.contact">Contact</a>
+        </nav>
+        <a href="account.html" class="account-entry" id="account-entry">
+            <span class="account-entry-avatar" id="account-entry-avatar" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6"/></svg>
+            </span>
+            <span class="account-entry-label" id="account-entry-label" data-i18n="nav.signin">Sign in</span>
+        </a>
+    </header>
+
+    <main class="submit-container">
+
+        <!-- 未登录：提示登录 -->
+        <section id="submit-auth" class="account-card submit-auth-card" hidden>
+            <span class="contact-eyebrow" data-i18n="submit.eyebrow">SUBMIT</span>
+            <h1 class="account-title" data-i18n="submit.auth.title">Sign in to submit your app.</h1>
+            <p class="account-subtitle" data-i18n="submit.auth.text">Use your MQA MacLite account to submit an app and track its review status.</p>
+            <div class="submit-auth-actions">
+                <a class="btn-primary account-btn" href="account.html?next=submit.html" data-i18n="submit.auth.signin">Sign in</a>
+                <a class="account-btn-ghost" href="account.html?next=submit.html&amp;tab=register" data-i18n="submit.auth.register">Create account</a>
+            </div>
+        </section>
+
+        <!-- 已登录：提交表单 + 我的提交 -->
+        <section id="submit-app" class="submit-app" hidden>
+            <header class="submit-header">
+                <span class="contact-eyebrow" data-i18n="submit.eyebrow">SUBMIT</span>
+                <h1 class="account-title" data-i18n="submit.heading">Submit your app.</h1>
+                <p class="account-subtitle" data-i18n="acct.sub.note">Upload your macOS app and our AI assistant reviews it first. Approved apps appear on the site automatically.</p>
+            </header>
+
+            <ol class="submit-steps">
+                <li class="submit-step">
+                    <span class="submit-step-num" aria-hidden="true">1</span>
+                    <div>
+                        <p class="submit-step-title" data-i18n="submit.step1.t">Fill in the details</p>
+                        <p class="submit-step-desc" data-i18n="submit.step1.d">Name, description, icon, screenshots and a package or download link.</p>
+                    </div>
+                </li>
+                <li class="submit-step">
+                    <span class="submit-step-num" aria-hidden="true">2</span>
+                    <div>
+                        <p class="submit-step-title" data-i18n="submit.step2.t">AI pre-review</p>
+                        <p class="submit-step-desc" data-i18n="submit.step2.d">Clear, legitimate apps are approved automatically in seconds.</p>
+                    </div>
+                </li>
+                <li class="submit-step">
+                    <span class="submit-step-num" aria-hidden="true">3</span>
+                    <div>
+                        <p class="submit-step-title" data-i18n="submit.step3.t">Go live</p>
+                        <p class="submit-step-desc" data-i18n="submit.step3.d">Approved apps appear on the site, charts and download stats.</p>
+                    </div>
+                </li>
+            </ol>
+
+            <div class="submit-card">
+                <p class="submission-editing" id="sub-editing" hidden></p>
+                    <form id="submission-form" class="settings-block submission-form" novalidate>
+                        <div class="form-grid">
+                            <div class="form-field">
+                                <label for="sub-name" data-i18n="acct.sub.name">App name</label>
+                                <input id="sub-name" name="name" type="text" required maxlength="60" placeholder="e.g. Focus Notes" data-i18n-placeholder="acct.sub.name.ph">
+                            </div>
+                            <div class="form-field">
+                                <label for="sub-category" data-i18n="acct.sub.category">Category</label>
+                                <select id="sub-category" name="category">
+                                <option value="Productivity" data-i18n="acct.cat.Productivity">Productivity</option>
+                                <option value="Utilities" data-i18n="acct.cat.Utilities">Utilities</option>
+                                <option value="Developer" data-i18n="acct.cat.Developer">Developer</option>
+                                <option value="Design" data-i18n="acct.cat.Design">Design</option>
+                                <option value="Media" data-i18n="acct.cat.Media">Media</option>
+                                <option value="Menu Bar" data-i18n="acct.cat.Menu Bar">Menu Bar</option>
+                                <option value="Games" data-i18n="acct.cat.Games">Games</option>
+                                <option value="Other" data-i18n="acct.cat.Other">Other</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-field">
+                            <label for="sub-tagline" data-i18n="acct.sub.tagline">Tagline</label>
+                            <input id="sub-tagline" name="tagline" type="text" required maxlength="120" placeholder="What does it do? Keep it short." data-i18n-placeholder="acct.sub.tagline.ph">
+                        </div>
+                        <div class="form-grid form-grid-2">
+                            <div class="form-field">
+                                <label for="sub-version" data-i18n="acct.sub.version">Version</label>
+                                <input id="sub-version" name="version" type="text" maxlength="20" placeholder="1.0.0" data-i18n-placeholder="acct.sub.version.ph">
+                            </div>
+                            <div class="form-field">
+                                <label for="sub-minmacos" data-i18n="acct.sub.minmacos">Minimum macOS</label>
+                                <input id="sub-minmacos" name="min_macos" type="text" maxlength="40" placeholder="macOS 13+" data-i18n-placeholder="acct.sub.minmacos.ph">
+                            </div>
+                        </div>
+                        <div class="form-field">
+                            <label for="sub-description" data-i18n="acct.sub.description">Description</label>
+                            <textarea id="sub-description" name="description" rows="6" required maxlength="5000" placeholder="What makes it useful? Markdown is supported (at least 20 characters)." data-i18n-placeholder="acct.sub.description.ph"></textarea>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="sub-icon" data-i18n="acct.sub.icon">Icon</label>
+                            <input type="file" id="sub-icon" name="icon" accept="image/png,image/jpeg,image/webp" class="visually-hidden-file">
+                            <div class="upload-drop upload-drop-icon" id="sub-icon-drop" role="button" tabindex="0">
+                                <img id="sub-icon-preview" class="upload-icon-preview" alt="" hidden>
+                                <span class="upload-drop-text" data-i18n="acct.sub.icon.drop">Drop the icon here or click to choose</span>
+                                <span class="upload-drop-hint" data-i18n="acct.sub.icon.hint">PNG, JPEG or WebP · up to 1.5 MB</span>
+                            </div>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="sub-screenshots" data-i18n="acct.sub.screenshots">Screenshots</label>
+                            <input type="file" id="sub-screenshots" name="screenshots" accept="image/png,image/jpeg,image/webp" multiple class="visually-hidden-file">
+                            <div class="upload-drop" id="sub-shots-drop" role="button" tabindex="0">
+                                <span class="upload-drop-text" data-i18n="acct.sub.shots.drop">Drop screenshots here or click to choose</span>
+                                <span class="upload-drop-hint" data-i18n="acct.sub.shots.hint">Up to 5 images · 4 MB each</span>
+                            </div>
+                            <div class="sub-shots-preview" id="sub-shots-preview" hidden></div>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="sub-package" data-i18n="acct.sub.package">App package</label>
+                            <input type="file" id="sub-package" name="package" accept=".zip,.dmg,.pkg" class="visually-hidden-file">
+                            <div class="upload-drop upload-drop-package" id="sub-package-drop" role="button" tabindex="0">
+                                <span class="upload-drop-text" id="sub-package-name" data-i18n="acct.sub.package.drop">Drop the package here or click to choose</span>
+                                <span class="upload-drop-hint" data-i18n="acct.sub.package.hint">ZIP, DMG or PKG · up to 24 MB</span>
+                            </div>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="sub-download-url"><span data-i18n="acct.sub.download">Or a download link</span> <span class="form-optional" data-i18n="acct.sub.optional">optional</span></label>
+                            <input id="sub-download-url" name="download_url" type="url" maxlength="500" placeholder="https://…" data-i18n-placeholder="acct.sub.download.ph">
+                        </div>
+
+                        <p class="settings-note settings-note-tight" id="sub-keep-files" hidden data-i18n="acct.sub.keep.files">Leave a file empty to keep the current one when updating.</p>
+
+                        <div class="settings-row">
+                            <button type="submit" class="form-submit settings-submit" id="sub-submit" data-i18n="acct.sub.submit">Submit for review</button>
+                            <button type="button" class="settings-secondary-btn" id="sub-cancel-edit" hidden data-i18n="acct.sub.cancel">Cancel edit</button>
+                            <p class="form-status" id="submission-status" role="status" aria-live="polite"></p>
+                        </div>
+                    </form>
+            </div>
+
+<div class="submission-mine">
+                        <h2 class="settings-subheading submit-mine-title" data-i18n="acct.sub.mine.title">My submissions</h2>
+                        <div class="submission-list" id="my-submissions">
+                            <p class="admin-empty" data-i18n="acct.sub.mine.loading">Loading…</p>
+                        </div>
+                    </div>
+        </section>
+
+    </main>
+
+    <!-- 引入 JS -->
+    <script src="script.js?v=2"></script>
+    <script src="site-content.js?v=4"></script>
+    <script src="i18n.js?v=10"></script>
+    <script src="submit.js?v=1"></script>
+</body>
+</html>

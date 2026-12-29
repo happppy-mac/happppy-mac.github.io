@@ -25,7 +25,7 @@
     <!-- Inter 字体：已自托管在 fonts/ 目录，由 style.css 里的 @font-face 引入 -->
 
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=36">
+    <link rel="stylesheet" href="style.css?v=37">
 </head>
 <body>
 
@@ -42,7 +42,7 @@
         <nav class="menu">
             <a href="index.html" data-i18n="nav.home">Home</a>
             <a href="software.html" data-i18n="nav.software">Software</a>
-            <a href="account.html#submissions" data-i18n="nav.submit">Submit</a>
+            <a href="submit.html" data-i18n="nav.submit">Submit</a>
             <a href="contact.html" data-i18n="nav.contact">Contact</a>
         </nav>
         <a href="account.html" class="account-entry" id="account-entry">
@@ -75,10 +75,6 @@
                     <button type="button" role="tab" data-settings-tab="preferences" aria-selected="false">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="17" r="2"/></svg>
                         <span data-i18n="acct.nav.preferences">Preferences</span>
-                    </button>
-                    <button type="button" role="tab" data-settings-tab="submissions" aria-selected="false">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
-                        <span data-i18n="acct.nav.submit">Submit app</span>
                     </button>
                     <button type="button" role="tab" data-settings-tab="password" aria-selected="false">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
@@ -180,102 +176,6 @@
                             </span>
                             <input type="checkbox" class="pref-switch" data-pref="reduceMotion">
                         </label>
-                    </div>
-                </div>
-
-                <!-- 提交软件 -->
-                <div class="settings-pane" data-settings-pane="submissions" role="tabpanel" hidden>
-                    <h2 class="settings-heading" data-i18n="acct.sub.heading">Submit an app</h2>
-                    <p class="settings-note" data-i18n="acct.sub.note">Upload your macOS app and our AI assistant reviews it first. Approved apps appear on the site automatically.</p>
-                    <p class="submission-editing" id="sub-editing" hidden></p>
-                    <form id="submission-form" class="settings-block submission-form" novalidate>
-                        <div class="form-grid">
-                            <div class="form-field">
-                                <label for="sub-name" data-i18n="acct.sub.name">App name</label>
-                                <input id="sub-name" name="name" type="text" required maxlength="60" placeholder="e.g. Focus Notes" data-i18n-placeholder="acct.sub.name.ph">
-                            </div>
-                            <div class="form-field">
-                                <label for="sub-category" data-i18n="acct.sub.category">Category</label>
-                                <select id="sub-category" name="category">
-                                <option value="Productivity" data-i18n="acct.cat.Productivity">Productivity</option>
-                                <option value="Utilities" data-i18n="acct.cat.Utilities">Utilities</option>
-                                <option value="Developer" data-i18n="acct.cat.Developer">Developer</option>
-                                <option value="Design" data-i18n="acct.cat.Design">Design</option>
-                                <option value="Media" data-i18n="acct.cat.Media">Media</option>
-                                <option value="Menu Bar" data-i18n="acct.cat.Menu Bar">Menu Bar</option>
-                                <option value="Games" data-i18n="acct.cat.Games">Games</option>
-                                <option value="Other" data-i18n="acct.cat.Other">Other</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="form-field">
-                            <label for="sub-tagline" data-i18n="acct.sub.tagline">Tagline</label>
-                            <input id="sub-tagline" name="tagline" type="text" required maxlength="120" placeholder="What does it do? Keep it short." data-i18n-placeholder="acct.sub.tagline.ph">
-                        </div>
-                        <div class="form-grid form-grid-2">
-                            <div class="form-field">
-                                <label for="sub-version" data-i18n="acct.sub.version">Version</label>
-                                <input id="sub-version" name="version" type="text" maxlength="20" placeholder="1.0.0" data-i18n-placeholder="acct.sub.version.ph">
-                            </div>
-                            <div class="form-field">
-                                <label for="sub-minmacos" data-i18n="acct.sub.minmacos">Minimum macOS</label>
-                                <input id="sub-minmacos" name="min_macos" type="text" maxlength="40" placeholder="macOS 13+" data-i18n-placeholder="acct.sub.minmacos.ph">
-                            </div>
-                        </div>
-                        <div class="form-field">
-                            <label for="sub-description" data-i18n="acct.sub.description">Description</label>
-                            <textarea id="sub-description" name="description" rows="6" required maxlength="5000" placeholder="What makes it useful? Markdown is supported (at least 20 characters)." data-i18n-placeholder="acct.sub.description.ph"></textarea>
-                        </div>
-
-                        <div class="form-field">
-                            <label for="sub-icon" data-i18n="acct.sub.icon">Icon</label>
-                            <input type="file" id="sub-icon" name="icon" accept="image/png,image/jpeg,image/webp" class="visually-hidden-file">
-                            <div class="upload-drop upload-drop-icon" id="sub-icon-drop" role="button" tabindex="0">
-                                <img id="sub-icon-preview" class="upload-icon-preview" alt="" hidden>
-                                <span class="upload-drop-text" data-i18n="acct.sub.icon.drop">Drop the icon here or click to choose</span>
-                                <span class="upload-drop-hint" data-i18n="acct.sub.icon.hint">PNG, JPEG or WebP · up to 1.5 MB</span>
-                            </div>
-                        </div>
-
-                        <div class="form-field">
-                            <label for="sub-screenshots" data-i18n="acct.sub.screenshots">Screenshots</label>
-                            <input type="file" id="sub-screenshots" name="screenshots" accept="image/png,image/jpeg,image/webp" multiple class="visually-hidden-file">
-                            <div class="upload-drop" id="sub-shots-drop" role="button" tabindex="0">
-                                <span class="upload-drop-text" data-i18n="acct.sub.shots.drop">Drop screenshots here or click to choose</span>
-                                <span class="upload-drop-hint" data-i18n="acct.sub.shots.hint">Up to 5 images · 4 MB each</span>
-                            </div>
-                            <div class="sub-shots-preview" id="sub-shots-preview" hidden></div>
-                        </div>
-
-                        <div class="form-field">
-                            <label for="sub-package" data-i18n="acct.sub.package">App package</label>
-                            <input type="file" id="sub-package" name="package" accept=".zip,.dmg,.pkg" class="visually-hidden-file">
-                            <div class="upload-drop upload-drop-package" id="sub-package-drop" role="button" tabindex="0">
-                                <span class="upload-drop-text" id="sub-package-name" data-i18n="acct.sub.package.drop">Drop the package here or click to choose</span>
-                                <span class="upload-drop-hint" data-i18n="acct.sub.package.hint">ZIP, DMG or PKG · up to 24 MB</span>
-                            </div>
-                        </div>
-
-                        <div class="form-field">
-                            <label for="sub-download-url"><span data-i18n="acct.sub.download">Or a download link</span> <span class="form-optional" data-i18n="acct.sub.optional">optional</span></label>
-                            <input id="sub-download-url" name="download_url" type="url" maxlength="500" placeholder="https://…" data-i18n-placeholder="acct.sub.download.ph">
-                        </div>
-
-                        <p class="settings-note settings-note-tight" id="sub-keep-files" hidden data-i18n="acct.sub.keep.files">Leave a file empty to keep the current one when updating.</p>
-
-                        <div class="settings-row">
-                            <button type="submit" class="form-submit settings-submit" id="sub-submit" data-i18n="acct.sub.submit">Submit for review</button>
-                            <button type="button" class="settings-secondary-btn" id="sub-cancel-edit" hidden data-i18n="acct.sub.cancel">Cancel edit</button>
-                            <p class="form-status" id="submission-status" role="status" aria-live="polite"></p>
-                        </div>
-                    </form>
-
-                    <div class="settings-divider"></div>
-                    <div class="submission-mine">
-                        <h3 class="settings-subheading" data-i18n="acct.sub.mine.title">My submissions</h3>
-                        <div class="submission-list" id="my-submissions">
-                            <p class="admin-empty" data-i18n="acct.sub.mine.loading">Loading…</p>
-                        </div>
                     </div>
                 </div>
 
@@ -483,7 +383,7 @@
     <!-- 引入 JS -->
     <script src="script.js?v=2"></script>
     <script src="site-content.js?v=4"></script>
-    <script src="i18n.js?v=9"></script>
-    <script src="account.js?v=11"></script>
+    <script src="i18n.js?v=10"></script>
+    <script src="account.js?v=12"></script>
 </body>
 </html>

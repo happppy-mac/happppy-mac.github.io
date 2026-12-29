@@ -589,6 +589,19 @@
     });
 
     Object.assign(DICT.en, {
+        'title.submit': 'Submit · MQA MacLite',
+        'submit.eyebrow': 'SUBMIT',
+        'submit.heading': 'Submit your app.',
+        'submit.auth.title': 'Sign in to submit your app.',
+        'submit.auth.text': 'Use your MQA MacLite account to submit an app and track its review status.',
+        'submit.auth.signin': 'Sign in',
+        'submit.auth.register': 'Create account',
+        'submit.step1.t': 'Fill in the details',
+        'submit.step1.d': 'Name, description, icon, screenshots and a package or download link.',
+        'submit.step2.t': 'AI pre-review',
+        'submit.step2.d': 'Clear, legitimate apps are approved automatically in seconds.',
+        'submit.step3.t': 'Go live',
+        'submit.step3.d': 'Approved apps appear on the site, charts and download stats.',
         'acct.nav.submit': 'Submit app',
         'acct.sub.heading': 'Submit an app',
         'acct.sub.note': 'Upload your macOS app and our AI assistant reviews it first. Approved apps appear on the site automatically.',
@@ -660,6 +673,19 @@
     });
 
     Object.assign(DICT.zh, {
+        'title.submit': '提交软件 · MQA MacLite',
+        'submit.eyebrow': '提交软件',
+        'submit.heading': '提交你的软件。',
+        'submit.auth.title': '登录后提交你的软件。',
+        'submit.auth.text': '使用你的 MQA MacLite 账号提交软件，方便随时查看审核进度和修改内容。',
+        'submit.auth.signin': '登录',
+        'submit.auth.register': '创建账号',
+        'submit.step1.t': '填写软件信息',
+        'submit.step1.d': '名称、介绍、图标、截图，以及安装包或下载链接。',
+        'submit.step2.t': 'AI 预审',
+        'submit.step2.d': '正常清晰的软件几秒内自动通过。',
+        'submit.step3.t': '自动上架',
+        'submit.step3.d': '通过的软件会自动出现在软件页、排行榜和下载统计里。',
         'acct.nav.submit': '提交软件',
         'acct.sub.heading': '提交软件',
         'acct.sub.note': '上传你的 macOS 软件，AI 助手会先帮你预审；通过后会自动上架到网站。',
