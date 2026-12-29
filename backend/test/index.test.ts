@@ -1,5 +1,6 @@
 import { SELF } from "cloudflare:test";
 import { expect, it } from "vite-plus/test";
+import { combineVerdict, heuristicScore, parseSizeBytes, parseVerdict } from "../src/ai.ts";
 
 const BASE = "https://example.com";
 const ADMIN_TOKEN = "test-admin-token";
@@ -1343,6 +1344,89 @@ it("lets users resubmit after rejection and delete their own pending submissions
 	).json()) as { submissions: { id: number }[] };
 	expect(mineAfter.submissions.some((item) => item.id === sub.id)).toBe(false);
 	expect(mineAfter.submissions.some((item) => item.id === secondSub.id)).toBe(false);
+});
+
+it("blends AI verdicts with lightweight and functional heuristics", () => {
+	expect(parseSizeBytes("10.9 MB")).toBe(Math.round(10.9 * 1024 * 1024));
+	expect(parseSizeBytes("512 KB")).toBe(512 * 1024);
+	expect(parseSizeBytes("183 B")).toBe(183);
+	expect(parseSizeBytes("unknown")).toBeNull();
+
+	const baseInput = {
+		name: "Menu Clock",
+		tagline: "A tiny analog clock for your macOS menu bar",
+		category: "Utilities",
+		version: "1.0.0",
+		description:
+			"Menu Bar Clock puts a clean, minimal analog clock right in your macOS menu bar. Lightweight, no Dock icon, and follows your system appearance.",
+		size: "3.2 MB",
+		minMacos: "macOS 13+",
+		download: "uploaded package menu-clock.zip",
+	};
+	const small = heuristicScore(baseInput);
+	expect(small.lightweight).toBe(95);
+	expect(small.spam).toBe(false);
+	expect(small.functional).toBeGreaterThanOrEqual(80);
+	expect(heuristicScore({ ...baseInput, size: "22.0 MB" }).lightweight).toBe(55);
+	expect(
+		heuristicScore({
+			...baseInput,
+			description: `${baseInput.description} Download our casino bonus now!`,
+		}).spam,
+	).toBe(true);
+	expect(
+		heuristicScore({ ...baseInput, description: `${Array(30).fill("free").join(" ")} app` }).spam,
+	).toBe(true);
+
+	const strong = {
+		decision: "approve" as const,
+		score: 92,
+		lightweight: 90,
+		functional: 88,
+		reason: "Useful lightweight utility",
+	};
+	const approved = combineVerdict(strong, baseInput);
+	expect(approved.decision).toBe("approve");
+	expect(approved.score).toBeGreaterThanOrEqual(75);
+	expect(approved.lightweight).toBeGreaterThanOrEqual(65);
+	expect(approved.functional).toBeGreaterThanOrEqual(65);
+
+	// Model says approve, but a heavy package is not auto-approved.
+	const heavyModel = {
+		decision: "approve" as const,
+		score: 80,
+		lightweight: 50,
+		functional: 85,
+		reason: "ok",
+	};
+	const heavy = combineVerdict(heavyModel, { ...baseInput, size: "22.0 MB" });
+	expect(heavy.decision).toBe("review");
+	expect(heavy.lightweight).toBeLessThan(65);
+
+	// Heuristic spam always rejects, even when the model is enthusiastic.
+	const spam = combineVerdict(strong, {
+		...baseInput,
+		description: `${baseInput.description} best casino online`,
+	});
+	expect(spam.decision).toBe("reject");
+	expect(spam.score).toBeLessThanOrEqual(15);
+
+	// A cautious model verdict is promoted when everything is strongly positive.
+	const cautious = {
+		decision: "review" as const,
+		score: 90,
+		lightweight: 88,
+		functional: 86,
+		reason: "unsure",
+	};
+	expect(combineVerdict(cautious, baseInput).decision).toBe("approve");
+
+	const parsed = parseVerdict(
+		'{"decision":"approve","score":88,"lightweight":90,"functional":84,"reason":"Tiny and useful"}',
+	);
+	expect(parsed?.lightweight).toBe(90);
+	expect(parsed?.functional).toBe(84);
+	expect(parseVerdict("not json")).toBeNull();
 });
 
 async function errorCode(response: Response): Promise<string> {

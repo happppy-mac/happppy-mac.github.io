@@ -3,12 +3,26 @@ import { env } from "cloudflare:workers";
 export type AiReview = {
 	decision: "approve" | "review" | "reject";
 	score: number;
+	lightweight: number;
+	functional: number;
 	reason: string;
+};
+
+export type ReviewInput = {
+	name: string;
+	tagline: string;
+	category: string;
+	version: string;
+	description: string;
+	size: string;
+	minMacos: string;
+	download: string;
 };
 
 const DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 // Tried in order when the primary model errors or returns something unparsable.
 const FALLBACK_MODELS = ["@cf/zai-org/glm-4.7-flash", "@cf/openai/gpt-oss-20b"];
+const MB = 1024 * 1024;
 
 export function aiEnabled(): boolean {
 	return env.AI_ENABLED === "true";
@@ -16,6 +30,11 @@ export function aiEnabled(): boolean {
 
 export function aiAutoApprove(): boolean {
 	return env.AI_AUTO_APPROVE === "true";
+}
+
+function clamp(value: number, min: number, max: number): number {
+	if (!Number.isFinite(value)) return min;
+	return Math.min(max, Math.max(min, Math.round(value)));
 }
 
 function extractJson(text: string): Record<string, unknown> | null {
@@ -51,14 +70,165 @@ function extractText(result: unknown): string {
 	return "";
 }
 
-function parseVerdict(text: string): AiReview | null {
-	// Some models return the JSON object directly instead of text.
-	let parsed = extractJson(text);
-	if (!parsed) {
-		const trimmed = text.trim();
-		if (!trimmed) return null;
-		parsed = extractJson(trimmed);
+/** Parse "10.9 MB" / "183 B" / "512 KB" into bytes. Returns null when unknown. */
+export function parseSizeBytes(size: string): number | null {
+	const match = String(size || "").match(/([\d.]+)\s*(B|KB|MB|GB)\b/i);
+	if (!match) return null;
+	const value = Number(match[1]);
+	if (!Number.isFinite(value) || value < 0) return null;
+	const unit = match[2].toUpperCase();
+	const factor = unit === "GB" ? 1024 * MB : unit === "MB" ? MB : unit === "KB" ? 1024 : 1;
+	return Math.round(value * factor);
+}
+
+function escapeRegExp(value: string): string {
+	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Conservative list: only terms that have no reasonable place in a legitimate macOS utility.
+const SPAM_TERMS = [
+	"casino",
+	"viagra",
+	"porn",
+	"xxx video",
+	"get rich quick",
+	"free bitcoin",
+	"keygen",
+	"warez",
+	"cracked version",
+	"serial key",
+	"torrent download",
+	"gambling site",
+	"loan offer",
+	"phishing",
+];
+
+export type HeuristicResult = {
+	lightweight: number;
+	functional: number;
+	spam: boolean;
+	notes: string[];
+};
+
+/**
+ * Deterministic, AI-independent sanity check based on the site's principle:
+ * lightweight (small download, focused) and functional (clear, complete description + download).
+ */
+export function heuristicScore(input: ReviewInput): HeuristicResult {
+	const notes: string[] = [];
+	let spam = false;
+
+	// Lightweight: package size (neutral when unknown, e.g. link-only submissions).
+	const bytes = parseSizeBytes(input.size);
+	let lightweight = 60;
+	if (bytes !== null) {
+		if (bytes <= 5 * MB) lightweight = 95;
+		else if (bytes <= 12 * MB) lightweight = 85;
+		else if (bytes <= 18 * MB) lightweight = 70;
+		else if (bytes <= 24 * MB) lightweight = 55;
+		else lightweight = 35;
 	}
+
+	// Functional: does the submission actually explain itself and provide a download?
+	const name = String(input.name || "").trim();
+	const tagline = String(input.tagline || "").trim();
+	const description = String(input.description || "").trim();
+	const text = `${name} ${tagline} ${description}`.trim();
+	const lower = text.toLowerCase();
+
+	let functional = 50;
+	if (tagline.length >= 12) functional += 10;
+	if (description.length >= 120) functional += 20;
+	else if (description.length >= 60) functional += 14;
+	else if (description.length >= 20) functional += 5;
+	if (String(input.download || "").trim()) functional += 10;
+	if (String(input.version || "").trim()) functional += 5;
+
+	const urls = description.match(/https?:\/\/\S+/g) || [];
+	if (urls.length > 2) {
+		functional -= 15;
+		notes.push("too many links");
+	}
+
+	for (const term of SPAM_TERMS) {
+		if (new RegExp(`\\b${escapeRegExp(term)}\\b`, "i").test(lower)) {
+			spam = true;
+			notes.push(`spam term: ${term}`);
+			break;
+		}
+	}
+
+	const words = lower.split(/\s+/).filter((word) => word.length > 0);
+	if (words.length >= 25) {
+		const uniqueRatio = new Set(words).size / words.length;
+		if (uniqueRatio < 0.35) {
+			spam = true;
+			notes.push("repetitive text");
+			functional = Math.min(functional, 15);
+		}
+	}
+	if (/(.)\1{9,}/.test(text)) {
+		spam = true;
+		notes.push("repeated characters");
+		functional = Math.min(functional, 15);
+	}
+
+	return {
+		lightweight: clamp(lightweight, 0, 100),
+		functional: clamp(functional, 0, 100),
+		spam,
+		notes,
+	};
+}
+
+/**
+ * Blend the model verdict with deterministic heuristics and apply clear rules:
+ * - heuristic spam -> reject
+ * - approve requires high overall score AND solid lightweight AND functional scores
+ * - a cautious "review" from the model is promoted to approve only when everything is strongly positive
+ */
+export function combineVerdict(model: AiReview, input: ReviewInput): AiReview {
+	const heuristic = heuristicScore(input);
+	const lightweight = clamp(0.65 * model.lightweight + 0.35 * heuristic.lightweight, 0, 100);
+	const functional = clamp(0.7 * model.functional + 0.3 * heuristic.functional, 0, 100);
+	const modelScore = 0.5 * model.score + 0.25 * model.lightweight + 0.25 * model.functional;
+	const heuristicScoreValue = 0.5 * heuristic.lightweight + 0.5 * heuristic.functional;
+	let score = clamp(0.8 * modelScore + 0.2 * heuristicScoreValue, 0, 100);
+	let decision = model.decision;
+	let reason = model.reason;
+
+	if (heuristic.spam) {
+		decision = "reject";
+		score = Math.min(score, 15);
+		reason = `Automatic check flagged the submission (${heuristic.notes.join(", ")}).`;
+	} else if (decision === "approve") {
+		if (score < 75 || lightweight < 65 || functional < 65) {
+			decision = "review";
+			if (!reason) {
+				reason = "Needs a human look: not clearly lightweight and functional yet.";
+			}
+		}
+	} else if (
+		decision === "review" &&
+		score >= 88 &&
+		lightweight >= 80 &&
+		functional >= 80 &&
+		heuristic.notes.length === 0
+	) {
+		decision = "approve";
+	}
+
+	return {
+		decision,
+		score,
+		lightweight,
+		functional,
+		reason: reason.slice(0, 240),
+	};
+}
+
+export function parseVerdict(text: string): AiReview | null {
+	const parsed = extractJson(text);
 	if (!parsed) return null;
 
 	const rawDecision = (typeof parsed.decision === "string" ? parsed.decision : "").toLowerCase();
@@ -66,23 +236,31 @@ function parseVerdict(text: string): AiReview | null {
 		return null;
 	}
 	const decision: AiReview["decision"] = rawDecision;
-	let score = Number(parsed.score);
-	if (!Number.isFinite(score)) score = decision === "approve" ? 80 : 50;
-	score = Math.max(0, Math.min(100, Math.round(score)));
+	const rawScore = Number(parsed.score);
+	const score = Number.isFinite(rawScore)
+		? clamp(rawScore, 0, 100)
+		: decision === "approve"
+			? 80
+			: 50;
+	const fallbackSub = decision === "approve" ? Math.max(score, 70) : 60;
+	const rawLight = Number(parsed.lightweight);
+	const rawFunc = Number(parsed.functional);
+	const lightweight = Number.isFinite(rawLight) ? clamp(rawLight, 0, 100) : fallbackSub;
+	const functional = Number.isFinite(rawFunc) ? clamp(rawFunc, 0, 100) : fallbackSub;
 	const rawReason = typeof parsed.reason === "string" ? parsed.reason : "";
 	const reason = Array.from(rawReason)
 		.map((ch) => (ch.charCodeAt(0) < 32 ? " " : ch))
 		.join("")
 		.trim()
 		.slice(0, 240);
-	return { decision, score, reason };
+	return { decision, score, lightweight, functional, reason };
 }
 
 const SYSTEM_PROMPT = [
 	"You are the submission moderator for MQA MacLite, a showcase of lightweight, genuinely useful macOS apps run by a 14-year-old independent developer.",
 	"The site's core principle never changes: LIGHTWEIGHT and FUNCTIONAL. An app belongs here only if it is small, fast and focused, and actually does something useful for macOS users.",
 	"Review the submitted app and reply with ONLY a compact JSON object, no markdown:",
-	'{"decision":"approve"|"review"|"reject","score":0-100,"reason":"one short sentence"}',
+	'{"decision":"approve"|"review"|"reject","score":0-100,"lightweight":0-100,"functional":0-100,"reason":"one short sentence"}',
 	"Judging criteria:",
 	"- Lightweight: small download size, single clear purpose, no bloat, no bundling of unrelated features, no heavyweight Electron-style packaging.",
 	"- Functional: clearly states what useful task it performs on macOS, and a package or working download link is provided.",
@@ -94,19 +272,11 @@ const SYSTEM_PROMPT = [
 ].join("\n");
 
 /**
- * Ask Workers AI to moderate an app submission.
+ * Ask Workers AI to moderate an app submission, then blend its verdict with
+ * deterministic lightweight/functional heuristics.
  * Returns null when AI is disabled or every model call/parse failed (submission then waits for a human).
  */
-export async function reviewSubmission(input: {
-	name: string;
-	tagline: string;
-	category: string;
-	version: string;
-	description: string;
-	size: string;
-	minMacos: string;
-	download: string;
-}): Promise<AiReview | null> {
+export async function reviewSubmission(input: ReviewInput): Promise<AiReview | null> {
 	if (!aiEnabled()) return null;
 	const primary = (env.AI_MODEL ?? "").trim() || DEFAULT_MODEL;
 	const models = [primary, ...FALLBACK_MODELS.filter((model) => model !== primary)];
@@ -131,7 +301,7 @@ export async function reviewSubmission(input: {
 					? JSON.stringify(direct)
 					: extractText(result);
 			const verdict = parseVerdict(text);
-			if (verdict) return verdict;
+			if (verdict) return combineVerdict(verdict, input);
 			console.error(JSON.stringify({ message: "ai review unparsable", model }));
 		} catch (error) {
 			console.error(
