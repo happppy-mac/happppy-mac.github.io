@@ -45,7 +45,7 @@ export default defineConfig(({ mode }) => {
 				// Workers AI review for submissions (only switched on in production)
 				AI: bindings.ai(),
 				AI_ENABLED: bindings.text(isProd ? "true" : "false"),
-				AI_MODEL: bindings.text("@cf/meta/llama-3.1-8b-instruct"),
+				AI_MODEL: bindings.text("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
 				AI_AUTO_APPROVE: bindings.text("true"),
 				// Local databases are created and seeded by the Worker; production uses migrations.
 				LOCAL_DEV: bindings.text(isProd ? "false" : "true"),
