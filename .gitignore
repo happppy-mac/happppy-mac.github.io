@@ -2,3 +2,6 @@
 node_modules/
 .wrangler/
 .env
+
+# 本地数据库备份（scripts/backup.sh 的输出）
+backups/

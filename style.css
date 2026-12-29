@@ -4115,79 +4115,121 @@ details.changelog-entry[open] > summary.changelog-head::after {
 @media (prefers-color-scheme: dark) {
     :root {
         color-scheme: dark;
+        --dk-bg: #05070d;
+        --dk-surface: #10141d;
+        --dk-surface-2: #161b26;
+        --dk-line: rgba(255, 255, 255, 0.09);
+        --dk-line-soft: rgba(255, 255, 255, 0.06);
+        --dk-text: #f5f5f7;
+        --dk-text-2: #b4b9c6;
+        --dk-text-3: #8a90a0;
+        --dk-accent: #2997ff;
+        --dk-accent-soft: #6db8ff;
+        --dk-green: #32d74b;
+        --dk-orange: #ffb340;
+        --dk-red: #ff6961;
+        --dk-card-bg: linear-gradient(180deg, rgba(25, 29, 41, 0.92) 0%, rgba(15, 18, 26, 0.9) 100%);
+        --dk-card-border: rgba(255, 255, 255, 0.08);
+        --dk-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 22px 44px -26px rgba(0, 0, 0, 0.85);
+    }
+
+    html {
+        background-color: var(--dk-bg);
     }
 
     body {
-        background-color: #0b0d12;
-        color: #f5f5f7;
+        background-color: var(--dk-bg);
+        background-image:
+            radial-gradient(900px 520px at 12% -6%, rgba(10, 132, 255, 0.12), transparent 60%),
+            radial-gradient(760px 520px at 100% 8%, rgba(124, 77, 255, 0.1), transparent 58%);
+        background-attachment: fixed;
+        color: var(--dk-text);
     }
 
+    ::selection {
+        background: rgba(41, 151, 255, 0.35);
+    }
+
+    /* 背景光晕与三角形：调亮一点，避免深色下死黑一片 */
     .bg-glow {
-        opacity: 0.32;
+        opacity: 0.55;
     }
 
+    .bg-glow-1 {
+        background: rgba(10, 132, 255, 0.34);
+    }
+
+    .bg-glow-2 {
+        background: rgba(140, 82, 255, 0.3);
+    }
+
+    .bg-triangle-left {
+        background: linear-gradient(135deg, rgba(140, 82, 255, 0.14), rgba(140, 82, 255, 0.01));
+    }
+
+    .bg-triangle-right {
+        background: linear-gradient(135deg, rgba(41, 151, 255, 0.14), rgba(41, 151, 255, 0.02));
+    }
+
+    /* 顶部导航栏 */
     .navbar {
-        background-color: rgba(15, 17, 23, 0.72);
-        border-bottom-color: rgba(255, 255, 255, 0.08);
+        background-color: rgba(8, 10, 16, 0.72);
+        border-bottom-color: var(--dk-line-soft);
     }
 
     .navbar.is-scrolled {
-        background-color: rgba(15, 17, 23, 0.88);
-        border-bottom-color: rgba(255, 255, 255, 0.1);
-        box-shadow: 0 10px 28px -18px rgba(0, 0, 0, 0.8);
+        background-color: rgba(8, 10, 16, 0.9);
+        border-bottom-color: var(--dk-line);
+        box-shadow: 0 14px 34px -20px rgba(0, 0, 0, 0.9);
     }
 
     .logo,
     .menu a {
-        color: #f5f5f7;
+        color: var(--dk-text);
     }
 
     .menu a:hover,
     .menu a.active {
-        color: #4aa3ff;
+        color: var(--dk-accent);
     }
 
+    /* 账号胶囊 */
     .account-entry {
-        background: linear-gradient(180deg, rgba(44, 48, 60, 0.88) 0%, rgba(30, 33, 42, 0.74) 100%);
+        background: linear-gradient(180deg, rgba(40, 45, 58, 0.9) 0%, rgba(24, 28, 38, 0.85) 100%);
         border-color: rgba(255, 255, 255, 0.12);
-        color: #f5f5f7;
-        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 14px -10px rgba(0, 0, 0, 0.6);
+        color: var(--dk-text);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 18px -12px rgba(0, 0, 0, 0.8);
     }
 
     .account-entry:hover {
-        background: linear-gradient(180deg, rgba(56, 61, 76, 0.95) 0%, rgba(38, 42, 54, 0.86) 100%);
-        color: #4aa3ff;
+        background: linear-gradient(180deg, rgba(52, 58, 74, 0.96) 0%, rgba(32, 37, 50, 0.9) 100%);
+        border-color: rgba(41, 151, 255, 0.35);
+        color: var(--dk-accent-soft);
     }
 
     .account-entry-avatar {
-        background: linear-gradient(160deg, #2a2f3c 0%, #1d212b 100%);
-        color: #a1a1aa;
+        background: linear-gradient(160deg, #2c3242 0%, #1b2029 100%);
+        color: #a9b0c0;
         box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
     }
 
-    .title, .subtitle, .about-title, .story-card h3, .btn-primary,
-    .store-title, .section-title, .developer-note h3,
-    .contact-title, .help-title, .admin-title, .admin-panel-head h2, .admin-stat strong,
-    .app-header-text h1, .app-section-title, .changelog-version,
-    .reviews-score strong, .review-form-title, .form-label, .review-meta strong,
-    .chart-hero h1, .chart-rank, .chart-info h3, .chart-stats strong,
-    .settings-heading, .settings-subheading, .review-avatar,
-    .admin-stat p, .admin-mini-count {
-        color: #f5f5f7;
+    .account-entry:hover .account-entry-avatar {
+        color: var(--dk-accent-soft);
     }
 
-    .subtitle, .story-card p, .store-subtitle, .app-subtitle,
-    .settings-note, .app-tagline, .changelog-date, .review-text,
-    .changelog-notes, .article-content, .help-text p, .account-subtitle,
-    .subscribe-text p, .review-signin p, .chart-info p, .chart-stats span,
-    .download-updated, .admin-empty, .developer-note p {
-        color: #a1a1aa;
+    .account-entry-avatar.is-user {
+        background: linear-gradient(145deg, #4aa3ff 0%, #0a84ff 70%, #0066d6 100%);
+        color: #ffffff;
     }
 
+    .account-entry:hover .account-entry-avatar.is-user {
+        color: #ffffff;
+    }
+
+    /* 通用卡片表面（深色下改成有层次的深蓝灰玻璃） */
     .developer-note,
     .story-card,
     .contact-card,
-    .account-card,
     .app-spec,
     .reviews-summary,
     .review-form,
@@ -4200,343 +4242,973 @@ details.changelog-entry[open] > summary.changelog-head::after {
     .download-row,
     .user-row,
     .admin-review-row,
-    .subscriber-row {
-        background: linear-gradient(180deg, rgba(28, 31, 40, 0.94) 0%, rgba(22, 25, 33, 0.86) 100%);
-        border-color: rgba(255, 255, 255, 0.08);
-        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 14px 30px -18px rgba(0, 0, 0, 0.6);
+    .subscriber-row,
+    .admin-login-card,
+    #auth-view .account-card,
+    #forgot-view .account-card,
+    #reset-view .account-card {
+        background: var(--dk-card-bg);
+        border: 1px solid var(--dk-card-border);
+        box-shadow: var(--dk-card-shadow);
+        -webkit-backdrop-filter: blur(22px) saturate(160%);
+        backdrop-filter: blur(22px) saturate(160%);
     }
 
     .contact-card:hover {
-        border-color: rgba(74, 163, 255, 0.35);
-        box-shadow: 0 15px 30px rgba(0, 0, 0, 0.5);
+        border-color: rgba(41, 151, 255, 0.38);
+        box-shadow: 0 18px 36px -18px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(41, 151, 255, 0.18);
     }
 
-    .contact-icon,
-    .contact-copy {
-        background: rgba(255, 255, 255, 0.07);
-        color: #f5f5f7;
+    .story-card {
+        border-color: var(--dk-card-border);
     }
 
-    .contact-copy:hover {
-        background: rgba(255, 255, 255, 0.13);
+    .story-card:hover {
+        border-color: rgba(41, 151, 255, 0.32);
+        box-shadow: 0 24px 46px -22px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(41, 151, 255, 0.16);
     }
 
-    .contact-copy.copied {
-        background: rgba(74, 163, 255, 0.18);
-        color: #7cc0ff;
+    .story-card::after {
+        background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(41, 151, 255, 0.16), transparent 65%);
     }
 
-    .contact-info h3 {
-        color: #f5f5f7;
+    /* 文字层级 */
+    .title,
+    .about-title,
+    .story-card h3,
+    .store-title,
+    .section-title,
+    .developer-note h3,
+    .contact-title,
+    .help-title,
+    .admin-title,
+    .admin-panel-head h2,
+    .admin-login-card h1,
+    .contact-info h3,
+    .app-header-text h1,
+    .app-section-title,
+    .changelog-notes strong,
+    .reviews-score strong,
+    .review-form-title,
+    .form-label,
+    .review-meta strong,
+    .chart-hero h1,
+    .chart-rank,
+    .chart-info h3,
+    .chart-stats strong,
+    .chart-periods button:hover,
+    .settings-heading,
+    .settings-subheading,
+    .account-title,
+    .profile-info .account-title,
+    .review-avatar,
+    .app-info h3,
+    .subscribe-text h2,
+    .home-stat strong {
+        color: var(--dk-text);
     }
 
-    .form-field input,
-    .form-field textarea,
-    .search-box input,
-    .subscribe-form input,
-    .settings-block .form-field input,
-    .account-card .form-field input,
-    .review-form textarea {
-        background: rgba(255, 255, 255, 0.06);
-        border-color: rgba(255, 255, 255, 0.12);
-        color: #f5f5f7;
+    .home-stat strong,
+    .admin-stat.is-accent strong {
+        color: var(--dk-accent);
     }
 
-    .form-field input::placeholder,
-    .form-field textarea::placeholder,
-    .search-box input::placeholder,
-    .subscribe-form input::placeholder {
-        color: #7c8290;
+    .subtitle,
+    .story-card p,
+    .store-subtitle,
+    .app-subtitle,
+    .settings-note,
+    .app-tagline,
+    .changelog-date,
+    .changelog-notes,
+    .article-content,
+    .help-text p,
+    .account-subtitle,
+    .subscribe-text p,
+    .review-signin p,
+    .chart-info p,
+    .chart-stats span,
+    .chart-meta,
+    .download-updated,
+    .admin-empty,
+    .developer-note p,
+    .app-more,
+    .app-list-empty,
+    .app-empty,
+    .form-status,
+    .settings-note-tight,
+    .review-text,
+    .info-row dt,
+    .profile-info .account-meta,
+    .review-meta time,
+    .scroll-hint,
+    .account-email,
+    .account-meta,
+    .subscriber-meta,
+    .user-joined span,
+    .app-spec-label,
+    .download-count span,
+    .views-bar-label,
+    .views-bar-value,
+    .admin-review-meta,
+    .message-time,
+    .admin-mini-count,
+    .home-stat span {
+        color: var(--dk-text-2);
     }
 
-    .form-field input:focus,
-    .form-field textarea:focus,
-    .search-box input:focus,
-    .subscribe-form input:focus,
-    .settings-block .form-field input:focus {
-        background: rgba(255, 255, 255, 0.1);
-        border-color: rgba(74, 163, 255, 0.6);
+    .changelog-date,
+    .review-meta time,
+    .app-spec-label,
+    .home-stat span,
+    .views-bar-label,
+    .admin-mini-count,
+    .info-row dt,
+    .profile-info .account-meta {
+        color: var(--dk-text-3);
     }
 
-    .form-field label {
-        color: #d4d4d8;
+    .article-content .lead,
+    .article-content h2,
+    .article-content h3,
+    .article-content strong,
+    .changelog-notes strong,
+    .info-row dd,
+    .app-spec-value,
+    .download-count strong,
+    .user-name,
+    .user-joined strong,
+    .download-name,
+    .message-head h3,
+    .review-meta strong,
+    .review-form .form-label {
+        color: var(--dk-text);
     }
 
-    .search-box svg {
-        color: #8a8f9c;
-    }
-
-    .filter-chip {
-        background: rgba(255, 255, 255, 0.07);
-        border-color: rgba(255, 255, 255, 0.12);
-        color: #d4d4d8;
-    }
-
-    .filter-chip:hover {
-        color: #7cc0ff;
-        border-color: rgba(74, 163, 255, 0.4);
-    }
-
-    .filter-chip.active {
-        background: #0071e3;
-        border-color: #0071e3;
-        color: #ffffff;
-    }
-
-    .app-grid,
-    .chart-list,
-    .changelog-entry,
-    .review-item {
-        border-color: rgba(255, 255, 255, 0.1);
-    }
-
-    .app-row {
-        border-bottom-color: rgba(255, 255, 255, 0.1);
-    }
-
-    .app-chips,
-    .app-chip {
-        background: rgba(255, 255, 255, 0.08);
-        color: #b8bcc7;
-    }
-
-    .app-chip-accent {
-        background: rgba(74, 163, 255, 0.16);
-        color: #7cc0ff;
-    }
-
-    .app-row::before {
-        background: rgba(74, 163, 255, 0.13);
-    }
-
-    .app-count {
-        background: rgba(255, 255, 255, 0.08);
-        color: #a1a1aa;
-    }
-
-    .section-banner, .banner-tag {
-        color: #ffffff;
-    }
-
-    .admin-side .download-count strong,
-    .user-name, .download-name, .message-head h3, .message-body,
-    .admin-review-head, .admin-review-text, .subscriber-email,
-    .info-row dd, .profile-info .account-title, .settings-nav button,
-    .auth-tabs button, .auth-tabs button.active, .star-picker .star-btn,
-    .account-title, .account-email, .review-meta,
-    .chart-rank, .chart-info h3, .chart-stats strong {
-        color: #f5f5f7;
-    }
-
-    .admin-review-text, .message-body, .info-row dt, .user-email,
-    .download-updated, .settings-nav button svg, .review-meta time,
-    .review-meta .stars .star, .chart-info p, .chart-meta {
-        color: #a1a1aa;
-    }
-
-    .info-list, .info-row, .chart-row, .chart-list {
-        border-color: rgba(255, 255, 255, 0.1);
-    }
-
-    .settings-nav button:hover,
-    .auth-tabs button:hover {
-        background: rgba(255, 255, 255, 0.06);
-        color: #f5f5f7;
-    }
-
-    .settings-nav button.active {
-        background: rgba(74, 163, 255, 0.16);
-        color: #7cc0ff;
-    }
-
-    .auth-tabs,
-    .chart-periods,
-    .pref-list ~ .pref-row,
-    .admin-tabs {
-        background: rgba(255, 255, 255, 0.06);
-    }
-
-    .auth-tabs button.active,
-    .chart-periods button.active {
-        background: #2a2f3c;
-        color: #7cc0ff;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-    }
-
-    .account-entry-label, .account-btn-ghost, .settings-secondary-btn, .form-submit,
-    .pref-switch, .pref-title {
-        color: #f5f5f7;
-    }
-
-    .account-btn-ghost,
-    .settings-secondary-btn {
-        background: rgba(255, 255, 255, 0.06);
-        border-color: rgba(255, 255, 255, 0.16);
-    }
-
-    .account-btn-ghost:hover,
-    .settings-secondary-btn:hover:not(:disabled) {
-        background: rgba(255, 255, 255, 0.12);
-        color: #7cc0ff;
-    }
-
-    .pref-row, .info-row, .settings-divider, .changelog-entry, .review-item {
-        border-color: rgba(255, 255, 255, 0.1);
-    }
-
-    .pref-desc { color: #a1a1aa; }
-    .pref-switch { background: rgba(255, 255, 255, 0.2); }
-    .pref-switch:checked { background: #0071e3; }
-
-    .reviews-bar { background: rgba(255, 255, 255, 0.1); }
-    .star { color: rgba(255, 255, 255, 0.2); }
-    .review-meta .stars .star.is-on, .review-meta .star.is-on { color: #ff9f0a; }
-    .star-btn { color: rgba(255, 255, 255, 0.2); }
-    .star-btn.is-on { color: #ff9f0a; }
-
-    .chart-stats span, .chart-meta, .help-text p { color: #a1a1aa; }
-
-    .chart-row .app-btn, .app-btn, .btn-primary, .form-submit, .subscribe-submit {
-        color: #ffffff;
-    }
-
-    .article-content .lead, .article-content h2, .article-content h3 {
-        color: #f5f5f7;
+    .article-content .lead {
+        color: #e8eaf0;
     }
 
     .article-content blockquote {
-        background: rgba(255, 255, 255, 0.06);
-        color: #d4d4d8;
-        border-left-color: #4aa3ff;
+        background: rgba(255, 255, 255, 0.05);
+        border-left-color: var(--dk-accent);
+        color: var(--dk-text-2);
     }
 
-    .article-content code {
+    .article-content code,
+    .pref-list .lang-switch,
+    .lang-switch {
         background: rgba(255, 255, 255, 0.08);
     }
 
-    .info-row dt, .profile-info .account-meta, .profile-info .account-email {
-        color: #a1a1aa;
-    }
-
-    .account-title, .settings-heading, .settings-subheading {
-        color: #f5f5f7;
-    }
-
-    .form-status { color: #a1a1aa; }
-
-    .app-spec-label, .pref-title, .download-count span, .user-joined span {
-        color: #a1a1aa;
-    }
-
-    .app-spec-value, .download-count strong, .user-joined strong, .user-name {
-        color: #f5f5f7;
-    }
-
-    .admin-stat.is-accent strong, .home-stat strong {
-        color: #7cc0ff;
-    }
-
-    .admin-tabs button {
-        color: #a1a1aa;
-    }
-
-    .admin-tabs button.active {
-        background: #2a2f3c;
-        color: #7cc0ff;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-    }
-
-    .admin-btn {
-        background: rgba(255, 255, 255, 0.07);
-        border-color: rgba(255, 255, 255, 0.14);
-        color: #f5f5f7;
-    }
-
-    .admin-btn:hover {
-        background: rgba(255, 255, 255, 0.13);
-        color: #7cc0ff;
-    }
-
-    .views-bar-track { background: rgba(255, 255, 255, 0.08); }
-    .views-bar-value, .views-bar-label { color: #a1a1aa; }
-
-    .contact-eyebrow {
-        background: rgba(74, 163, 255, 0.16);
-        color: #7cc0ff;
-    }
-
-    .scroll-hint { color: #a1a1aa; }
-
-    .account-notice {
-        background: rgba(215, 0, 21, 0.14);
-        border-color: rgba(255, 105, 97, 0.3);
-        color: #ff8a80;
-    }
-
-    .admin-banner {
-        background: rgba(215, 0, 21, 0.14);
-        border-color: rgba(255, 105, 97, 0.3);
-        color: #ff8a80;
-    }
-
-    .account-entry-avatar.is-user { color: #ffffff; }
-
-    .view-transition-old(root), .view-transition-new(root) { background: #0b0d12; }
-}
-
-/* 深色模式补充：软件列表标题、订阅标题、星级等 */
-@media (prefers-color-scheme: dark) {
-    .app-info h3,
-    .subscribe-text h2,
-    .app-section-title,
-    .changelog-notes strong,
-    .app-info h3 a {
-        color: #f5f5f7;
-    }
-
-    .app-tagline,
-    .app-more,
-    .settings-note-tight,
-    .developer-note p,
-    .help-text p {
-        color: #a1a1aa;
-    }
-
+    .article-content a,
     .app-more a,
-    .chart-back a {
-        color: #7cc0ff;
+    .chart-back a,
+    .message-from a,
+    .link-btn,
+    .forgot-row .link-btn {
+        color: var(--dk-accent-soft);
     }
 
-    .home-stat span {
-        color: #a1a1aa;
+    /* 按钮 */
+    .btn-primary,
+    .app-btn,
+    .form-submit,
+    .settings-submit,
+    .subscribe-submit {
+        background: linear-gradient(180deg, #38a3ff 0%, #0a84ff 100%);
+        color: #ffffff;
+        box-shadow: 0 10px 22px -10px rgba(10, 132, 255, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.25);
     }
 
-    .star.is-on,
-    .star-btn.is-on {
-        color: #ff9f0a;
+    .btn-primary:hover,
+    .app-btn:hover,
+    .form-submit:hover:not(:disabled) {
+        background: linear-gradient(180deg, #4fb0ff 0%, #1b90ff 100%);
     }
 
-    .auth-divider::before,
-    .auth-divider::after {
-        background: rgba(255, 255, 255, 0.14);
+    .account-btn-ghost,
+    .settings-secondary-btn,
+    .admin-btn,
+    .contact-copy,
+    .settings-danger-btn,
+    .gallery-noop {
+        background: rgba(255, 255, 255, 0.06);
+        border-color: rgba(255, 255, 255, 0.14);
+        color: var(--dk-text);
+    }
+
+    .account-btn-ghost:hover,
+    .settings-secondary-btn:hover:not(:disabled),
+    .admin-btn:hover {
+        background: rgba(255, 255, 255, 0.11);
+        border-color: rgba(41, 151, 255, 0.4);
+        color: var(--dk-accent-soft);
+    }
+
+    .settings-danger-btn {
+        background: rgba(255, 69, 58, 0.08);
+        border-color: rgba(255, 69, 58, 0.4);
+        color: var(--dk-red);
+    }
+
+    .settings-danger-btn:hover:not(:disabled) {
+        background: #ff453a;
+        border-color: #ff453a;
+        color: #ffffff;
+    }
+
+    .contact-copy:hover {
+        background: rgba(255, 255, 255, 0.12);
+    }
+
+    .contact-copy.copied {
+        background: rgba(41, 151, 255, 0.18);
+        color: var(--dk-accent-soft);
     }
 
     .github-btn {
-        border-color: rgba(255, 255, 255, 0.16);
-        background: #f5f5f7;
-        color: #111827;
+        background: var(--dk-text);
+        border-color: var(--dk-text);
+        color: #0b0d12;
     }
 
     .github-btn:hover {
         background: #ffffff;
     }
 
-    .article-content a,
-    .link-btn {
-        color: #7cc0ff;
+    .filter-chip {
+        background: rgba(255, 255, 255, 0.06);
+        border-color: rgba(255, 255, 255, 0.12);
+        color: #d5d9e2;
+    }
+
+    .filter-chip:hover {
+        color: var(--dk-accent-soft);
+        border-color: rgba(41, 151, 255, 0.4);
+    }
+
+    .filter-chip.active {
+        background: var(--dk-accent);
+        border-color: var(--dk-accent);
+        color: #ffffff;
+    }
+
+    /* 输入框 */
+    .form-field input,
+    .form-field textarea,
+    .search-box input,
+    .subscribe-form input,
+    .subscribe-form textarea,
+    .account-card .form-field input,
+    .settings-block .form-field input,
+    .review-form textarea,
+    .admin-tab,
+    .broadcast-form input,
+    .broadcast-form textarea {
+        background: rgba(255, 255, 255, 0.055);
+        border-color: rgba(255, 255, 255, 0.11);
+        color: var(--dk-text);
+    }
+
+    .form-field input::placeholder,
+    .form-field textarea::placeholder,
+    .search-box input::placeholder,
+    .subscribe-form input::placeholder,
+    .broadcast-form input::placeholder,
+    .broadcast-form textarea::placeholder {
+        color: #737a8c;
+    }
+
+    .form-field input:focus,
+    .form-field textarea:focus,
+    .search-box input:focus,
+    .subscribe-form input:focus,
+    .settings-block .form-field input:focus,
+    .account-card .form-field input:focus,
+    .review-form textarea:focus,
+    .broadcast-form input:focus,
+    .broadcast-form textarea:focus {
+        background: rgba(255, 255, 255, 0.085);
+        border-color: rgba(41, 151, 255, 0.65);
+        box-shadow: 0 0 0 4px rgba(41, 151, 255, 0.18);
+    }
+
+    .form-field label {
+        color: #d5d9e2;
+    }
+
+    .search-box svg,
+    .password-toggle {
+        color: var(--dk-text-3);
+    }
+
+    .password-toggle:hover {
+        color: var(--dk-text);
+        background: rgba(255, 255, 255, 0.08);
+    }
+
+    .password-toggle.is-visible {
+        color: var(--dk-accent-soft);
     }
 
     .search-box input[type="search"]::-webkit-search-cancel-button {
-        filter: invert(1);
+        filter: invert(0.8);
+    }
+
+    /* 联系页 */
+    .contact-form {
+        background: var(--dk-card-bg);
+        border: 1px solid var(--dk-card-border);
+        box-shadow: var(--dk-card-shadow);
+        -webkit-backdrop-filter: blur(22px) saturate(160%);
+        backdrop-filter: blur(22px) saturate(160%);
+    }
+
+    .contact-icon {
+        background: rgba(255, 255, 255, 0.07);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+    }
+
+    .contact-icon svg {
+        color: var(--dk-accent-soft);
+    }
+
+    .contact-eyebrow {
+        background: rgba(41, 151, 255, 0.15);
+        color: var(--dk-accent-soft);
+    }
+
+    .contact-arrow {
+        color: #5c6475;
+    }
+
+    .contact-card:hover .contact-arrow {
+        color: var(--dk-accent-soft);
+    }
+
+    /* 账号页：侧边栏与内容保持「无卡片 + 一条分隔线」的布局 */
+    .account-sidebar,
+    .settings-card {
+        background: none !important;
+        border: none !important;
+        box-shadow: none !important;
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+    }
+
+    .account-sidebar {
+        border-right: 1px solid rgba(255, 255, 255, 0.14) !important;
+    }
+
+    .profile-info .account-email {
+        color: var(--dk-text-2);
+    }
+
+    .settings-nav button {
+        color: #c3c8d4;
+    }
+
+    .settings-nav button svg {
+        color: var(--dk-text-3);
+    }
+
+    .settings-nav button:hover {
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--dk-text);
+    }
+
+    .settings-nav button.active {
+        background: rgba(41, 151, 255, 0.16);
+        color: var(--dk-accent-soft);
+    }
+
+    .settings-nav button.active svg {
+        color: var(--dk-accent-soft);
+    }
+
+    .settings-nav button[data-settings-tab="danger"]:hover {
+        background: rgba(255, 69, 58, 0.1);
+        color: var(--dk-red);
+    }
+
+    .settings-nav button[data-settings-tab="danger"].active {
+        background: rgba(255, 69, 58, 0.14);
+        color: var(--dk-red);
+    }
+
+    .settings-nav button[data-settings-tab="danger"].active svg {
+        color: var(--dk-red);
+    }
+
+    .info-list,
+    .info-row,
+    .pref-list,
+    .pref-row,
+    .settings-divider,
+    .changelog-entry,
+    .review-item,
+    .app-grid,
+    .chart-list,
+    .app-row,
+    .chart-row {
+        border-color: var(--dk-line);
+    }
+
+    .info-row dt,
+    .pref-desc {
+        color: var(--dk-text-2);
+    }
+
+    .pref-row:hover {
+        background: rgba(255, 255, 255, 0.03);
+    }
+
+    .pref-title {
+        color: var(--dk-text);
+    }
+
+    .pref-switch {
+        background: rgba(255, 255, 255, 0.18);
+    }
+
+    .pref-switch:checked {
+        background: var(--dk-accent);
+    }
+
+    .auth-tabs,
+    .chart-periods,
+    .admin-tabs {
+        background: rgba(255, 255, 255, 0.06);
+    }
+
+    .auth-tabs button,
+    .chart-periods button,
+    .admin-tabs button {
+        color: var(--dk-text-2);
+    }
+
+    .auth-tabs button:hover,
+    .chart-periods button:hover,
+    .admin-tabs button:hover {
+        color: var(--dk-text);
+    }
+
+    .auth-tabs button.active,
+    .chart-periods button.active,
+    .admin-tabs button.active {
+        background: #262c3a;
+        color: var(--dk-accent-soft);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .is-verified,
+    .form-status.is-success,
+    .pw-checks li.ok {
+        color: var(--dk-green) !important;
+    }
+
+    .pw-checks li.ok::before {
+        border-color: var(--dk-green);
+        background: var(--dk-green) radial-gradient(circle, #05070d 0 22%, transparent 24%);
+    }
+
+    .is-unverified {
+        color: var(--dk-orange) !important;
+    }
+
+    .form-status.is-error {
+        color: var(--dk-red);
+    }
+
+    .form-status.is-info {
+        color: var(--dk-accent-soft);
+    }
+
+    .account-notice,
+    .admin-banner {
+        background: rgba(255, 69, 58, 0.12);
+        border-color: rgba(255, 69, 58, 0.32);
+        color: var(--dk-red);
+    }
+
+    .auth-divider::before,
+    .auth-divider::after {
+        background: var(--dk-line);
+    }
+
+    .auth-divider {
+        color: var(--dk-text-3);
+    }
+
+    /* 软件页 */
+    .app-row::before {
+        background: rgba(41, 151, 255, 0.13);
+    }
+
+    .app-chip {
+        background: rgba(255, 255, 255, 0.08);
+        color: #c3c8d4;
+    }
+
+    .app-chip-accent {
+        background: rgba(41, 151, 255, 0.16);
+        color: var(--dk-accent-soft);
+    }
+
+    .app-count {
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--dk-text-2);
+    }
+
+    .featured-slide {
+        box-shadow: 0 28px 54px -26px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    .section-title,
+    .app-section-title,
+    .chart-header-row .section-title {
+        color: var(--dk-text);
+    }
+
+    /* 详情页 */
+    .app-header {
+        border-bottom-color: var(--dk-line);
+    }
+
+    .changelog-version {
+        background: rgba(41, 151, 255, 0.16);
+        color: var(--dk-accent-soft);
+    }
+
+    details.changelog-entry > summary.changelog-head::after {
+        color: var(--dk-text-3);
+    }
+
+    .stars .star,
+    .star {
+        color: rgba(255, 255, 255, 0.2);
+    }
+
+    .stars .star.is-on,
+    .star.is-on {
+        color: var(--dk-orange);
+    }
+
+    .reviews-bar {
+        background: rgba(255, 255, 255, 0.1);
+    }
+
+    .reviews-bar-row {
+        color: var(--dk-text-2);
+    }
+
+    .reviews-bar-row em {
+        color: var(--dk-text-3);
+    }
+
+    .star-btn {
+        color: rgba(255, 255, 255, 0.2);
+    }
+
+    .star-btn.is-on {
+        color: var(--dk-orange);
+    }
+
+    .review-you {
+        background: rgba(41, 151, 255, 0.18);
+        color: var(--dk-accent-soft);
+    }
+
+    .review-avatar {
+        box-shadow: 0 6px 14px -6px rgba(10, 132, 255, 0.7);
+    }
+
+    /* 排行榜 */
+    .chart-bar {
+        background: rgba(255, 255, 255, 0.1);
+    }
+
+    /* 管理后台 */
+    .admin-login-card > p,
+    .admin-login-hint {
+        color: var(--dk-text-2) !important;
+    }
+
+    .admin-stat p {
+        color: var(--dk-text-3);
+    }
+
+    .admin-tabs button.active {
+        color: var(--dk-accent-soft);
+    }
+
+    .message-card.is-new {
+        border-color: rgba(41, 151, 255, 0.4);
+        box-shadow: 0 0 0 3px rgba(41, 151, 255, 0.12);
+    }
+
+    .message-status {
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--dk-text-2);
+    }
+
+    .message-card.is-new .message-status {
+        background: rgba(41, 151, 255, 0.16);
+        color: var(--dk-accent-soft);
+    }
+
+    .message-body {
+        color: var(--dk-text-2);
+    }
+
+    .admin-btn-primary {
+        background: linear-gradient(180deg, #38a3ff 0%, #0a84ff 100%);
+        border-color: transparent;
+        color: #ffffff;
+    }
+
+    .admin-btn-danger:hover {
+        background: rgba(255, 69, 58, 0.12);
+        border-color: rgba(255, 69, 58, 0.4);
+        color: var(--dk-red);
+    }
+
+    .views-bar-track {
+        background: rgba(255, 255, 255, 0.08);
+    }
+
+    .admin-review-stars {
+        color: var(--dk-orange);
+    }
+
+    .admin-review-head,
+    .admin-review-text {
+        color: var(--dk-text);
+    }
+
+    .subscriber-email {
+        color: var(--dk-text);
+    }
+
+    .user-avatar {
+        box-shadow: 0 8px 14px -8px rgba(10, 132, 255, 0.7);
+    }
+
+    /* 其他 */
+    .scroll-hint {
+        color: var(--dk-text-3);
+    }
+
+    .contact-form .form-optional,
+    .form-optional {
+        color: var(--dk-text-3);
+    }
+
+    .legal-links,
+    .legal-links a {
+        color: var(--dk-text-3);
+    }
+
+    .legal-links a:hover {
+        color: var(--dk-accent-soft);
+    }
+
+    .home-stats .home-stat {
+        background: var(--dk-card-bg);
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        background: var(--dk-bg);
+    }
+}
+
+/* ===== 21. 法律页面、评价加载更多、后台扩展（来源 / 群发） ===== */
+.legal-container {
+    max-width: 760px;
+    margin: 56px auto 100px;
+    padding: 0 20px;
+    position: relative;
+    z-index: 10;
+}
+
+.legal-title {
+    font-size: 44px;
+    font-weight: 800;
+    letter-spacing: -1.5px;
+    margin: 12px 0 8px;
+    color: #1d1d1f;
+}
+
+.legal-updated {
+    margin: 0 0 28px;
+    font-size: 14px;
+    color: #86868b;
+}
+
+.legal-intro {
+    margin: 0 0 30px;
+    font-size: 17px;
+    line-height: 1.7;
+    color: #424245;
+}
+
+.legal-section {
+    margin-bottom: 26px;
+}
+
+.legal-section h2 {
+    margin: 0 0 8px;
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    color: #1d1d1f;
+}
+
+.legal-section p {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.75;
+    color: #424245;
+}
+
+.legal-links {
+    margin: 36px 0 0;
+    font-size: 14px;
+    color: #86868b;
+}
+
+.legal-links a {
+    color: #0071e3;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.legal-links a:hover {
+    text-decoration: underline;
+}
+
+.reviews-more-row {
+    display: flex;
+    justify-content: center;
+    margin-top: 18px;
+}
+
+.reviews-more-btn {
+    padding: 12px 28px;
+    font-size: 15px;
+}
+
+/* 后台：访问来源、群发邮件 */
+.views-sources {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.views-sources:empty {
+    display: none;
+}
+
+.views-source {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    font-size: 12px;
+}
+
+.views-source i {
+    font-style: normal;
+    color: #6e6e73;
+}
+
+.views-source b {
+    color: #0071e3;
+    font-weight: 700;
+}
+
+.broadcast-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.broadcast-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: #1d1d1f;
+}
+
+.broadcast-note {
+    margin: 0;
+    font-size: 12.5px;
+    color: #86868b;
+    line-height: 1.5;
+}
+
+.broadcast-form input,
+.broadcast-form textarea {
+    width: 100%;
+    font: inherit;
+    font-size: 13.5px;
+    color: #1d1d1f;
+    background: #f5f5f7;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 12px;
+    padding: 10px 12px;
+    outline: none;
+    resize: vertical;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.broadcast-form input:focus,
+.broadcast-form textarea:focus {
+    background: #ffffff;
+    border-color: rgba(0, 113, 227, 0.55);
+    box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.12);
+}
+
+.broadcast-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.broadcast-row .form-status {
+    margin: 0;
+    flex: 1 1 140px;
+    min-height: 1.3em;
+    font-size: 12.5px;
+    color: #6e6e73;
+}
+
+.broadcast-row .form-status.is-success {
+    color: #1a7f37;
+}
+
+.broadcast-row .form-status.is-error {
+    color: #d70015;
+}
+
+@media (max-width: 640px) {
+    .legal-title {
+        font-size: 34px;
+    }
+    .legal-intro,
+    .legal-section p {
+        font-size: 15.5px;
+    }
+}
+
+/* 深色模式：表单标签、法律页面、后台扩展（放在文件末尾以覆盖前面同优先级规则） */
+@media (prefers-color-scheme: dark) {
+    .account-card .form-field label,
+    .settings-block .form-field label,
+    .review-form .form-field label,
+    .account-card .form-field label span,
+    .settings-block .form-field label span,
+    .contact-form .form-field label {
+        color: #d5d9e2;
+    }
+
+    .settings-block .form-field input::placeholder,
+    .account-card .form-field input::placeholder,
+    .contact-form .form-field input::placeholder,
+    .contact-form .form-field textarea::placeholder {
+        color: #737a8c;
+    }
+
+    .account-card .form-optional,
+    .settings-block .form-optional {
+        color: #8a90a0;
+    }
+
+    .legal-title,
+    .legal-section h2 {
+        color: #f5f5f7;
+    }
+
+    .legal-intro,
+    .legal-section p {
+        color: #c3c8d4;
+    }
+
+    .legal-updated {
+        color: #8a90a0;
+    }
+
+    .legal-links {
+        color: #8a90a0;
+    }
+
+    .legal-links a {
+        color: #6db8ff;
+    }
+
+    .views-source {
+        background: rgba(255, 255, 255, 0.06);
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .views-source i {
+        color: #b4b9c6;
+    }
+
+    .views-source b {
+        color: #6db8ff;
+    }
+
+    .broadcast-form {
+        border-top-color: rgba(255, 255, 255, 0.09);
+    }
+
+    .broadcast-title {
+        color: #f5f5f7;
+    }
+
+    .broadcast-note,
+    .broadcast-row .form-status {
+        color: #8a90a0;
+    }
+
+    .broadcast-form input,
+    .broadcast-form textarea {
+        background: rgba(255, 255, 255, 0.055);
+        border-color: rgba(255, 255, 255, 0.11);
+        color: #f5f5f7;
+    }
+
+    .broadcast-form input:focus,
+    .broadcast-form textarea:focus {
+        background: rgba(255, 255, 255, 0.085);
+        border-color: rgba(41, 151, 255, 0.65);
+        box-shadow: 0 0 0 4px rgba(41, 151, 255, 0.18);
+    }
+
+    .broadcast-row .form-status.is-success {
+        color: #32d74b;
+    }
+
+    .broadcast-row .form-status.is-error {
+        color: #ff6961;
+    }
+
+    .pw-checks li.ok {
+        color: #32d74b !important;
+    }
+
+    .form-status.is-success {
+        color: #32d74b;
     }
 }

@@ -219,3 +219,12 @@ backend/
 
 启用邮件：在 https://resend.com 注册 → 创建 API Key → `cf workers secrets update RESEND_API_KEY --worker mqa-api --type secret_text --text <key>`（或 Dashboard 设置）。
 启用 GitHub 登录：GitHub → Settings → Developer settings → OAuth Apps → New OAuth App，Homepage 填 `https://happppy-mac.github.io`，Callback URL 填 `https://mqa-api.mqa-malite.workers.dev/v1/auth/github/callback`，把 Client ID 填到 `GITHUB_CLIENT_ID`，Client Secret 设为 secret `GITHUB_CLIENT_SECRET`。
+
+## 补充（0004）：独立访客、访问来源、群发通知、数据库备份
+
+新增迁移：`migrations/0004_analytics.sql`（`visitors` 每日独立访客哈希表、`visit_sources` 来源统计表）。
+
+- `POST /v1/analytics/view` 接受 `{path, source}`，`source` 只能是 `direct / search / social / github / other`；独立访客用「IP + 浏览器标识 + 日期」的加盐 SHA-256 哈希按天去重，不存原始 IP
+- `GET /v1/admin/overview` 的 `views` 新增 `visitorsToday`（今日独立访客）和 `sources`（近 7 天来源分布）
+- `POST /v1/admin/broadcast` `{subject, message}` → 通过 Resend batch API 群发给所有订阅者（每批 50 封），返回 `{total, sent, failed}`；未配置邮件服务时返回 503
+- `GET /v1/admin/backup` → 导出 users / messages / app_stats / download_daily / reviews / subscribers / page_views / visit_sources 的完整 JSON；本地可用 `./scripts/backup.sh` 下载到 `backups/`

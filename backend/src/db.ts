@@ -761,3 +761,64 @@ export async function pageViewsByDay(sinceDay: string): Promise<{ day: string; c
 		.all<{ day: string; count: number }>();
 	return result.results ?? [];
 }
+
+export async function recordVisitor(day: string, visitorHash: string): Promise<void> {
+	await env.DB.prepare("INSERT OR IGNORE INTO visitors (day, visitor_hash) VALUES (?, ?)")
+		.bind(day, visitorHash)
+		.run();
+}
+
+export async function visitorCount(day: string): Promise<number> {
+	const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM visitors WHERE day = ?")
+		.bind(day)
+		.first<{ count: number }>();
+	return row?.count ?? 0;
+}
+
+export async function incrementVisitSource(day: string, source: string): Promise<void> {
+	await env.DB.prepare(
+		`INSERT INTO visit_sources (day, source, count) VALUES (?, ?, 1)
+		 ON CONFLICT(day, source) DO UPDATE SET count = count + 1`,
+	)
+		.bind(day, source)
+		.run();
+}
+
+export async function visitSourcesSince(
+	sinceDay: string,
+): Promise<{ source: string; count: number }[]> {
+	const result = await env.DB.prepare(
+		"SELECT source, SUM(count) AS count FROM visit_sources WHERE day >= ? GROUP BY source ORDER BY count DESC",
+	)
+		.bind(sinceDay)
+		.all<{ source: string; count: number }>();
+	return result.results ?? [];
+}
+
+export async function subscriberEmails(): Promise<string[]> {
+	const result = await env.DB.prepare("SELECT email FROM subscribers ORDER BY id").all<{
+		email: string;
+	}>();
+	return (result.results ?? []).map((row) => row.email);
+}
+
+/** Full JSON export of the important tables (used by GET /v1/admin/backup). */
+export async function exportDatabase(): Promise<Record<string, unknown[]>> {
+	const tables: Record<string, string> = {
+		users:
+			"SELECT id, email, name, password_hash, created_at, email_verified, github_id FROM users ORDER BY id",
+		messages: "SELECT * FROM messages ORDER BY id",
+		app_stats: "SELECT * FROM app_stats ORDER BY slug",
+		download_daily: "SELECT * FROM download_daily ORDER BY slug, day",
+		reviews: "SELECT * FROM reviews ORDER BY id",
+		subscribers: "SELECT * FROM subscribers ORDER BY id",
+		page_views: "SELECT * FROM page_views ORDER BY day, path",
+		visit_sources: "SELECT * FROM visit_sources ORDER BY day, source",
+	};
+	const out: Record<string, unknown[]> = {};
+	for (const [name, sql] of Object.entries(tables)) {
+		const result = await env.DB.prepare(sql).all();
+		out[name] = result.results ?? [];
+	}
+	return out;
+}

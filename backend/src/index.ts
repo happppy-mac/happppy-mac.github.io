@@ -58,18 +58,30 @@ import {
 	markMessageRead,
 	messageCounts,
 	pageViewsByDay,
+	exportDatabase,
+	incrementVisitSource,
 	recordPageView,
+	recordVisitor,
 	registerRateLimit,
 	reviewCount,
 	setEmailVerified,
 	subscriberCount,
+	subscriberEmails,
 	toPublicUser,
 	updateUserName,
 	updateUserPassword,
 	upsertReview,
 	userCount,
+	visitSourcesSince,
+	visitorCount,
 } from "./db.ts";
-import { emailConfigured, isPlaceholderSecret, notifyOwner, sendEmail } from "./mail.ts";
+import {
+	emailConfigured,
+	isPlaceholderSecret,
+	notifyOwner,
+	sendBroadcast,
+	sendEmail,
+} from "./mail.ts";
 
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -270,6 +282,18 @@ async function route(
 			throw new ApiError(404, "review_not_found", "Review not found");
 		}
 		return json({ ok: true });
+	}
+	if (method === "GET" && path === "/v1/admin/backup") {
+		await requireAdmin(request);
+		return json({
+			exportedAt: new Date().toISOString(),
+			database: "mqa-api-db",
+			tables: await exportDatabase(),
+		});
+	}
+	if (method === "POST" && path === "/v1/admin/broadcast") {
+		await requireAdmin(request);
+		return await adminBroadcast(request);
 	}
 	if (method === "GET" && path === "/v1/admin/subscribers") {
 		await requireAdmin(request);
@@ -671,20 +695,39 @@ const ALLOWED_VIEW_PATHS = new Set([
 	"other",
 ]);
 
+const ALLOWED_SOURCES = new Set(["direct", "search", "social", "github", "other"]);
+
 async function recordView(request: Request): Promise<Response> {
 	const body = await readJson<unknown>(request);
 	const fields = isRecord(body) ? body : {};
 	const raw = asString(fields.path, 32).toLowerCase();
 	const path = ALLOWED_VIEW_PATHS.has(raw) ? raw : "other";
+	const rawSource = asString(fields.source, 16).toLowerCase();
+	const source = ALLOWED_SOURCES.has(rawSource) ? rawSource : "direct";
+
 	const ipHash = await sha256Hex(`mqa-view:${clientIp(request)}`);
 	const quota = await consumeRateLimit("view", ipHash, 120, 60 * 60 * 1000);
 	if (quota.allowed) {
-		await recordPageView(dayString(new Date()), path);
+		const day = dayString(new Date());
+		await recordPageView(day, path);
+		await incrementVisitSource(day, source);
+		// Daily unique visitor: a salted hash of IP + browser + day, never the raw values.
+		const userAgent = request.headers.get("user-agent") ?? "";
+		const visitorHash = (await sha256Hex(`mqa-uv:${clientIp(request)}:${userAgent}:${day}`)).slice(
+			0,
+			32,
+		);
+		await recordVisitor(day, visitorHash);
 	}
 	return json({ ok: true });
 }
 
-async function viewOverview(): Promise<{ today: number; week: { day: string; count: number }[] }> {
+async function viewOverview(): Promise<{
+	today: number;
+	visitorsToday: number;
+	week: { day: string; count: number }[];
+	sources: { source: string; count: number }[];
+}> {
 	const now = Date.now();
 	const days: string[] = [];
 	for (let i = 6; i >= 0; i -= 1) days.push(dayString(new Date(now - i * 24 * 60 * 60 * 1000)));
@@ -692,7 +735,36 @@ async function viewOverview(): Promise<{ today: number; week: { day: string; cou
 	const map: Record<string, number> = {};
 	for (const row of rows) map[row.day] = row.count;
 	const week = days.map((day) => ({ day, count: map[day] ?? 0 }));
-	return { today: map[days[days.length - 1]] ?? 0, week };
+	const today = days[days.length - 1];
+	return {
+		today: map[today] ?? 0,
+		visitorsToday: await visitorCount(today),
+		week,
+		sources: await visitSourcesSince(days[0]),
+	};
+}
+
+async function adminBroadcast(request: Request): Promise<Response> {
+	const body = await readJson<unknown>(request);
+	const fields = isRecord(body) ? body : {};
+	const subject = asString(fields.subject, 150);
+	const message = asMultilineString(fields.message, 5000);
+	if (subject.length < 2) {
+		throw new ApiError(400, "subject_required", "Please enter a subject");
+	}
+	if (message.length < 5) {
+		throw new ApiError(400, "message_too_short", "Please write the announcement text");
+	}
+	if (!emailConfigured() && env.LOCAL_DEV !== "true") {
+		throw new ApiError(
+			503,
+			"email_not_configured",
+			"Email delivery is not configured yet (RESEND_API_KEY missing)",
+		);
+	}
+	const recipients = await subscriberEmails();
+	const result = await sendBroadcast(recipients, subject, message);
+	return json({ total: recipients.length, sent: result.sent, failed: result.failed });
 }
 
 async function subscribe(request: Request, ctx: ExecutionContext): Promise<Response> {

@@ -6,6 +6,7 @@
     <title data-i18n="title.app">App · MQA MacLite</title>
     <meta name="description" content="Details, changelog, ratings and download for apps on MQA MacLite.">
     <meta name="theme-color" content="#0071e3">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#05070d">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="MQA MacLite">
     <meta property="og:title" content="App · MQA MacLite">
@@ -21,7 +22,7 @@
     <link rel="icon" type="image/png" href="IYM-AutoClicker.png">
 
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=31">
+    <link rel="stylesheet" href="style.css?v=32">
 </head>
 <body>
 
@@ -55,8 +56,8 @@
 
     <!-- 引入 JS -->
     <script src="script.js?v=2"></script>
-    <script src="site-content.js?v=2"></script>
-    <script src="i18n.js?v=6"></script>
+    <script src="site-content.js?v=3"></script>
+    <script src="i18n.js?v=7"></script>
     <script>
         (function () {
             const root = document.getElementById('app-root');
@@ -306,6 +307,9 @@
                             '</div>' +
                         '</article>';
                     }).join('') + '</div>';
+                    if (reviewsData.reviews.length < summary.count) {
+                        html += '<div class="reviews-more-row"><button type="button" class="settings-secondary-btn reviews-more-btn" id="reviews-more">' + esc(t('app.reviews.more')) + '</button></div>';
+                    }
                 } else if (summary.count === 0) {
                     html += '<p class="app-empty">' + esc(t('app.reviews.empty')) + '</p>';
                 }
@@ -324,6 +328,24 @@
                         const on = Number(btn.getAttribute('data-star')) <= draftRating;
                         btn.classList.toggle('is-on', on);
                         btn.setAttribute('aria-checked', Number(btn.getAttribute('data-star')) === draftRating ? 'true' : 'false');
+                    });
+                    return;
+                }
+                const more = event.target && event.target.closest ? event.target.closest('#reviews-more') : null;
+                if (more && currentApp && !more.disabled) {
+                    more.disabled = true;
+                    more.textContent = t('app.loading');
+                    MQA.apiRequest('/v1/apps/' + encodeURIComponent(currentApp.slug) + '/reviews?limit=20&offset=' + reviewsData.reviews.length, { auth: true }).then(function (data) {
+                        const known = {};
+                        reviewsData.reviews.forEach(function (item) { known[item.id] = true; });
+                        (data.reviews || []).forEach(function (item) { if (!known[item.id]) reviewsData.reviews.push(item); });
+                        if (data.summary) reviewsData.summary = data.summary;
+                        if (data.mine) reviewsData.mine = data.mine;
+                        paintReviews();
+                    }).catch(function (err) {
+                        more.disabled = false;
+                        more.textContent = t('app.reviews.more');
+                        window.alert(MQA.errorMessage(err));
                     });
                     return;
                 }

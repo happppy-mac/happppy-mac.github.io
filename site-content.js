@@ -382,11 +382,25 @@
         };
         const name = map[window.location.pathname];
         if (!name) return;
+        // 来源只分粗粒度类别：直接访问 / 搜索引擎 / 社交媒体 / GitHub / 其他
+        let source = 'direct';
+        try {
+            if (document.referrer) {
+                const ref = new URL(document.referrer);
+                if (ref.hostname !== window.location.hostname) {
+                    const host = ref.hostname.replace(/^www\./, '');
+                    if (host === 'github.com' || host.endsWith('.github.io') || host.endsWith('githubusercontent.com')) source = 'github';
+                    else if (/(^|\.)(google|bing|baidu|duckduckgo|yandex|sogou|so|ecosia)\./.test(host) || host === 'search.brave.com') source = 'search';
+                    else if (/(twitter|x\.com|facebook|instagram|reddit|youtube|tiktok|weibo|zhihu|bilibili|telegram|t\.me|linkedin|threads|mastodon|discord)/.test(host)) source = 'social';
+                    else source = 'other';
+                }
+            }
+        } catch (e) {}
         try {
             fetch(apiUrl('/v1/analytics/view'), {
                 method: 'POST',
                 headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ path: name }),
+                body: JSON.stringify({ path: name, source: source }),
                 keepalive: true
             }).catch(function () {});
         } catch (e) {}

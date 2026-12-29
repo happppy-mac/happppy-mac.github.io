@@ -397,6 +397,11 @@
         'app.reviews.many': '{n} reviews',
         'app.reviews.you': 'You',
         'app.reviews.confirm.delete': 'Delete your review?',
+        'app.reviews.more': 'Load more reviews',
+        'legal.eyebrow': 'LEGAL',
+        'legal.updated': 'Last updated: December 29, 2026',
+        'legal.privacy': 'Privacy Policy',
+        'legal.terms': 'Terms of Service',
 
         'acct.forgot.link': 'Forgot password?',
         'acct.forgot.title': 'Reset your password.',
@@ -468,6 +473,11 @@
         'app.reviews.many': '{n} 条评价',
         'app.reviews.you': '你',
         'app.reviews.confirm.delete': '确定删除你的评价吗？',
+        'app.reviews.more': '加载更多评价',
+        'legal.eyebrow': '法律条款',
+        'legal.updated': '最后更新：2026 年 12 月 29 日',
+        'legal.privacy': '隐私政策',
+        'legal.terms': '服务条款',
 
         'acct.forgot.link': '忘记密码？',
         'acct.forgot.title': '重置密码。',
@@ -514,6 +524,66 @@
         'index.stats.apps': '软件',
         'index.stats.downloads': '累计下载',
         'index.stats.users': '注册用户'
+    });
+
+    Object.assign(DICT.en, {
+        'privacy.title': 'Privacy Policy',
+        'privacy.intro': 'MQA MacLite is a small static website and app showcase. This page explains what data is collected when you use it, why, and how you can remove it.',
+        'privacy.s1.h': 'What we collect',
+        'privacy.s1.p': 'Account: if you create an account we store your name, email address and a hashed password (PBKDF2 with a random salt). You can optionally sign in with GitHub, in which case we receive your GitHub name and verified email address. Content: messages you send through the contact form, reviews you post (rating and text) and the email address you use to subscribe to app announcements.',
+        'privacy.s2.h': 'Automatically collected',
+        'privacy.s2.p': 'Download counts per app, page view counts, and coarse traffic sources (direct, search, social, GitHub, other). For rate limiting and daily unique visitor counts we derive salted SHA-256 hashes of your IP address and browser user agent — raw IP addresses are never stored.',
+        'privacy.s3.h': 'Cookies and local storage',
+        'privacy.s3.p': 'We do not use cookies or third-party analytics. Your language choice, preferences and sign-in session are kept in your browser local storage (or session storage when you turn off “Stay signed in”) and never sent anywhere else.',
+        'privacy.s4.h': 'Third-party services',
+        'privacy.s4.p': 'The site and API are hosted on GitHub Pages and Cloudflare (Workers, D1). Optional emails are delivered through Resend, and optional sign-in uses GitHub OAuth. These providers process data on our behalf under their own privacy policies.',
+        'privacy.s5.h': 'Your rights',
+        'privacy.s5.p': 'You can change your name, password and preferences at any time in Account settings. Deleting your account in Settings → Danger zone removes your profile, sign-in details and all active sessions. Messages, reviews and anonymous statistics may remain unless you ask us to remove them.',
+        'privacy.s6.h': 'Contact',
+        'privacy.s6.p': 'Questions about your data? Email maxtt.q@icloud.com or use the contact page.',
+
+        'terms.title': 'Terms of Service',
+        'terms.intro': 'By using MQA MacLite you agree to these simple terms.',
+        'terms.s1.h': 'The software',
+        'terms.s1.p': 'Apps offered here are provided free of charge, as-is, without warranty of any kind. You are responsible for how you use them — for example, only use automation tools where such use is allowed.',
+        'terms.s2.h': 'Your account',
+        'terms.s2.p': 'Keep your password safe and do not abuse the service (spam, automated attacks, harmful content). We may remove accounts or content that break these rules.',
+        'terms.s3.h': 'Reviews and messages',
+        'terms.s3.p': 'You keep ownership of what you post, but grant us permission to display reviews on the site. Do not post other people’s personal information or unlawful content.',
+        'terms.s4.h': 'Changes',
+        'terms.s4.p': 'Features and these terms may change as the site grows. Significant changes will be noted on this page.',
+        'terms.s5.h': 'Contact',
+        'terms.s5.p': 'Questions? Email maxtt.q@icloud.com.'
+    });
+
+    Object.assign(DICT.zh, {
+        'privacy.title': '隐私政策',
+        'privacy.intro': 'MQA MacLite 是一个小型的静态网站和软件展示页。本页说明你在使用本站时我们收集哪些数据、为什么收集，以及如何删除它们。',
+        'privacy.s1.h': '我们收集的信息',
+        'privacy.s1.p': '账号：注册时我们会保存你的名字、邮箱地址和经过哈希处理的密码（PBKDF2 + 随机盐）。你也可以选择用 GitHub 登录，此时我们会收到你的 GitHub 名字和已验证的邮箱。内容：你通过联系表单发送的留言、发表的评价（星级和文字），以及订阅新软件通知时填写的邮箱。',
+        'privacy.s2.h': '自动收集的信息',
+        'privacy.s2.p': '每个软件的下载次数、页面浏览次数，以及粗粒度的访问来源（直接访问、搜索引擎、社交媒体、GitHub、其他网站）。为了限流和统计每日独立访客，我们会用加盐 SHA-256 哈希处理你的 IP 地址和浏览器标识——原始 IP 地址不会被保存。',
+        'privacy.s3.h': 'Cookie 与本地存储',
+        'privacy.s3.p': '本站不使用 Cookie，也不接入第三方统计。你的语言选择、偏好设置和登录状态只保存在浏览器的本地存储（关闭「保持登录」时存在会话存储）中，不会发送到其它地方。',
+        'privacy.s4.h': '第三方服务',
+        'privacy.s4.p': '网站和接口托管在 GitHub Pages 与 Cloudflare（Workers、D1）上；可选的邮件通过 Resend 发送，可选的登录使用 GitHub OAuth。这些服务商按其各自的隐私政策代表我们处理数据。',
+        'privacy.s5.h': '你的权利',
+        'privacy.s5.p': '你可以随时在「账号设置」里修改名字、密码和偏好。在设置 → 危险区删除账号会移除你的资料、登录信息和所有登录会话；留言、评价和匿名统计数据可能仍会保留，除非你联系我们删除。',
+        'privacy.s6.h': '联系我们',
+        'privacy.s6.p': '对数据有疑问？发邮件到 maxtt.q@icloud.com，或通过联系页告诉我们。',
+
+        'terms.title': '服务条款',
+        'terms.intro': '使用 MQA MacLite 即表示你同意以下简单条款。',
+        'terms.s1.h': '关于软件',
+        'terms.s1.p': '本站提供的软件均免费、按现状提供，不附带任何形式的担保。你需要对自己的使用方式负责——例如只在允许的场景下使用自动化工具。',
+        'terms.s2.h': '关于账号',
+        'terms.s2.p': '请妥善保管密码，不要滥用本站服务（垃圾信息、自动化攻击、违法或有害内容）。我们可能会移除违反这些规则的账号或内容。',
+        'terms.s3.h': '评价与留言',
+        'terms.s3.p': '你发布的内容归你所有，但你授权我们在网站上展示你的评价。请不要发布他人的个人信息或违法内容。',
+        'terms.s4.h': '条款变更',
+        'terms.s4.p': '随着网站发展，功能和本条款可能会更新，重要变更会注明在本页。',
+        'terms.s5.h': '联系我们',
+        'terms.s5.p': '有疑问？发邮件到 maxtt.q@icloud.com。'
     });
 
     // 后端返回的常见错误码 → 中文提示

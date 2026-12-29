@@ -33,6 +33,14 @@
     const viewsWeekTotal = document.getElementById('views-week-total');
     const adminReviewList = document.getElementById('admin-review-list');
     const subscriberList = document.getElementById('subscriber-list');
+    const statVisitors = document.getElementById('stat-visitors');
+    const viewsSources = document.getElementById('views-sources');
+    const broadcastForm = document.getElementById('broadcast-form');
+    const broadcastSubject = document.getElementById('broadcast-subject');
+    const broadcastMessage = document.getElementById('broadcast-message');
+    const broadcastStatus = document.getElementById('broadcast-status');
+    const broadcastSubmit = document.getElementById('broadcast-submit');
+    const backupBtn = document.getElementById('backup-btn');
     const refreshBtn = document.getElementById('refresh-btn');
     const logoutBtn = document.getElementById('logout-btn');
     const tabs = Array.prototype.slice.call(document.querySelectorAll('.admin-tabs button'));
@@ -214,6 +222,7 @@
         if (statSubs) statSubs.textContent = (overview && overview.subscribers && overview.subscribers.total) || 0;
         const views = overview && overview.views ? overview.views : { today: 0, week: [] };
         if (statViews) statViews.textContent = views.today || 0;
+        if (statVisitors) statVisitors.textContent = views.visitorsToday || 0;
         renderViews(views);
         renderDownloads(apps);
     }
@@ -228,6 +237,15 @@
         const max = week.reduce(function (value, day) { return Math.max(value, Number(day.count) || 0); }, 1);
         const total = week.reduce(function (sum, day) { return sum + (Number(day.count) || 0); }, 0);
         if (viewsWeekTotal) viewsWeekTotal.textContent = '共 ' + total + ' 次';
+        if (viewsSources) {
+            const sourceNames = { direct: '直接访问', search: '搜索引擎', social: '社交媒体', github: 'GitHub', other: '其他网站' };
+            const sources = Array.isArray(views.sources) ? views.sources : [];
+            viewsSources.innerHTML = sources.length
+                ? sources.slice(0, 6).map(function (item) {
+                    return '<span class="views-source"><i>' + esc(sourceNames[item.source] || item.source) + '</i><b>' + (Number(item.count) || 0) + '</b></span>';
+                }).join('')
+                : '';
+        }
         viewsChart.innerHTML = week.map(function (day) {
             const count = Number(day.count) || 0;
             const height = Math.max(4, Math.round((count / max) * 100));
@@ -460,6 +478,55 @@
             apiFetch('/v1/admin/reviews/' + encodeURIComponent(btn.getAttribute('data-review-id')), { method: 'DELETE' })
                 .then(refresh)
                 .catch(handleError);
+        });
+    }
+
+    if (backupBtn) {
+        backupBtn.addEventListener('click', function () {
+            if (!session) return;
+            backupBtn.disabled = true;
+            backupBtn.textContent = '导出中…';
+            apiFetch('/v1/admin/backup').then(function (data) {
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'mqa-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+            }).catch(handleError).then(function () {
+                backupBtn.disabled = false;
+                backupBtn.textContent = '下载备份';
+            });
+        });
+    }
+
+    if (broadcastForm) {
+        broadcastForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            if (!session) return;
+            const subject = broadcastSubject.value.trim();
+            const message = broadcastMessage.value.trim();
+            function setBroadcastStatus(text, type) {
+                if (!broadcastStatus) return;
+                broadcastStatus.textContent = text;
+                broadcastStatus.className = 'form-status' + (type ? ' is-' + type : '');
+            }
+            if (subject.length < 2) { setBroadcastStatus('请填写邮件主题', 'error'); broadcastSubject.focus(); return; }
+            if (message.length < 5) { setBroadcastStatus('请填写正文内容', 'error'); broadcastMessage.focus(); return; }
+            if (!window.confirm('确定把这封邮件发送给全部订阅者吗？发送后无法撤回。')) return;
+            if (broadcastSubmit) broadcastSubmit.disabled = true;
+            setBroadcastStatus('发送中…', '');
+            apiFetch('/v1/admin/broadcast', { method: 'POST', body: { subject: subject, message: message } }).then(function (data) {
+                setBroadcastStatus('已发送 ' + (data.sent || 0) + ' 封，失败 ' + (data.failed || 0) + ' 封（共 ' + (data.total || 0) + ' 位订阅者）', data.failed ? 'error' : 'success');
+                if (!data.failed) broadcastForm.reset();
+            }).catch(function (error) {
+                setBroadcastStatus((error && error.message) || '发送失败', 'error');
+            }).then(function () {
+                if (broadcastSubmit) broadcastSubmit.disabled = false;
+            });
         });
     }
 

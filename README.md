@@ -18,6 +18,10 @@ account.html          账号页（注册、登录、设置：资料、偏好设�
 account.js            账号页逻辑（登录态由 site-content.js 管理）
 manifest.webmanifest / sw.js / icons/   PWA：可「添加到主屏幕」并离线打开
 robots.txt / sitemap.xml                搜索引擎收录配置
+privacy.html / terms.html               隐私政策 / 服务条款（中英双语）
+scripts/backup.sh                     下载线上数据库备份到 backups/（已 git 忽略）
+tests/smoke.test.mjs                  线上冒烟测试（node --test tests/smoke.test.mjs）
+ci/github-actions.yml                 GitHub Actions 工作流模板（复制到 .github/workflows/ci.yml 即可启用 CI）
 style.css / script.js 样式与背景特效（Inter 字体自托管在 fonts/，不依赖 Google Fonts）
 fonts/                Inter 字体文件（latin / latin-ext woff2）
 site-content.js       读取 content/apps.json + Markdown 渲染 + 后端 API 地址（API_BASE）

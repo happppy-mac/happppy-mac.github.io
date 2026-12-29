@@ -12,7 +12,7 @@
     <!-- Inter 字体：已自托管在 fonts/ 目录，由 style.css 里的 @font-face 引入 -->
 
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=31">
+    <link rel="stylesheet" href="style.css?v=32">
     <link rel="stylesheet" href="admin.css?v=2">
 </head>
 <body>
@@ -66,6 +66,7 @@
                     <h1 class="admin-title">留言与下载</h1>
                 </div>
                 <div class="admin-actions">
+                    <button type="button" class="admin-btn" id="backup-btn">下载备份</button>
                     <button type="button" class="admin-btn" id="refresh-btn">刷新</button>
                     <button type="button" class="admin-btn" id="logout-btn">退出</button>
                 </div>
@@ -91,8 +92,12 @@
                     <strong id="stat-users">0</strong>
                 </div>
                 <div class="admin-stat is-accent">
-                    <p>今日访问</p>
+                    <p>今日浏览（PV）</p>
                     <strong id="stat-views">0</strong>
+                </div>
+                <div class="admin-stat is-accent">
+                    <p>今日访客（UV）</p>
+                    <strong id="stat-visitors">0</strong>
                 </div>
                 <div class="admin-stat">
                     <p>评价</p>
@@ -140,6 +145,7 @@
                         <div class="views-chart" id="views-chart">
                             <p class="admin-empty">加载中…</p>
                         </div>
+                        <div class="views-sources" id="views-sources"></div>
                     </section>
 
                     <!-- 最新评价 -->
@@ -160,6 +166,16 @@
                         <div class="subscriber-list" id="subscriber-list">
                             <p class="admin-empty">加载中…</p>
                         </div>
+                        <form id="broadcast-form" class="broadcast-form" novalidate>
+                            <h3 class="broadcast-title">群发通知邮件</h3>
+                            <p class="broadcast-note">会通过 Resend 发送给上面所有订阅者，请确认内容无误。</p>
+                            <input id="broadcast-subject" type="text" maxlength="150" placeholder="邮件主题，例如：新软件 AlwaysOnTop 上线了" required>
+                            <textarea id="broadcast-message" rows="4" maxlength="5000" placeholder="正文内容（纯文本）…" required></textarea>
+                            <div class="broadcast-row">
+                                <button type="submit" class="admin-btn admin-btn-primary" id="broadcast-submit">发送给全部订阅者</button>
+                                <p class="form-status" id="broadcast-status" role="status" aria-live="polite"></p>
+                            </div>
+                        </form>
                     </section>
 
                     <!-- 注册用户 -->
@@ -179,7 +195,7 @@
 
     <!-- 引入 JS -->
     <script src="script.js?v=2"></script>
-    <script src="site-content.js?v=2"></script>
-    <script src="admin.js"></script>
+    <script src="site-content.js?v=3"></script>
+    <script src="admin.js?v=2"></script>
 </body>
 </html>

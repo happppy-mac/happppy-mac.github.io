@@ -902,6 +902,92 @@ it("reports auth providers and refuses GitHub login until configured", async () 
 	expect(await errorCode(start)).toBe("github_not_configured");
 });
 
+it("tracks unique visitors and traffic sources, broadcasts to subscribers and exports a backup", async () => {
+	// Two page views from the same IP + UA count as one unique visitor
+	const viewHeaders = {
+		"cf-connecting-ip": "203.0.113.120",
+		"user-agent": "MQA-Test-Browser/1.0",
+		origin: SITE_ORIGIN,
+	};
+	expect(
+		(await postJson("/v1/analytics/view", { path: "software", source: "github" }, viewHeaders))
+			.status,
+	).toBe(200);
+	expect(
+		(await postJson("/v1/analytics/view", { path: "index", source: "direct" }, viewHeaders)).status,
+	).toBe(200);
+
+	const overview = await SELF.fetch(`${BASE}/v1/admin/overview`, { headers: adminHeaders() });
+	expect(overview.status).toBe(200);
+	const body = (await overview.json()) as {
+		views: {
+			today: number;
+			visitorsToday: number;
+			week: { day: string; count: number }[];
+			sources: { source: string; count: number }[];
+		};
+	};
+	expect(body.views.today).toBeGreaterThanOrEqual(2);
+	expect(body.views.visitorsToday).toBeGreaterThanOrEqual(1);
+	expect(body.views.sources.some((item) => item.source === "github")).toBe(true);
+	expect(body.views.sources.some((item) => item.source === "direct")).toBe(true);
+
+	// Subscribe a recipient, then broadcast an announcement (dev mode pretends to send)
+	const sub = await postJson(
+		"/v1/subscribe",
+		{ email: "broadcast@example.com" },
+		{ "cf-connecting-ip": "203.0.113.121" },
+	);
+	expect(sub.status).toBe(200);
+
+	expect(
+		(
+			await postJson(
+				"/v1/admin/broadcast",
+				{ subject: "New app", message: "Hello everyone!" },
+				{ "cf-connecting-ip": "203.0.113.122" },
+			)
+		).status,
+	).toBe(401);
+
+	const noSubject = await postJson(
+		"/v1/admin/broadcast",
+		{ subject: "", message: "Hello everyone!" },
+		{ ...adminHeaders() },
+	);
+	expect(noSubject.status).toBe(400);
+
+	const sent = await postJson(
+		"/v1/admin/broadcast",
+		{ subject: "New app released", message: "Check out the new tool on MQA MacLite." },
+		{ ...adminHeaders() },
+	);
+	expect(sent.status).toBe(200);
+	const sentBody = (await sent.json()) as { total: number; sent: number; failed: number };
+	expect(sentBody.total).toBeGreaterThanOrEqual(1);
+	expect(sentBody.sent).toBe(sentBody.total);
+	expect(sentBody.failed).toBe(0);
+
+	// Backup export requires admin and contains the important tables
+	expect((await SELF.fetch(`${BASE}/v1/admin/backup`)).status).toBe(401);
+	const backup = await SELF.fetch(`${BASE}/v1/admin/backup`, { headers: adminHeaders() });
+	expect(backup.status).toBe(200);
+	const backupBody = (await backup.json()) as {
+		exportedAt: string;
+		tables: Record<string, unknown[]>;
+	};
+	expect(typeof backupBody.exportedAt).toBe("string");
+	expect(Array.isArray(backupBody.tables.users)).toBe(true);
+	expect(Array.isArray(backupBody.tables.messages)).toBe(true);
+	expect(Array.isArray(backupBody.tables.reviews)).toBe(true);
+	expect(Array.isArray(backupBody.tables.subscribers)).toBe(true);
+	expect(
+		backupBody.tables.subscribers.some(
+			(row) => (row as { email: string }).email === "broadcast@example.com",
+		),
+	).toBe(true);
+});
+
 async function errorCode(response: Response): Promise<string> {
 	return ((await response.json()) as { error: { code: string } }).error.code;
 }
