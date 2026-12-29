@@ -5823,3 +5823,10 @@ details.changelog-entry[open] > summary.changelog-head::after {
         color: #ff7b72;
     }
 }
+
+@media (max-width: 640px) {
+    .menu {
+        flex-wrap: wrap;
+        gap: 10px 24px;
+    }
+}

@@ -141,6 +141,8 @@
     }
 
     function showProfile(user) {
+        const hashPane = (window.location.hash || '').replace(/^#/, '');
+        if (SETTINGS_PANE_NAMES.indexOf(hashPane) !== -1) selectSettingsPane(hashPane, false);
         if (submissionForm && MQA.currentUser()) loadSubmissions();
         const initial = String(user.name || user.email || '?').trim().charAt(0).toUpperCase();
         profileAvatar.textContent = initial || '?';
@@ -283,10 +285,15 @@
         });
     });
 
-    selectSettingsPane((function () {
+    function paneFromHash() {
         const hash = (window.location.hash || '').replace(/^#/, '');
         return SETTINGS_PANE_NAMES.indexOf(hash) === -1 ? 'profile' : hash;
-    })(), false);
+    }
+
+    selectSettingsPane(paneFromHash(), false);
+    window.addEventListener('hashchange', function () {
+        if (MQA.currentUser()) selectSettingsPane(paneFromHash(), false);
+    });
 
     // ---------- 显示 / 隐藏密码 ----------
     document.querySelectorAll('[data-password-toggle]').forEach(function (btn) {
