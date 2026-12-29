@@ -69,7 +69,7 @@ import {
 	upsertReview,
 	userCount,
 } from "./db.ts";
-import { emailConfigured, notifyOwner, sendEmail } from "./mail.ts";
+import { emailConfigured, isPlaceholderSecret, notifyOwner, sendEmail } from "./mail.ts";
 
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -966,7 +966,7 @@ async function verifyEmail(request: Request): Promise<Response> {
 // ---------- GitHub OAuth ----------
 
 function githubConfigured(): boolean {
-	return !!(env.GITHUB_CLIENT_ID ?? "").trim() && !!(env.GITHUB_CLIENT_SECRET ?? "").trim();
+	return !!(env.GITHUB_CLIENT_ID ?? "").trim() && !isPlaceholderSecret(env.GITHUB_CLIENT_SECRET);
 }
 
 async function githubStart(request: Request): Promise<Response> {

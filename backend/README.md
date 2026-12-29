@@ -215,5 +215,7 @@ backend/
 | `MAIL_FROM`                                           | `MQA MacLite <onboarding@resend.dev>` | 发件人；用 Resend 时需是已验证域名或默认 onboarding 地址                                 |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`（Secret） | 未设置                                | GitHub OAuth App 的 Client ID / Secret；未设置时登录页不显示 GitHub 按钮                 |
 
+> 还没申请 Resend / GitHub 密钥时也可以部署：在 secrets 文件里把 `RESEND_API_KEY`、`GITHUB_CLIENT_SECRET` 写成占位值 `disabled`（代码会当作「未配置」处理，邮件相关接口提示未配置、GitHub 按钮隐藏）。以后拿到真实密钥，用 `cf workers secrets update <NAME> --worker mqa-api --type secret_text --text <真实值>` 覆盖即可，不需要改代码。
+
 启用邮件：在 https://resend.com 注册 → 创建 API Key → `cf workers secrets update RESEND_API_KEY --worker mqa-api --type secret_text --text <key>`（或 Dashboard 设置）。
 启用 GitHub 登录：GitHub → Settings → Developer settings → OAuth Apps → New OAuth App，Homepage 填 `https://happppy-mac.github.io`，Callback URL 填 `https://mqa-api.mqa-malite.workers.dev/v1/auth/github/callback`，把 Client ID 填到 `GITHUB_CLIENT_ID`，Client Secret 设为 secret `GITHUB_CLIENT_SECRET`。

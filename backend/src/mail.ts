@@ -1,8 +1,14 @@
 import { env } from "cloudflare:workers";
 
+/** Placeholder value stored in unconfigured secret slots so deploys succeed. */
+export function isPlaceholderSecret(value: string | undefined): boolean {
+	const trimmed = (value ?? "").trim();
+	return !trimmed || trimmed === "disabled";
+}
+
 /** True when a Resend API key is configured on the Worker. */
 export function emailConfigured(): boolean {
-	return !!(env.RESEND_API_KEY ?? "").trim();
+	return !isPlaceholderSecret(env.RESEND_API_KEY);
 }
 
 export type MailInput = {
@@ -17,7 +23,7 @@ export type MailInput = {
  */
 export async function sendEmail(input: MailInput): Promise<boolean> {
 	const apiKey = (env.RESEND_API_KEY ?? "").trim();
-	if (!apiKey) {
+	if (isPlaceholderSecret(apiKey)) {
 		if (env.LOCAL_DEV === "true") {
 			console.log(
 				JSON.stringify({
