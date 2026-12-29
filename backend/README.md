@@ -234,6 +234,7 @@ backend/
 新增迁移：`migrations/0005_submissions.sql`（`submissions` 表：软件信息、图标 / 截图 / 安装包的 KV key、状态 `pending / approved / rejected`、管理员备注、AI 预审结果 `ai_decision / ai_score / ai_reason`）。
 
 - 上传文件存在 Workers KV（绑定 `UPLOADS`，命名空间 `mqa-uploads`），key 形如 `submissions/<id>/<时间戳>-icon` / `-shot-N` / `-package.zip`，通过 `GET /v1/files/<key>` 读取（图片带 `nosniff`，安装包强制 `attachment` 下载）；单文件上限：图标 1.5 MB、截图 4 MB × 5 张、安装包 24 MB（KV 单值上限 25 MiB）
+- AI 预审的评判标准是网站初衷「轻量 + 功能性」：体积小、单一用途、真能解决 macOS 上的实际问题才算合格；臃肿、堆功能、Electron 式打包或看不出功能的提交会被拒绝或转人工复核；只有同时满足轻量和有用才给高分
 - AI 预审用 Workers AI（绑定 `AI`，模型 `AI_MODEL` 默认 `@cf/meta/llama-3.3-70b-instruct-fp8-fast`，失败时依次回退到 `@cf/zai-org/glm-4.7-flash`、`@cf/openai/gpt-oss-20b`）。`AI_ENABLED=true` 且 `AI_AUTO_APPROVE=true` 时：`approve` 且评分 ≥ 75 → 自动 `approved` 上架；`reject` → 自动 `rejected`；其余（`review` 或评分不足）→ `pending` 等人工审核。AI 关闭或调用失败时全部进入 `pending`，不会误删或误拒
 - 每个用户每天最多提交 10 次，同时最多 3 条待审核
 
