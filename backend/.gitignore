@@ -11,3 +11,4 @@ dist/
 
 # Local copy of the production ADMIN_TOKEN (never commit)
 .admin-token
+.oauth-github

@@ -38,7 +38,7 @@ export default defineConfig(({ mode }) => {
 				RESEND_API_KEY: bindings.secret(),
 				MAIL_FROM: bindings.text("MQA MacLite <onboarding@resend.dev>"),
 				// GitHub OAuth app (Settings -> Developer settings -> OAuth Apps)
-				GITHUB_CLIENT_ID: bindings.text(""),
+				GITHUB_CLIENT_ID: bindings.text("Ov23likIWTZX2v8j2B1n"),
 				GITHUB_CLIENT_SECRET: bindings.secret(),
 				// Local databases are created and seeded by the Worker; production uses migrations.
 				LOCAL_DEV: bindings.text(isProd ? "false" : "true"),
