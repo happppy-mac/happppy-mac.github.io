@@ -5215,3 +5215,8 @@ details.changelog-entry[open] > summary.changelog-head::after {
         color: #32d74b;
     }
 }
+
+/* 联系页顶部的数据条：贴近页面顶部，下面留出间距 */
+.contact-container .home-stats {
+    margin: 0 auto 40px;
+}

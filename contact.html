@@ -25,7 +25,7 @@
     <!-- Inter 字体：已自托管在 fonts/ 目录，由 style.css 里的 @font-face 引入 -->
 
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=33">
+    <link rel="stylesheet" href="style.css?v=34">
 </head>
 <body>
 
@@ -54,6 +54,22 @@
 
     <!-- 联系方式主体区 -->
     <main class="contact-container">
+        <!-- 网站数据（来自后端 /v1/stats） -->
+        <div class="home-stats" id="home-stats" hidden>
+            <div class="home-stat">
+                <strong id="stat-apps">0</strong>
+                <span data-i18n="index.stats.apps">Apps</span>
+            </div>
+            <div class="home-stat">
+                <strong id="stat-downloads">0</strong>
+                <span data-i18n="index.stats.downloads">Downloads</span>
+            </div>
+            <div class="home-stat">
+                <strong id="stat-users">0</strong>
+                <span data-i18n="index.stats.users">Members</span>
+            </div>
+        </div>
+
         <span class="contact-eyebrow" data-i18n="contact.eyebrow">CONTACT</span>
         <h1 class="contact-title" data-i18n="contact.title">Get in touch.</h1>
         <p class="contact-subtitle" data-i18n="contact.subtitle">Questions, feedback, or a project idea? Pick whichever way suits you — I read every message myself.</p>
@@ -260,6 +276,45 @@
                     fallback();
                 }
             });
+        })();
+    </script>
+    <script>
+        // 联系页顶部数据：软件数 / 累计下载 / 注册用户
+        (function () {
+            const wrap = document.getElementById('home-stats');
+            if (!wrap || !window.MQA || !MQA.apiRequest || !MQA.apiEnabled()) return;
+            const targets = {
+                apps: document.getElementById('stat-apps'),
+                downloads: document.getElementById('stat-downloads'),
+                users: document.getElementById('stat-users')
+            };
+            MQA.apiRequest('/v1/stats').then(function (data) {
+                const values = {
+                    apps: Number(data.apps) || 0,
+                    downloads: Number(data.downloads) || 0,
+                    users: Number(data.users) || 0
+                };
+                wrap.hidden = false;
+                const reduced = !!(
+                    (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
+                    document.documentElement.classList.contains('reduce-motion')
+                );
+                Object.keys(targets).forEach(function (key) {
+                    const el = targets[key];
+                    const target = values[key];
+                    if (!el) return;
+                    if (reduced || target <= 0) { el.textContent = String(target); return; }
+                    const start = performance.now();
+                    const duration = 900;
+                    function step(now) {
+                        const progress = Math.min(1, (now - start) / duration);
+                        const eased = 1 - Math.pow(1 - progress, 3);
+                        el.textContent = String(Math.round(target * eased));
+                        if (progress < 1) requestAnimationFrame(step);
+                    }
+                    requestAnimationFrame(step);
+                });
+            }).catch(function () {});
         })();
     </script>
 </body>

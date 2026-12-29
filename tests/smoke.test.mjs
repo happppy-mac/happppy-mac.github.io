@@ -13,10 +13,10 @@ async function getText(url, headers = {}) {
 }
 
 const pages = [
-	["index.html", ["MQA-MacLite", "home-stats"]],
+	["index.html", ["MQA-MacLite", "hero-fullscreen", "timeline-container"]],
 	["software.html", ["MQA-MacLite", "app-search", "featured-track"]],
 	["popular.html", ["MQA-MacLite", "chart-list", "chart-periods"]],
-	["contact.html", ["MQA-MacLite", "contact-form"]],
+	["contact.html", ["MQA-MacLite", "contact-form", "home-stats"]],
 	["account.html", ["MQA-MacLite", "auth-view", "forgot-view"]],
 	["privacy.html", ["MQA-MacLite", "legal-container"]],
 	["terms.html", ["MQA-MacLite", "legal-container"]],
