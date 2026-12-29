@@ -228,3 +228,26 @@ backend/
 - `GET /v1/admin/overview` 的 `views` 新增 `visitorsToday`（今日独立访客）和 `sources`（近 7 天来源分布）
 - `POST /v1/admin/broadcast` `{subject, message}` → 通过 Resend batch API 群发给所有订阅者（每批 50 封），返回 `{total, sent, failed}`；未配置邮件服务时返回 503
 - `GET /v1/admin/backup` → 导出 users / messages / app_stats / download_daily / reviews / subscribers / page_views / visit_sources 的完整 JSON；本地可用 `./scripts/backup.sh` 下载到 `backups/`
+
+## 补充（0005）：用户中心提交软件 + AI 预审
+
+新增迁移：`migrations/0005_submissions.sql`（`submissions` 表：软件信息、图标 / 截图 / 安装包的 KV key、状态 `pending / approved / rejected`、管理员备注、AI 预审结果 `ai_decision / ai_score / ai_reason`）。
+
+- 上传文件存在 Workers KV（绑定 `UPLOADS`，命名空间 `mqa-uploads`），key 形如 `submissions/<id>/<时间戳>-icon` / `-shot-N` / `-package.zip`，通过 `GET /v1/files/<key>` 读取（图片带 `nosniff`，安装包强制 `attachment` 下载）；单文件上限：图标 1.5 MB、截图 4 MB × 5 张、安装包 24 MB（KV 单值上限 25 MiB）
+- AI 预审用 Workers AI（绑定 `AI`，模型 `AI_MODEL` 默认 `@cf/meta/llama-3.1-8b-instruct`）。`AI_ENABLED=true` 且 `AI_AUTO_APPROVE=true` 时：`approve` 且评分 ≥ 75 → 自动 `approved` 上架；`reject` → 自动 `rejected`；其余（`review` 或评分不足）→ `pending` 等人工审核。AI 关闭或调用失败时全部进入 `pending`，不会误删或误拒
+- 每个用户每天最多提交 10 次，同时最多 3 条待审核
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `POST` | `/v1/submissions` | 登录用户提交软件（`multipart/form-data`：`name, tagline, category, version, min_macos, description, download_url` + 文件 `icon, screenshots[], package`）；安装包和下载链接至少填一个 |
+| `GET` | `/v1/submissions/mine` | 我的提交列表（含状态、AI 建议、管理员备注） |
+| `POST` | `/v1/submissions/:id/resubmit` | 修改并重新提交（状态回到 `pending`，未重新上传的文件保留） |
+| `DELETE` | `/v1/submissions/:id` | 删除自己的待审核 / 已拒绝提交（已上架的需管理员删除） |
+| `GET` | `/v1/apps/community` | 公开：所有已通过的社区软件（前端 `loadApps()` 会和 `content/apps.json` 合并显示） |
+| `GET` | `/v1/files/<key>` | 公开：读取上传的图标 / 截图 / 安装包 |
+| `GET` | `/v1/admin/submissions?status=all\|pending\|approved\|rejected` | 管理员：提交列表 + `counts` |
+| `POST` | `/v1/admin/submissions/:id/approve` | 管理员：通过并上架 |
+| `POST` | `/v1/admin/submissions/:id/reject` | 管理员：拒绝，`{note}` 会显示给提交者 |
+| `DELETE` | `/v1/admin/submissions/:id` | 管理员：彻底删除提交及其上传文件 |
+
+`/v1/admin/overview` 额外返回 `submissions: { pending, total }`。通过审核的社区软件 slug 会自动加入下载统计、周榜和评价接口的允许列表。

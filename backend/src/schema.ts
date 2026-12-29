@@ -2,5 +2,6 @@ import initSql from "../migrations/0001_init.sql?raw";
 import usersSql from "../migrations/0002_users.sql?raw";
 import growthSql from "../migrations/0003_growth.sql?raw";
 import analyticsSql from "../migrations/0004_analytics.sql?raw";
+import submissionsSql from "../migrations/0005_submissions.sql?raw";
 
-export const SCHEMA_SQL: string = `${initSql}\n${usersSql}\n${growthSql}\n${analyticsSql}`;
+export const SCHEMA_SQL: string = `${initSql}\n${usersSql}\n${growthSql}\n${analyticsSql}\n${submissionsSql}`;

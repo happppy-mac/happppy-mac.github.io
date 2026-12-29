@@ -105,21 +105,43 @@
         return s;
     }
 
-    // 读取 content/apps.json，只返回已发布的软件，并按 sort_order 排序
-    function loadApps() {
-        return fetch('content/apps.json', { cache: 'no-cache' })
+    // 用户提交并通过审核的软件（GET /v1/apps/community）；后端不可用时返回空数组
+    function loadCommunityApps() {
+        if (!apiEnabled()) return Promise.resolve([]);
+        return fetch(apiUrl('/v1/apps/community'))
             .then(function (res) {
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 return res.json();
             })
             .then(function (data) {
-                const apps = Array.isArray(data.apps) ? data.apps : [];
-                return apps
-                    .filter(function (app) { return app && app.published === true && app.slug; })
-                    .sort(function (a, b) {
-                        return (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0);
-                    });
-            });
+                return Array.isArray(data.apps) ? data.apps : [];
+            })
+            .catch(function () { return []; });
+    }
+
+    // 读取 content/apps.json 并合并社区提交的软件，只返回已发布的软件，并按 sort_order 排序
+    function loadApps() {
+        const staticApps = fetch('content/apps.json', { cache: 'no-cache' })
+            .then(function (res) {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            })
+            .then(function (data) {
+                return Array.isArray(data.apps) ? data.apps : [];
+            })
+            .catch(function () { return []; });
+        return Promise.all([staticApps, loadCommunityApps()]).then(function (results) {
+            const seen = {};
+            return results[0].concat(results[1])
+                .filter(function (app) {
+                    if (!app || app.published !== true || !app.slug || seen[app.slug]) return false;
+                    seen[app.slug] = true;
+                    return true;
+                })
+                .sort(function (a, b) {
+                    return (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0);
+                });
+        });
     }
 
     // ---------- 后端请求 ----------
@@ -366,6 +388,49 @@
         });
     }
 
+    // ---------- 用户中心：提交软件 ----------
+    const SUBMISSION_CATEGORIES = ['Productivity', 'Utilities', 'Developer', 'Design', 'Media', 'Menu Bar', 'Games', 'Other'];
+
+    // 上传文件用 multipart/form-data（不能手动设置 content-type，浏览器会自动带 boundary）
+    function uploadRequest(path, formData, method) {
+        const auth = getAuth();
+        const headers = {};
+        if (auth) headers.authorization = 'Bearer ' + auth.token;
+        return fetch(apiUrl(path), {
+            method: method || 'POST',
+            headers: headers,
+            body: formData
+        }).then(function (res) {
+            return res.json().catch(function () { return {}; }).then(function (data) {
+                if (res.ok) return data;
+                const message = (data.error && data.error.message) || ('Request failed (HTTP ' + res.status + ')');
+                const error = new Error(message);
+                error.status = res.status;
+                error.code = data.error && data.error.code;
+                throw error;
+            });
+        }, function () {
+            const error = new Error('Could not reach the server. Check your connection and try again.');
+            error.status = 0;
+            throw error;
+        });
+    }
+
+    function submitApp(formData, submissionId) {
+        const path = submissionId
+            ? '/v1/submissions/' + encodeURIComponent(submissionId) + '/resubmit'
+            : '/v1/submissions';
+        return uploadRequest(path, formData, 'POST');
+    }
+
+    function getMySubmissions() {
+        return apiRequest('/v1/submissions/mine', { auth: true });
+    }
+
+    function deleteSubmission(id) {
+        return apiRequest('/v1/submissions/' + encodeURIComponent(id), { method: 'DELETE', auth: true });
+    }
+
     // 订阅新软件发布通知
     function subscribe(email, source) {
         return apiRequest('/v1/subscribe', { method: 'POST', body: { email: email, source: source || 'website' } });
@@ -432,6 +497,10 @@
         sendVerifyEmail: sendVerifyEmail,
         verifyEmail: verifyEmail,
         adoptToken: adoptToken,
+        submissionCategories: SUBMISSION_CATEGORIES,
+        submitApp: submitApp,
+        getMySubmissions: getMySubmissions,
+        deleteSubmission: deleteSubmission,
         subscribe: subscribe,
         getPrefs: getPrefs,
         setPref: setPref,

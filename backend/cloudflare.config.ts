@@ -40,6 +40,13 @@ export default defineConfig(({ mode }) => {
 				// GitHub OAuth app (Settings -> Developer settings -> OAuth Apps)
 				GITHUB_CLIENT_ID: bindings.text("Ov23likIWTZX2v8j2B1n"),
 				GITHUB_CLIENT_SECRET: bindings.secret(),
+				// Uploaded icons / screenshots / packages for community app submissions
+				UPLOADS: bindings.kv({ id: "06743948f0854a46820fdf4aedc4b54b" }),
+				// Workers AI review for submissions (only switched on in production)
+				AI: bindings.ai(),
+				AI_ENABLED: bindings.text(isProd ? "true" : "false"),
+				AI_MODEL: bindings.text("@cf/meta/llama-3.1-8b-instruct"),
+				AI_AUTO_APPROVE: bindings.text("true"),
 				// Local databases are created and seeded by the Worker; production uses migrations.
 				LOCAL_DEV: bindings.text(isProd ? "false" : "true"),
 			},

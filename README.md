@@ -59,6 +59,14 @@ backend/              后端 API（Cloudflare Worker + D1），部署和接口�
 4. 如果后端已经启用：把新的 **slug** 加到 `backend/cloudflare.config.ts` 的 `ALLOWED_APP_SLUGS`（逗号分隔），
    再在 `backend/` 里 `npm run deploy`。不加的话网站照常显示和下载，只是这个软件的下载次数不会被统计。
 
+## 用户中心提交软件（AI 预审）
+
+登录后进入 **Account → Submit app**，上传图标、截图和安装包（ZIP / DMG / PKG，≤ 24 MB）或填写下载链接，提交后：
+
+1. 后端用 Workers AI 自动预审：正常软件（评分 ≥ 75）直接上架；违规内容自动拒绝并说明原因；其余进入待审核。
+2. 站长在 `admin.html` 的「软件提交（AI 预审）」面板里查看 AI 结论，一键「通过并上架」或「拒绝并写备注」。
+3. 通过的软件会出现在 Software 列表、下载统计和 Top Charts 里，也会出现在账号页的「My submissions」。
+
 ## 后端（可选）
 
 `backend/` 是 Cloudflare Worker，提供联系表单收件和下载次数统计。部署步骤见 [backend/README.md](backend/README.md)；

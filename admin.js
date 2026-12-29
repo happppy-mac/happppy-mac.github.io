@@ -40,6 +40,9 @@
     const broadcastMessage = document.getElementById('broadcast-message');
     const broadcastStatus = document.getElementById('broadcast-status');
     const broadcastSubmit = document.getElementById('broadcast-submit');
+    const statSubmissions = document.getElementById('stat-submissions');
+    const submissionAdminList = document.getElementById('submission-admin-list');
+    const subTabs = Array.prototype.slice.call(document.querySelectorAll('#submission-tabs button'));
     const backupBtn = document.getElementById('backup-btn');
     const refreshBtn = document.getElementById('refresh-btn');
     const logoutBtn = document.getElementById('logout-btn');
@@ -47,6 +50,8 @@
 
     let session = null; // { api, token }
     let filter = 'all';
+    let subFilter = 'pending';
+    let subCounts = { pending: 0, total: 0 };
     let appsBySlug = {};
     let refreshTimer = null;
     let loading = false;
@@ -192,18 +197,80 @@
             apiFetch('/v1/admin/messages' + query).catch(function () { return { messages: [] }; }),
             apiFetch('/v1/admin/users?limit=50').catch(function () { return { users: [], total: 0 }; }),
             apiFetch('/v1/admin/reviews?limit=30').catch(function () { return { reviews: [], total: 0 }; }),
-            apiFetch('/v1/admin/subscribers?limit=30').catch(function () { return { subscribers: [], total: 0 }; })
+            apiFetch('/v1/admin/subscribers?limit=30').catch(function () { return { subscribers: [], total: 0 }; }),
+            apiFetch('/v1/admin/submissions?status=' + encodeURIComponent(subFilter) + '&limit=100').catch(function () { return { submissions: [], counts: null }; })
         ]).then(function (results) {
             renderOverview(results[0]);
             renderMessages(Array.isArray(results[1].messages) ? results[1].messages : []);
             renderUsers(Array.isArray(results[2].users) ? results[2].users : [], results[2].total || 0);
             renderAdminReviews(Array.isArray(results[3].reviews) ? results[3].reviews : [], results[3].total || 0);
             renderSubscribers(Array.isArray(results[4].subscribers) ? results[4].subscribers : [], results[4].total || 0);
+            renderSubmissions(Array.isArray(results[5].submissions) ? results[5].submissions : [], results[5].counts || null);
         }).catch(handleError).then(function () {
             loading = false;
             refreshBtn.disabled = false;
             refreshBtn.textContent = '刷新';
         });
+    }
+
+    function renderSubmissions(list, counts) {
+        if (!submissionAdminList) return;
+        if (counts) {
+            subCounts = { pending: counts.pending || 0, total: counts.total || 0 };
+            if (statSubmissions) statSubmissions.textContent = subCounts.pending;
+        }
+        if (!list.length) {
+            const names = { pending: '没有待审核的软件提交 🎉', approved: '还没有已通过的提交', rejected: '还没有被拒绝的提交', all: '还没有任何软件提交' };
+            submissionAdminList.innerHTML = '<p class="admin-empty">' + (names[subFilter] || names.all) + '</p>';
+            return;
+        }
+        submissionAdminList.innerHTML = list.map(function (sub) {
+            const status = sub.status || 'pending';
+            const statusText = { pending: '待审核', approved: '已通过', rejected: '已拒绝' }[status] || status;
+            const initial = String(sub.name || '?').trim().charAt(0).toUpperCase() || '?';
+            const icon = sub.icon
+                ? '<img class="submission-admin-icon" src="' + esc(sub.icon) + '" alt="" loading="lazy">'
+                : '<span class="submission-admin-icon submission-admin-icon-placeholder">' + esc(initial) + '</span>';
+            const meta = [sub.version ? 'v' + sub.version : '', sub.category || '', sub.size || '', sub.minMacos || ''].filter(Boolean).join(' · ');
+            let aiHtml = '<p class="submission-admin-ai">AI 预审：未运行（等待人工审核）</p>';
+            if (sub.aiDecision) {
+                const aiNames = { approve: '建议通过', review: '待人工复核', reject: '建议拒绝' };
+                aiHtml = '<p class="submission-admin-ai is-' + esc(sub.aiDecision) + '"><strong>AI 预审：' + esc(aiNames[sub.aiDecision] || sub.aiDecision) +
+                    (sub.aiScore != null ? ' · ' + esc(sub.aiScore) + '/100' : '') + '</strong>' +
+                    (sub.aiReason ? ' — ' + esc(sub.aiReason) : '') + '</p>';
+            }
+            const links = [];
+            if (sub.file) links.push('<a class="admin-btn admin-btn-sm" href="' + esc(sub.file) + '" target="_blank" rel="noopener">下载安装包</a>');
+            if (sub.downloadUrl && sub.downloadUrl !== sub.file) links.push('<a class="admin-btn admin-btn-sm" href="' + esc(sub.downloadUrl) + '" target="_blank" rel="noopener noreferrer">下载链接</a>');
+            if (status === 'approved') links.push('<a class="admin-btn admin-btn-sm" href="app.html?slug=' + encodeURIComponent(sub.slug) + '" target="_blank" rel="noopener">查看页面</a>');
+            const shots = Array.isArray(sub.screenshots) && sub.screenshots.length
+                ? '<div class="submission-admin-shots">' + sub.screenshots.map(function (url) {
+                    return '<a href="' + esc(url) + '" target="_blank" rel="noopener"><img src="' + esc(url) + '" alt="" loading="lazy"></a>';
+                }).join('') + '</div>'
+                : '';
+            const note = sub.adminNote
+                ? '<p class="submission-admin-note"><strong>审核备注：</strong>' + esc(sub.adminNote) + '</p>'
+                : '';
+            const actions = [];
+            if (status !== 'approved') actions.push('<button type="button" class="admin-btn admin-btn-primary admin-btn-sm" data-sub-action="approve" data-sub-id="' + esc(sub.id) + '">通过并上架</button>');
+            if (status !== 'rejected') actions.push('<button type="button" class="admin-btn admin-btn-sm" data-sub-action="reject" data-sub-id="' + esc(sub.id) + '">拒绝</button>');
+            actions.push('<button type="button" class="admin-btn admin-btn-danger admin-btn-sm" data-sub-action="delete" data-sub-id="' + esc(sub.id) + '">删除</button>');
+            return '<article class="submission-admin-card is-' + esc(status) + '">' +
+                '<div class="submission-admin-head">' + icon +
+                    '<div class="submission-admin-main">' +
+                        '<p class="submission-admin-name">' + esc(sub.name) +
+                            ' <span class="sub-status is-' + esc(status) + '">' + esc(statusText) + '</span>' +
+                        '</p>' +
+                        '<p class="submission-admin-meta">' + esc(meta) + '</p>' +
+                        '<p class="submission-admin-by">' + esc(sub.userName || '') + ' · ' + esc(sub.userEmail || '') + ' · ' + esc(formatTime(sub.createdAt)) + '</p>' +
+                    '</div>' +
+                '</div>' +
+                '<p class="submission-admin-tagline">' + esc(sub.tagline) + '</p>' +
+                '<p class="submission-admin-desc">' + esc(sub.description) + '</p>' +
+                aiHtml + note + shots +
+                '<div class="submission-admin-actions">' + links.concat(actions).join('') + '</div>' +
+            '</article>';
+        }).join('');
     }
 
     function renderOverview(overview) {
@@ -220,6 +287,9 @@
         statUsers.textContent = users.total || 0;
         if (statReviews) statReviews.textContent = (overview && overview.reviews && overview.reviews.total) || 0;
         if (statSubs) statSubs.textContent = (overview && overview.subscribers && overview.subscribers.total) || 0;
+        const subs = overview && overview.submissions ? overview.submissions : { pending: 0, total: 0 };
+        subCounts = { pending: subs.pending || 0, total: subs.total || 0 };
+        if (statSubmissions) statSubmissions.textContent = subCounts.pending;
         const views = overview && overview.views ? overview.views : { today: 0, week: [] };
         if (statViews) statViews.textContent = views.today || 0;
         if (statVisitors) statVisitors.textContent = views.visitorsToday || 0;
@@ -478,6 +548,52 @@
             apiFetch('/v1/admin/reviews/' + encodeURIComponent(btn.getAttribute('data-review-id')), { method: 'DELETE' })
                 .then(refresh)
                 .catch(handleError);
+        });
+    }
+
+    subTabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+            const next = tab.getAttribute('data-sub-filter');
+            if (next === subFilter) return;
+            subFilter = next;
+            subTabs.forEach(function (other) {
+                const active = other === tab;
+                other.classList.toggle('active', active);
+                other.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+            if (submissionAdminList) submissionAdminList.innerHTML = '<p class="admin-empty">加载中…</p>';
+            refresh();
+        });
+    });
+
+    if (submissionAdminList) {
+        submissionAdminList.addEventListener('click', function (event) {
+            const btn = event.target && event.target.closest ? event.target.closest('button[data-sub-action]') : null;
+            if (!btn || !session) return;
+            const id = btn.getAttribute('data-sub-id');
+            const action = btn.getAttribute('data-sub-action');
+            if (action === 'approve') {
+                btn.disabled = true;
+                btn.textContent = '处理中…';
+                apiFetch('/v1/admin/submissions/' + encodeURIComponent(id) + '/approve', { method: 'POST' })
+                    .then(refresh)
+                    .catch(handleError);
+            } else if (action === 'reject') {
+                const note = window.prompt('拒绝原因（会显示给提交者，可留空）：', '');
+                if (note === null) return;
+                btn.disabled = true;
+                btn.textContent = '处理中…';
+                apiFetch('/v1/admin/submissions/' + encodeURIComponent(id) + '/reject', { method: 'POST', body: { note: note } })
+                    .then(refresh)
+                    .catch(handleError);
+            } else if (action === 'delete') {
+                if (!window.confirm('确定要彻底删除这条提交吗？上传的文件也会一并删除，无法恢复。')) return;
+                btn.disabled = true;
+                btn.textContent = '删除中…';
+                apiFetch('/v1/admin/submissions/' + encodeURIComponent(id), { method: 'DELETE' })
+                    .then(refresh)
+                    .catch(handleError);
+            }
         });
     }
 

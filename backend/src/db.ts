@@ -811,6 +811,7 @@ export async function exportDatabase(): Promise<Record<string, unknown[]>> {
 		app_stats: "SELECT * FROM app_stats ORDER BY slug",
 		download_daily: "SELECT * FROM download_daily ORDER BY slug, day",
 		reviews: "SELECT * FROM reviews ORDER BY id",
+		submissions: "SELECT * FROM submissions ORDER BY id",
 		subscribers: "SELECT * FROM subscribers ORDER BY id",
 		page_views: "SELECT * FROM page_views ORDER BY day, path",
 		visit_sources: "SELECT * FROM visit_sources ORDER BY day, source",
@@ -821,4 +822,256 @@ export async function exportDatabase(): Promise<Record<string, unknown[]>> {
 		out[name] = result.results ?? [];
 	}
 	return out;
+}
+
+// ---------- Community app submissions ----------
+
+export type SubmissionStatus = "pending" | "approved" | "rejected";
+
+export type SubmissionRow = {
+	id: number;
+	slug: string;
+	user_id: number;
+	name: string;
+	tagline: string;
+	category: string;
+	version: string;
+	size: string;
+	min_macos: string;
+	description: string;
+	icon_key: string | null;
+	screenshot_keys: string;
+	file_key: string | null;
+	file_name: string | null;
+	download_url: string | null;
+	status: SubmissionStatus;
+	admin_note: string;
+	ai_decision: string | null;
+	ai_score: number | null;
+	ai_reason: string | null;
+	created_at: string;
+	updated_at: string;
+	reviewed_at: string | null;
+};
+
+export type SubmissionWithUser = SubmissionRow & { user_email: string; user_name: string };
+
+const SUBMISSION_COLUMNS =
+	"id, slug, user_id, name, tagline, category, version, size, min_macos, description, icon_key, screenshot_keys, file_key, file_name, download_url, status, admin_note, ai_decision, ai_score, ai_reason, created_at, updated_at, reviewed_at";
+
+export type SubmissionInput = {
+	slug: string;
+	userId: number;
+	name: string;
+	tagline: string;
+	category: string;
+	version: string;
+	size: string;
+	minMacos: string;
+	description: string;
+	iconKey: string | null;
+	screenshotKeys: string;
+	fileKey: string | null;
+	fileName: string | null;
+	downloadUrl: string | null;
+};
+
+export async function findSubmissionById(id: number): Promise<SubmissionRow | null> {
+	return await env.DB.prepare(`SELECT ${SUBMISSION_COLUMNS} FROM submissions WHERE id = ? LIMIT 1`)
+		.bind(id)
+		.first<SubmissionRow>();
+}
+
+export async function findSubmissionBySlug(slug: string): Promise<SubmissionRow | null> {
+	return await env.DB.prepare(
+		`SELECT ${SUBMISSION_COLUMNS} FROM submissions WHERE slug = ? LIMIT 1`,
+	)
+		.bind(slug)
+		.first<SubmissionRow>();
+}
+
+export async function listSubmissionsByUser(userId: number): Promise<SubmissionRow[]> {
+	const result = await env.DB.prepare(
+		`SELECT ${SUBMISSION_COLUMNS} FROM submissions WHERE user_id = ? ORDER BY created_at DESC, id DESC`,
+	)
+		.bind(userId)
+		.all<SubmissionRow>();
+	return result.results ?? [];
+}
+
+export async function listApprovedSubmissions(): Promise<SubmissionRow[]> {
+	const result = await env.DB.prepare(
+		`SELECT ${SUBMISSION_COLUMNS} FROM submissions WHERE status = 'approved' ORDER BY reviewed_at DESC, id DESC`,
+	).all<SubmissionRow>();
+	return result.results ?? [];
+}
+
+export async function approvedSubmissionSlugs(): Promise<string[]> {
+	const result = await env.DB.prepare(
+		"SELECT slug FROM submissions WHERE status = 'approved'",
+	).all<{ slug: string }>();
+	return (result.results ?? []).map((row) => row.slug);
+}
+
+export async function insertSubmission(input: SubmissionInput): Promise<SubmissionRow> {
+	const now = new Date().toISOString();
+	const result = await env.DB.prepare(
+		`INSERT INTO submissions
+		   (slug, user_id, name, tagline, category, version, size, min_macos, description,
+		    icon_key, screenshot_keys, file_key, file_name, download_url, status, admin_note,
+		    created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', '', ?, ?)`,
+	)
+		.bind(
+			input.slug,
+			input.userId,
+			input.name,
+			input.tagline,
+			input.category,
+			input.version,
+			input.size,
+			input.minMacos,
+			input.description,
+			input.iconKey,
+			input.screenshotKeys,
+			input.fileKey,
+			input.fileName,
+			input.downloadUrl,
+			now,
+			now,
+		)
+		.run();
+	const row = await findSubmissionById(Number(result.meta.last_row_id));
+	if (!row) throw new Error("submission insert failed");
+	return row;
+}
+
+export async function updateSubmissionContent(
+	id: number,
+	input: Omit<SubmissionInput, "userId" | "slug">,
+): Promise<void> {
+	await env.DB.prepare(
+		`UPDATE submissions
+		    SET name = ?, tagline = ?, category = ?, version = ?, size = ?, min_macos = ?, description = ?,
+		        icon_key = ?, screenshot_keys = ?, file_key = ?, file_name = ?, download_url = ?,
+		        status = 'pending', admin_note = '', ai_decision = NULL, ai_score = NULL, ai_reason = NULL,
+		        updated_at = ?, reviewed_at = NULL
+		  WHERE id = ?`,
+	)
+		.bind(
+			input.name,
+			input.tagline,
+			input.category,
+			input.version,
+			input.size,
+			input.minMacos,
+			input.description,
+			input.iconKey,
+			input.screenshotKeys,
+			input.fileKey,
+			input.fileName,
+			input.downloadUrl,
+			new Date().toISOString(),
+			id,
+		)
+		.run();
+}
+
+export async function updateSubmissionFiles(
+	id: number,
+	files: {
+		iconKey: string | null;
+		screenshotKeys: string;
+		fileKey: string | null;
+		fileName: string | null;
+		size: string;
+	},
+): Promise<void> {
+	await env.DB.prepare(
+		`UPDATE submissions
+		    SET icon_key = ?, screenshot_keys = ?, file_key = ?, file_name = ?, size = ?, updated_at = ?
+		  WHERE id = ?`,
+	)
+		.bind(
+			files.iconKey,
+			files.screenshotKeys,
+			files.fileKey,
+			files.fileName,
+			files.size,
+			new Date().toISOString(),
+			id,
+		)
+		.run();
+}
+
+export async function setSubmissionReview(input: {
+	id: number;
+	status: SubmissionStatus;
+	adminNote?: string | null;
+	aiDecision?: string | null;
+	aiScore?: number | null;
+	aiReason?: string | null;
+	reviewedAt?: string | null;
+}): Promise<void> {
+	await env.DB.prepare(
+		`UPDATE submissions
+		    SET status = ?, admin_note = COALESCE(?, admin_note), ai_decision = ?,
+		        ai_score = ?, ai_reason = ?, reviewed_at = ?, updated_at = ?
+		  WHERE id = ?`,
+	)
+		.bind(
+			input.status,
+			input.adminNote ?? null,
+			input.aiDecision ?? null,
+			input.aiScore ?? null,
+			input.aiReason ?? null,
+			input.reviewedAt ?? null,
+			new Date().toISOString(),
+			input.id,
+		)
+		.run();
+}
+
+export async function deleteSubmissionRow(id: number): Promise<boolean> {
+	const result = await env.DB.prepare("DELETE FROM submissions WHERE id = ?").bind(id).run();
+	return (result.meta.changes ?? 0) > 0;
+}
+
+export async function submissionCounts(): Promise<{ pending: number; total: number }> {
+	const row = await env.DB.prepare(
+		`SELECT COUNT(*) AS total,
+		        COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pending
+		   FROM submissions`,
+	).first<{ total: number; pending: number }>();
+	return { total: row?.total ?? 0, pending: row?.pending ?? 0 };
+}
+
+export async function countPendingSubmissionsByUser(userId: number): Promise<number> {
+	const row = await env.DB.prepare(
+		"SELECT COUNT(*) AS count FROM submissions WHERE user_id = ? AND status = 'pending'",
+	)
+		.bind(userId)
+		.first<{ count: number }>();
+	return row?.count ?? 0;
+}
+
+export async function listSubmissionsForAdmin(
+	status: "all" | SubmissionStatus,
+	limit: number,
+	offset: number,
+): Promise<SubmissionWithUser[]> {
+	const base = `SELECT s.id, s.slug, s.user_id, s.name, s.tagline, s.category, s.version, s.size, s.min_macos,
+	                     s.description, s.icon_key, s.screenshot_keys, s.file_key, s.file_name, s.download_url,
+	                     s.status, s.admin_note, s.ai_decision, s.ai_score, s.ai_reason,
+	                     s.created_at, s.updated_at, s.reviewed_at,
+	                     u.email AS user_email, u.name AS user_name
+	                FROM submissions s
+	                JOIN users u ON u.id = s.user_id`;
+	const order = " ORDER BY s.created_at DESC, s.id DESC LIMIT ? OFFSET ?";
+	const statement =
+		status === "all"
+			? env.DB.prepare(base + order).bind(limit, offset)
+			: env.DB.prepare(`${base} WHERE s.status = ?${order}`).bind(status, limit, offset);
+	const result = await statement.all<SubmissionWithUser>();
+	return result.results ?? [];
 }

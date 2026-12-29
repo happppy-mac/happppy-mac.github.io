@@ -12,7 +12,7 @@
     <!-- Inter 字体：已自托管在 fonts/ 目录，由 style.css 里的 @font-face 引入 -->
 
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=34">
+    <link rel="stylesheet" href="style.css?v=35">
     <link rel="stylesheet" href="admin.css?v=2">
 </head>
 <body>
@@ -107,7 +107,27 @@
                     <p>订阅者</p>
                     <strong id="stat-subs">0</strong>
                 </div>
+                <div class="admin-stat is-accent">
+                    <p>待审核提交</p>
+                    <strong id="stat-submissions">0</strong>
+                </div>
             </div>
+
+            <!-- 软件提交审核 -->
+            <section class="admin-panel admin-submissions-panel" aria-labelledby="submissions-title">
+                <div class="admin-panel-head">
+                    <h2 id="submissions-title">软件提交（AI 预审）</h2>
+                    <div class="admin-tabs" role="tablist" aria-label="按状态筛选提交" id="submission-tabs">
+                        <button type="button" role="tab" data-sub-filter="pending" class="active" aria-selected="true">待审核</button>
+                        <button type="button" role="tab" data-sub-filter="approved" aria-selected="false">已通过</button>
+                        <button type="button" role="tab" data-sub-filter="rejected" aria-selected="false">已拒绝</button>
+                        <button type="button" role="tab" data-sub-filter="all" aria-selected="false">全部</button>
+                    </div>
+                </div>
+                <div class="submission-admin-list" id="submission-admin-list">
+                    <p class="admin-empty">加载中…</p>
+                </div>
+            </section>
 
             <div class="admin-columns">
                 <!-- 留言列表 -->
@@ -195,7 +215,7 @@
 
     <!-- 引入 JS -->
     <script src="script.js?v=2"></script>
-    <script src="site-content.js?v=3"></script>
-    <script src="admin.js?v=2"></script>
+    <script src="site-content.js?v=4"></script>
+    <script src="admin.js?v=3"></script>
 </body>
 </html>

@@ -15,11 +15,13 @@ import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from "./passwords.t
 import {
 	addSubscriber,
 	allowedAppSlugs,
+	approvedSubmissionSlugs,
 	consumeEmailToken,
 	consumeOauthState,
 	consumeRateLimit,
 	contactRateLimit,
 	countMessagesSince,
+	countPendingSubmissionsByUser,
 	createEmailToken,
 	createGithubUser,
 	createOauthState,
@@ -30,6 +32,7 @@ import {
 	deleteMessage,
 	deleteOtherUserSessions,
 	deleteReviewById,
+	deleteSubmissionRow,
 	deleteUserAccount,
 	deleteUserReview,
 	deleteUserSession,
@@ -37,6 +40,8 @@ import {
 	downloadsSince,
 	ensureDevSchema,
 	findEmailToken,
+	findSubmissionById,
+	findSubmissionBySlug,
 	findUserByEmail,
 	findUserByGithubId,
 	findUserById,
@@ -46,11 +51,15 @@ import {
 	incrementDownload,
 	incrementDownloadDaily,
 	insertMessage,
+	insertSubmission,
 	linkGithubUser,
 	listAllReviews,
+	listApprovedSubmissions,
 	listDownloads,
 	listMessages,
 	listReviews,
+	listSubmissionsByUser,
+	listSubmissionsForAdmin,
 	listSubscribers,
 	listUsers,
 	loginFailLimit,
@@ -65,9 +74,13 @@ import {
 	registerRateLimit,
 	reviewCount,
 	setEmailVerified,
+	setSubmissionReview,
+	submissionCounts,
 	subscriberCount,
 	subscriberEmails,
 	toPublicUser,
+	updateSubmissionContent,
+	updateSubmissionFiles,
 	updateUserName,
 	updateUserPassword,
 	upsertReview,
@@ -82,6 +95,8 @@ import {
 	sendBroadcast,
 	sendEmail,
 } from "./mail.ts";
+import { aiAutoApprove, reviewSubmission } from "./ai.ts";
+import type { SubmissionRow, SubmissionStatus } from "./db.ts";
 
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -160,12 +175,35 @@ async function route(
 	if (method === "GET" && path === "/v1/apps/stats") {
 		return await publicDownloadStats(request);
 	}
+	if (method === "GET" && path === "/v1/apps/community") {
+		return await communityApps(request);
+	}
+	const fileMatch = path.match(/^\/v1\/files\/(.+)$/);
+	if (method === "GET" && fileMatch) {
+		return await serveFile(decodeURIComponent(fileMatch[1]));
+	}
+
+	// Community app submissions (user center)
+	if (method === "POST" && path === "/v1/submissions") {
+		return await createSubmission(request, ctx);
+	}
+	if (method === "GET" && path === "/v1/submissions/mine") {
+		return await mySubmissions(request);
+	}
+	const resubmitMatch = path.match(/^\/v1\/submissions\/(\d+)\/resubmit$/);
+	if (method === "POST" && resubmitMatch) {
+		return await resubmitSubmission(request, Number(resubmitMatch[1]), ctx);
+	}
+	const ownSubmissionMatch = path.match(/^\/v1\/submissions\/(\d+)$/);
+	if (method === "DELETE" && ownSubmissionMatch) {
+		return await deleteOwnSubmission(request, Number(ownSubmissionMatch[1]));
+	}
 
 	// Reviews
 	const reviewsMatch = path.match(/^\/v1\/apps\/([^/]+)\/reviews$/);
 	if (reviewsMatch) {
 		const slug = parseSlug(decodeURIComponent(reviewsMatch[1]));
-		if (!isKnownApp(slug)) {
+		if (!(await isKnownApp(slug))) {
 			throw new ApiError(404, "app_not_found", "App not found");
 		}
 		if (method === "GET") {
@@ -178,7 +216,7 @@ async function route(
 	const myReviewMatch = path.match(/^\/v1\/apps\/([^/]+)\/reviews\/me$/);
 	if (method === "DELETE" && myReviewMatch) {
 		const slug = parseSlug(decodeURIComponent(myReviewMatch[1]));
-		if (!isKnownApp(slug)) {
+		if (!(await isKnownApp(slug))) {
 			throw new ApiError(404, "app_not_found", "App not found");
 		}
 		const auth = await requireUser(request);
@@ -192,7 +230,7 @@ async function route(
 	const statsMatch = path.match(/^\/v1\/apps\/([^/]+)\/stats$/);
 	if (method === "GET" && statsMatch) {
 		const slug = parseSlug(decodeURIComponent(statsMatch[1]));
-		if (!isKnownApp(slug)) {
+		if (!(await isKnownApp(slug))) {
 			throw new ApiError(404, "app_not_found", "App not found");
 		}
 		return json({ slug, downloads: await getDownload(slug) });
@@ -258,6 +296,7 @@ async function route(
 			messages: await messageCounts(),
 			users: { total: await userCount() },
 			reviews: { total: await reviewCount() },
+			submissions: await submissionCounts(),
 			subscribers: { total: await subscriberCount() },
 			views: await viewOverview(),
 			apps: await knownDownloadStats(),
@@ -282,6 +321,25 @@ async function route(
 			throw new ApiError(404, "review_not_found", "Review not found");
 		}
 		return json({ ok: true });
+	}
+	if (method === "GET" && path === "/v1/admin/submissions") {
+		await requireAdmin(request);
+		return await adminListSubmissions(request);
+	}
+	const approveSubmissionMatch = path.match(/^\/v1\/admin\/submissions\/(\d+)\/approve$/);
+	if (method === "POST" && approveSubmissionMatch) {
+		await requireAdmin(request);
+		return await adminApproveSubmission(Number(approveSubmissionMatch[1]));
+	}
+	const rejectSubmissionMatch = path.match(/^\/v1\/admin\/submissions\/(\d+)\/reject$/);
+	if (method === "POST" && rejectSubmissionMatch) {
+		await requireAdmin(request);
+		return await adminRejectSubmission(request, Number(rejectSubmissionMatch[1]));
+	}
+	const adminSubmissionMatch = path.match(/^\/v1\/admin\/submissions\/(\d+)$/);
+	if (method === "DELETE" && adminSubmissionMatch) {
+		await requireAdmin(request);
+		return await adminDeleteSubmission(Number(adminSubmissionMatch[1]));
 	}
 	if (method === "GET" && path === "/v1/admin/backup") {
 		await requireAdmin(request);
@@ -350,13 +408,14 @@ function parseSlug(raw: string): string {
 	return slug;
 }
 
-function isKnownApp(slug: string): boolean {
-	return allowedAppSlugs().includes(slug);
+async function isKnownApp(slug: string): Promise<boolean> {
+	if (allowedAppSlugs().includes(slug)) return true;
+	return (await approvedSubmissionSlugs()).includes(slug);
 }
 
 /** Download stats only for real apps listed in ALLOWED_APP_SLUGS (mirrors content/apps.json). */
 async function knownDownloadStats() {
-	const allowed = new Set(allowedAppSlugs());
+	const allowed = new Set([...allowedAppSlugs(), ...(await approvedSubmissionSlugs())]);
 	const rows = await listDownloads();
 	return rows.filter((row) => allowed.has(row.slug));
 }
@@ -411,7 +470,7 @@ async function submitContact(request: Request, ctx: ExecutionContext): Promise<R
 
 async function recordDownload(request: Request, rawSlug: string): Promise<Response> {
 	const slug = parseSlug(rawSlug);
-	if (!isKnownApp(slug)) {
+	if (!(await isKnownApp(slug))) {
 		throw new ApiError(404, "app_not_found", "App not found");
 	}
 
@@ -667,7 +726,7 @@ async function publicStats(): Promise<Response> {
 	return json({
 		downloads,
 		users: await userCount(),
-		apps: allowedAppSlugs().length,
+		apps: allowedAppSlugs().length + (await approvedSubmissionSlugs()).length,
 	});
 }
 
@@ -677,7 +736,8 @@ async function publicDownloadStats(request: Request): Promise<Response> {
 	if (period === "week") {
 		const since = dayString(new Date(Date.now() - 6 * 24 * 60 * 60 * 1000));
 		const map = await downloadsSince(since);
-		const apps = allowedAppSlugs()
+		const slugs = [...allowedAppSlugs(), ...(await approvedSubmissionSlugs())];
+		const apps = slugs
 			.map((slug) => ({ slug, downloads: map[slug] ?? 0 }))
 			.sort((a, b) => b.downloads - a.downloads || a.slug.localeCompare(b.slug));
 		return json({ period: "week", apps });
@@ -1168,4 +1228,656 @@ async function githubCallback(request: Request): Promise<Response> {
 		);
 		return back("error=github_failed");
 	}
+}
+
+// ---------- Community app submissions + uploaded files ----------
+
+const MAX_ICON_BYTES = 1.5 * 1024 * 1024;
+const MAX_SCREENSHOT_BYTES = 4 * 1024 * 1024;
+const MAX_SCREENSHOTS = 5;
+const MAX_PACKAGE_BYTES = 24 * 1024 * 1024;
+const MAX_FORM_BYTES = 30 * 1024 * 1024;
+const SUBMISSION_CATEGORIES = new Set([
+	"Productivity",
+	"Utilities",
+	"Developer",
+	"Design",
+	"Media",
+	"Menu Bar",
+	"Games",
+	"Other",
+]);
+
+function sniffImage(bytes: Uint8Array): string | null {
+	if (
+		bytes.length >= 8 &&
+		bytes[0] === 0x89 &&
+		bytes[1] === 0x50 &&
+		bytes[2] === 0x4e &&
+		bytes[3] === 0x47
+	)
+		return "image/png";
+	if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
+		return "image/jpeg";
+	if (
+		bytes.length >= 12 &&
+		bytes[0] === 0x52 &&
+		bytes[1] === 0x49 &&
+		bytes[2] === 0x46 &&
+		bytes[3] === 0x46 &&
+		bytes[8] === 0x57 &&
+		bytes[9] === 0x45 &&
+		bytes[10] === 0x42 &&
+		bytes[11] === 0x50
+	)
+		return "image/webp";
+	return null;
+}
+
+function packageExtension(name: string, bytes: Uint8Array): string | null {
+	const lower = name.toLowerCase();
+	if (lower.endsWith(".zip")) {
+		return bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b ? "zip" : null;
+	}
+	if (lower.endsWith(".dmg")) return "dmg";
+	if (lower.endsWith(".pkg")) return "pkg";
+	return null;
+}
+
+function formatFileSize(bytes: number): string {
+	if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+	if (bytes >= 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+	return `${bytes} B`;
+}
+
+async function readUploadForm(request: Request): Promise<FormData> {
+	const length = Number(request.headers.get("content-length") ?? "");
+	if (Number.isFinite(length) && length > MAX_FORM_BYTES) {
+		throw new ApiError(413, "upload_too_large", "Upload is too large (max 24 MB package)");
+	}
+	try {
+		return await request.formData();
+	} catch {
+		throw new ApiError(400, "bad_form", "Request must be multipart/form-data");
+	}
+}
+
+function formText(form: FormData, key: string, maxLength: number, multiline = false): string {
+	const value = form.get(key);
+	if (typeof value !== "string") return "";
+	return multiline ? asMultilineString(value, maxLength) : asString(value, maxLength);
+}
+
+type UploadPart = { name: string; bytes: Uint8Array; size: number };
+
+async function formFile(form: FormData, key: string): Promise<UploadPart | null> {
+	const value = form.get(key);
+	if (!value || typeof value === "string") return null;
+	const file = value as File;
+	if (!file.size) return null;
+	if (file.size > MAX_PACKAGE_BYTES) {
+		throw new ApiError(413, "file_too_large", "File is too large (max 24 MB)");
+	}
+	return {
+		name: file.name || "file",
+		size: file.size,
+		bytes: new Uint8Array(await file.arrayBuffer()),
+	};
+}
+
+function formFiles(form: FormData, key: string): File[] {
+	return form
+		.getAll(key)
+		.filter((value): value is File => typeof value !== "string" && value.size > 0);
+}
+
+type SubmissionFields = {
+	name: string;
+	tagline: string;
+	category: string;
+	version: string;
+	minMacos: string;
+	description: string;
+	downloadUrl: string | null;
+};
+
+function parseSubmissionFields(form: FormData): SubmissionFields {
+	const name = formText(form, "name", 60);
+	const tagline = formText(form, "tagline", 120);
+	const rawCategory = formText(form, "category", 40);
+	const category = SUBMISSION_CATEGORIES.has(rawCategory) ? rawCategory : "Utilities";
+	const version = formText(form, "version", 20);
+	const minMacos = formText(form, "min_macos", 40);
+	const description = formText(form, "description", 5000, true);
+	const rawUrl = formText(form, "download_url", 500);
+
+	if (name.length < 2) throw new ApiError(400, "name_required", "Please enter the app name");
+	if (tagline.length < 4)
+		throw new ApiError(400, "tagline_required", "Please enter a one-line tagline");
+	if (description.length < 20) {
+		throw new ApiError(
+			400,
+			"description_too_short",
+			"Please describe the app in at least 20 characters",
+		);
+	}
+	let downloadUrl: string | null = null;
+	if (rawUrl) {
+		try {
+			const parsed = new URL(rawUrl);
+			if (parsed.protocol !== "https:" && parsed.protocol !== "http:")
+				throw new Error("bad protocol");
+			downloadUrl = parsed.toString().slice(0, 500);
+		} catch {
+			throw new ApiError(400, "download_url_invalid", "Download link must be a valid http(s) URL");
+		}
+	}
+	return {
+		name,
+		tagline,
+		category,
+		version: version || "1.0.0",
+		minMacos: minMacos || "macOS 13+",
+		description,
+		downloadUrl,
+	};
+}
+
+function parseScreenshotKeys(raw: string): string[] {
+	try {
+		const parsed: unknown = JSON.parse(raw || "[]");
+		return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === "string") : [];
+	} catch {
+		return [];
+	}
+}
+
+function uploadedFileUrl(origin: string, key: string | null): string | null {
+	return key ? `${origin}/v1/files/${key}` : null;
+}
+
+async function putUpload(
+	key: string,
+	bytes: Uint8Array,
+	metadata: Record<string, string>,
+): Promise<void> {
+	await env.UPLOADS.put(key, bytes.buffer as ArrayBuffer, { metadata });
+}
+
+async function deleteSubmissionFiles(row: SubmissionRow): Promise<void> {
+	const keys: string[] = [];
+	if (row.icon_key) keys.push(row.icon_key);
+	if (row.file_key) keys.push(row.file_key);
+	for (const key of parseScreenshotKeys(row.screenshot_keys)) keys.push(key);
+	await Promise.all(keys.map((key) => env.UPLOADS.delete(key).catch(() => undefined)));
+}
+
+function serializeSubmission(row: SubmissionRow, origin: string) {
+	return {
+		id: row.id,
+		slug: row.slug,
+		name: row.name,
+		tagline: row.tagline,
+		category: row.category,
+		version: row.version,
+		size: row.size,
+		minMacos: row.min_macos,
+		description: row.description,
+		status: row.status,
+		adminNote: row.admin_note,
+		aiDecision: row.ai_decision,
+		aiScore: row.ai_score,
+		aiReason: row.ai_reason,
+		createdAt: row.created_at,
+		updatedAt: row.updated_at,
+		reviewedAt: row.reviewed_at,
+		icon: uploadedFileUrl(origin, row.icon_key),
+		screenshots: parseScreenshotKeys(row.screenshot_keys).map((key) =>
+			uploadedFileUrl(origin, key),
+		),
+		file: uploadedFileUrl(origin, row.file_key) ?? row.download_url ?? null,
+		downloadUrl: row.download_url,
+		fileName: row.file_name,
+	};
+}
+
+async function communityApps(request: Request): Promise<Response> {
+	const origin = new URL(request.url).origin;
+	const rows = await listApprovedSubmissions();
+	const apps = rows.map((row) => ({
+		slug: row.slug,
+		name: row.name,
+		tagline: row.tagline,
+		category: row.category || "Utilities",
+		version: row.version,
+		size: row.size,
+		min_macos: row.min_macos,
+		updated: (row.reviewed_at || row.updated_at || "").slice(0, 10),
+		icon: uploadedFileUrl(origin, row.icon_key) ?? "",
+		screenshots: parseScreenshotKeys(row.screenshot_keys).map((key) =>
+			uploadedFileUrl(origin, key),
+		),
+		file: uploadedFileUrl(origin, row.file_key) ?? row.download_url ?? "",
+		description: row.description,
+		changelog: [],
+		published: true,
+		sort_order: 1000,
+		community: true,
+	}));
+	return json({ apps });
+}
+
+async function serveFile(rawKey: string): Promise<Response> {
+	const key = rawKey.trim();
+	if (!key.startsWith("submissions/") || key.includes("..") || key.length > 200) {
+		throw new ApiError(404, "file_not_found", "File not found");
+	}
+	const object = await env.UPLOADS.getWithMetadata<{ contentType?: string; fileName?: string }>(
+		key,
+		{
+			type: "arrayBuffer",
+		},
+	);
+	if (!object.value) {
+		throw new ApiError(404, "file_not_found", "File not found");
+	}
+	const contentType = object.metadata?.contentType || "application/octet-stream";
+	const headers = new Headers({
+		"content-type": contentType,
+		"cache-control": "public, max-age=86400",
+		"x-content-type-options": "nosniff",
+		"content-security-policy": "default-src 'none'; sandbox",
+	});
+	if (contentType === "application/octet-stream") {
+		headers.set(
+			"content-disposition",
+			`attachment; filename="${object.metadata?.fileName || "download.bin"}"`,
+		);
+	}
+	return new Response(object.value, { status: 200, headers });
+}
+
+async function uniqueSubmissionSlug(name: string): Promise<string> {
+	const base =
+		name
+			.toLowerCase()
+			.normalize("NFKD")
+			.replace(/[^a-z0-9]+/g, "-")
+			.replace(/^-+|-+$/g, "")
+			.slice(0, 40) || "app";
+	const taken = new Set(allowedAppSlugs());
+	let candidate = base;
+	let index = 2;
+	while (taken.has(candidate) || (await findSubmissionBySlug(candidate))) {
+		if (index > 50) {
+			candidate = `${base}-${Date.now().toString(36)}`;
+			break;
+		}
+		candidate = `${base}-${index}`;
+		index += 1;
+	}
+	return candidate;
+}
+
+type StoredFiles = {
+	iconKey: string | null;
+	screenshotKeys: string[];
+	fileKey: string | null;
+	fileName: string | null;
+	size: string;
+};
+
+/**
+ * Validate and store any uploaded icon / screenshots / package for a submission.
+ * When `existing` is given (resubmission), omitted parts keep their previous files.
+ */
+async function storeSubmissionFiles(
+	form: FormData,
+	id: number,
+	existing: SubmissionRow | null,
+): Promise<StoredFiles> {
+	let iconKey = existing?.icon_key ?? null;
+	let fileKey = existing?.file_key ?? null;
+	let fileName = existing?.file_name ?? null;
+	let size = existing?.size ?? "";
+	let screenshotKeys = existing ? parseScreenshotKeys(existing.screenshot_keys) : [];
+	const staleKeys: string[] = [];
+	const stamp = Date.now().toString(36);
+
+	// Icon: PNG / JPEG / WebP, max 1.5 MB
+	const iconFile = await formFile(form, "icon");
+	if (iconFile) {
+		if (iconFile.size > MAX_ICON_BYTES) {
+			throw new ApiError(413, "icon_too_large", "Icon must be 1.5 MB or smaller");
+		}
+		const mime = sniffImage(iconFile.bytes);
+		if (!mime) throw new ApiError(400, "icon_invalid", "Icon must be a PNG, JPEG or WebP image");
+		if (iconKey) staleKeys.push(iconKey);
+		iconKey = `submissions/${id}/${stamp}-icon`;
+		await putUpload(iconKey, iconFile.bytes, { contentType: mime });
+	}
+
+	// Screenshots: up to 5, PNG / JPEG / WebP, max 4 MB each
+	const shotFiles = formFiles(form, "screenshots");
+	if (shotFiles.length > MAX_SCREENSHOTS) {
+		throw new ApiError(
+			400,
+			"too_many_screenshots",
+			`You can upload up to ${MAX_SCREENSHOTS} screenshots`,
+		);
+	}
+	if (shotFiles.length > 0) {
+		const prepared: Array<{ bytes: Uint8Array; mime: string }> = [];
+		for (const shot of shotFiles) {
+			if (shot.size > MAX_SCREENSHOT_BYTES) {
+				throw new ApiError(413, "screenshot_too_large", "Each screenshot must be 4 MB or smaller");
+			}
+			const bytes = new Uint8Array(await shot.arrayBuffer());
+			const mime = sniffImage(bytes);
+			if (!mime) {
+				throw new ApiError(
+					400,
+					"screenshot_invalid",
+					"Screenshots must be PNG, JPEG or WebP images",
+				);
+			}
+			prepared.push({ bytes, mime });
+		}
+		staleKeys.push(...screenshotKeys);
+		screenshotKeys = [];
+		for (let index = 0; index < prepared.length; index += 1) {
+			const key = `submissions/${id}/${stamp}-shot-${index}`;
+			await putUpload(key, prepared[index].bytes, { contentType: prepared[index].mime });
+			screenshotKeys.push(key);
+		}
+	} else if (existing && formText(form, "clear_screenshots", 4) === "1") {
+		staleKeys.push(...screenshotKeys);
+		screenshotKeys = [];
+	}
+
+	// Package: .zip / .dmg / .pkg, max 24 MB (Workers KV limit is 25 MiB)
+	const pkg = await formFile(form, "package");
+	if (pkg) {
+		const ext = packageExtension(pkg.name, pkg.bytes);
+		if (!ext) {
+			throw new ApiError(400, "package_invalid", "Package must be a .zip, .dmg or .pkg file");
+		}
+		const safeName = (pkg.name || `app.${ext}`).replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 80);
+		const key = `submissions/${id}/${stamp}-package.${ext}`;
+		await putUpload(key, pkg.bytes, {
+			contentType: "application/octet-stream",
+			fileName: safeName,
+		});
+		if (fileKey) staleKeys.push(fileKey);
+		fileKey = key;
+		fileName = safeName;
+		size = formatFileSize(pkg.size);
+	}
+
+	if (staleKeys.length > 0) {
+		await Promise.all(staleKeys.map((key) => env.UPLOADS.delete(key).catch(() => undefined)));
+	}
+	return { iconKey, screenshotKeys, fileKey, fileName, size };
+}
+
+/** Run the Workers AI pre-moderation and apply its verdict to the row. */
+async function runAiModeration(row: SubmissionRow): Promise<SubmissionRow> {
+	const verdict = await reviewSubmission({
+		name: row.name,
+		tagline: row.tagline,
+		category: row.category,
+		version: row.version,
+		description: row.description,
+		size: row.size,
+		minMacos: row.min_macos,
+		download: row.file_name ? `uploaded package ${row.file_name}` : (row.download_url ?? ""),
+	});
+	if (!verdict) return row;
+
+	let status: SubmissionStatus = "pending";
+	let reviewedAt: string | null = null;
+	if (verdict.decision === "approve" && aiAutoApprove() && verdict.score >= 75) {
+		status = "approved";
+		reviewedAt = new Date().toISOString();
+	} else if (verdict.decision === "reject") {
+		status = "rejected";
+		reviewedAt = new Date().toISOString();
+	}
+	await setSubmissionReview({
+		id: row.id,
+		status,
+		adminNote: status === "pending" ? null : "",
+		aiDecision: verdict.decision,
+		aiScore: verdict.score,
+		aiReason: verdict.reason,
+		reviewedAt,
+	});
+	return (await findSubmissionById(row.id)) ?? row;
+}
+
+function notifySubmission(ctx: ExecutionContext, row: SubmissionRow, submitterEmail: string): void {
+	const verdict = row.ai_decision
+		? `AI verdict: ${row.ai_decision} (${row.ai_score ?? "-"}%) — ${row.ai_reason ?? ""}`
+		: "AI verdict: not available";
+	ctx.waitUntil(
+		notifyOwner(
+			`New app submission: ${row.name} [${row.status}]`,
+			[
+				`${row.name} (${row.version}) by ${submitterEmail}`,
+				row.tagline,
+				`Status: ${row.status}`,
+				verdict,
+				`Review: ${siteUrl()}/admin.html`,
+			].join("\n"),
+		).catch(() => undefined),
+	);
+}
+
+async function createSubmission(request: Request, ctx: ExecutionContext): Promise<Response> {
+	const auth = await requireUser(request);
+	const form = await readUploadForm(request);
+	const fields = parseSubmissionFields(form);
+	const hasPackage = formFiles(form, "package").length > 0 || !!(await formFile(form, "package"));
+	if (!hasPackage && !fields.downloadUrl) {
+		throw new ApiError(
+			400,
+			"download_required",
+			"Please upload a package or paste a download link",
+		);
+	}
+
+	const quota = await consumeRateLimit("submit", String(auth.user.id), 10, 24 * 60 * 60 * 1000);
+	if (!quota.allowed) {
+		throw new ApiError(
+			429,
+			"rate_limited",
+			"Too many submissions today. Please try again tomorrow.",
+		);
+	}
+	if ((await countPendingSubmissionsByUser(auth.user.id)) >= 3) {
+		throw new ApiError(
+			429,
+			"pending_limit",
+			"You already have 3 submissions waiting for review. Please wait for them to be reviewed.",
+		);
+	}
+
+	// Basic content check (also used as a cheap pre-filter when AI is unavailable).
+	const slug = await uniqueSubmissionSlug(fields.name);
+	const created = await insertSubmission({
+		slug,
+		userId: auth.user.id,
+		...fields,
+		size: "",
+		iconKey: null,
+		screenshotKeys: "[]",
+		fileKey: null,
+		fileName: null,
+	});
+
+	let row: SubmissionRow;
+	try {
+		const stored = await storeSubmissionFiles(form, created.id, null);
+		await updateSubmissionFiles(created.id, {
+			iconKey: stored.iconKey,
+			screenshotKeys: JSON.stringify(stored.screenshotKeys),
+			fileKey: stored.fileKey,
+			fileName: stored.fileName,
+			size: stored.size,
+		});
+		row = (await findSubmissionById(created.id)) ?? created;
+	} catch (error) {
+		await deleteSubmissionFiles(created);
+		await deleteSubmissionRow(created.id).catch(() => undefined);
+		throw error;
+	}
+
+	row = await runAiModeration(row);
+	notifySubmission(ctx, row, auth.user.email);
+	return json(
+		{ submission: serializeSubmission(row, new URL(request.url).origin) },
+		{ status: 201 },
+	);
+}
+
+async function mySubmissions(request: Request): Promise<Response> {
+	const auth = await requireUser(request);
+	const origin = new URL(request.url).origin;
+	const rows = await listSubmissionsByUser(auth.user.id);
+	return json({ submissions: rows.map((row) => serializeSubmission(row, origin)) });
+}
+
+async function resubmitSubmission(
+	request: Request,
+	id: number,
+	ctx: ExecutionContext,
+): Promise<Response> {
+	const auth = await requireUser(request);
+	const existing = await findSubmissionById(id);
+	if (!existing || existing.user_id !== auth.user.id) {
+		throw new ApiError(404, "submission_not_found", "Submission not found");
+	}
+	const form = await readUploadForm(request);
+	const fields = parseSubmissionFields(form);
+	const stored = await storeSubmissionFiles(form, existing.id, existing);
+	if (!stored.fileKey && !fields.downloadUrl) {
+		throw new ApiError(
+			400,
+			"download_required",
+			"Please upload a package or paste a download link",
+		);
+	}
+	await updateSubmissionContent(existing.id, {
+		...fields,
+		size: stored.size,
+		iconKey: stored.iconKey,
+		screenshotKeys: JSON.stringify(stored.screenshotKeys),
+		fileKey: stored.fileKey,
+		fileName: stored.fileName,
+	});
+	let row = (await findSubmissionById(existing.id)) ?? existing;
+	row = await runAiModeration(row);
+	notifySubmission(ctx, row, auth.user.email);
+	return json({ submission: serializeSubmission(row, new URL(request.url).origin) });
+}
+
+async function deleteOwnSubmission(request: Request, id: number): Promise<Response> {
+	const auth = await requireUser(request);
+	const row = await findSubmissionById(id);
+	if (!row || row.user_id !== auth.user.id) {
+		throw new ApiError(404, "submission_not_found", "Submission not found");
+	}
+	if (row.status === "approved") {
+		throw new ApiError(
+			403,
+			"approved_locked",
+			"Approved apps can only be removed by the site owner. Contact us to take it down.",
+		);
+	}
+	await deleteSubmissionFiles(row);
+	await deleteSubmissionRow(row.id);
+	return json({ ok: true });
+}
+
+async function adminListSubmissions(request: Request): Promise<Response> {
+	const url = new URL(request.url);
+	const origin = url.origin;
+	const rawStatus = (url.searchParams.get("status") ?? "all").trim().toLowerCase();
+	const status: "all" | SubmissionStatus =
+		rawStatus === "pending" || rawStatus === "approved" || rawStatus === "rejected"
+			? rawStatus
+			: "all";
+	const limit = asInt(url.searchParams.get("limit"), 1, 100, 50);
+	const offset = asInt(url.searchParams.get("offset"), 0, 100000, 0);
+	const rows = await listSubmissionsForAdmin(status, limit, offset);
+	return json({
+		submissions: rows.map((row) => ({
+			...serializeSubmission(row, origin),
+			userEmail: row.user_email,
+			userName: row.user_name,
+		})),
+		counts: await submissionCounts(),
+		status,
+		limit,
+		offset,
+	});
+}
+
+async function adminApproveSubmission(id: number): Promise<Response> {
+	const row = await findSubmissionById(id);
+	if (!row) throw new ApiError(404, "submission_not_found", "Submission not found");
+	if (row.status !== "approved") {
+		await setSubmissionReview({
+			id,
+			status: "approved",
+			adminNote: "",
+			aiDecision: row.ai_decision,
+			aiScore: row.ai_score,
+			aiReason: row.ai_reason,
+			reviewedAt: new Date().toISOString(),
+		});
+	}
+	const updated = (await findSubmissionById(id)) ?? row;
+	return json({
+		ok: true,
+		submission: serializeSubmission(
+			updated,
+			new URL(`${env.SITE_URL ?? "https://happppy-mac.github.io"}`).origin,
+		),
+	});
+}
+
+async function adminRejectSubmission(request: Request, id: number): Promise<Response> {
+	const row = await findSubmissionById(id);
+	if (!row) throw new ApiError(404, "submission_not_found", "Submission not found");
+	let note = "";
+	stored: {
+		const text = await request.text().catch(() => "");
+		if (!text.trim()) break stored;
+		try {
+			const parsed: unknown = JSON.parse(text);
+			if (isRecord(parsed)) note = asString(parsed.note, 500);
+		} catch {
+			// Ignore malformed body; reject without a note.
+		}
+	}
+	await setSubmissionReview({
+		id,
+		status: "rejected",
+		adminNote: note,
+		aiDecision: row.ai_decision,
+		aiScore: row.ai_score,
+		aiReason: row.ai_reason,
+		reviewedAt: new Date().toISOString(),
+	});
+	const updated = (await findSubmissionById(id)) ?? row;
+	return json({ ok: true, submission: serializeSubmission(updated, new URL(request.url).origin) });
+}
+
+async function adminDeleteSubmission(id: number): Promise<Response> {
+	const row = await findSubmissionById(id);
+	if (!row) throw new ApiError(404, "submission_not_found", "Submission not found");
+	await deleteSubmissionFiles(row);
+	await deleteSubmissionRow(row.id);
+	return json({ ok: true });
 }

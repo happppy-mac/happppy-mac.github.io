@@ -988,6 +988,363 @@ it("tracks unique visitors and traffic sources, broadcasts to subscribers and ex
 	).toBe(true);
 });
 
+const PNG_1X1 = Uint8Array.from(
+	atob(
+		"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+	),
+	(ch) => ch.charCodeAt(0),
+);
+
+function submissionForm(overrides: Record<string, string | File | File[]> = {}): FormData {
+	const defaults: Record<string, string | File | File[]> = {
+		name: "Focus Notes",
+		tagline: "Tiny notes that live in your menu bar",
+		category: "Productivity",
+		version: "1.0.0",
+		min_macos: "macOS 13+",
+		description: "Focus Notes is a lightweight menu bar app for quick notes and todos on macOS.",
+		icon: new File([PNG_1X1], "icon.png", { type: "image/png" }),
+		screenshots: [new File([PNG_1X1], "shot1.png", { type: "image/png" })],
+	};
+	const merged = { ...defaults, ...overrides };
+	const form = new FormData();
+	for (const [key, value] of Object.entries(merged)) {
+		if (value === "") continue;
+		if (Array.isArray(value)) {
+			for (const file of value) form.append(key, file);
+		} else {
+			form.append(key, value);
+		}
+	}
+	return form;
+}
+
+function fakeZip(name = "focus-notes.zip"): File {
+	const bytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4, 5, 6, 7, 8]);
+	return new File([bytes], name, { type: "application/zip" });
+}
+
+it("lets signed-in users submit an app, serves uploaded files and lists it after approval", async () => {
+	const reg = await postJson(
+		"/v1/auth/register",
+		{ name: "Sam", email: "sam@example.com", password: "samspassword1" },
+		{ "cf-connecting-ip": "203.0.113.140" },
+	);
+	expect(reg.status).toBe(201);
+	const token = ((await reg.json()) as AuthResponse).token;
+
+	expect((await SELF.fetch(`${BASE}/v1/submissions/mine`)).status).toBe(401);
+	const unauthForm = new FormData();
+	unauthForm.append("name", "Nope");
+	expect(
+		(await SELF.fetch(`${BASE}/v1/submissions`, { method: "POST", body: unauthForm })).status,
+	).toBe(401);
+
+	// Validation errors.
+	const badDesc = submissionForm({
+		description: "too short",
+		download_url: "https://example.com/a.zip",
+	});
+	badDesc.delete("icon");
+	badDesc.delete("screenshots");
+	const badDescRes = await SELF.fetch(`${BASE}/v1/submissions`, {
+		method: "POST",
+		headers: { authorization: `Bearer ${token}` },
+		body: badDesc,
+	});
+	expect(badDescRes.status).toBe(400);
+	expect(await errorCode(badDescRes)).toBe("description_too_short");
+
+	const badIcon = submissionForm({
+		icon: new File([new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9])], "icon.png", {
+			type: "image/png",
+		}),
+		download_url: "https://example.com/a.zip",
+	});
+	badIcon.delete("screenshots");
+	const badIconRes = await SELF.fetch(`${BASE}/v1/submissions`, {
+		method: "POST",
+		headers: { authorization: `Bearer ${token}` },
+		body: badIcon,
+	});
+	expect(badIconRes.status).toBe(400);
+	expect(await errorCode(badIconRes)).toBe("icon_invalid");
+
+	const badPkg = submissionForm({
+		package: new File(["hello"], "notes.txt", { type: "text/plain" }),
+	});
+	const badPkgRes = await SELF.fetch(`${BASE}/v1/submissions`, {
+		method: "POST",
+		headers: { authorization: `Bearer ${token}` },
+		body: badPkg,
+	});
+	expect(badPkgRes.status).toBe(400);
+	expect(await errorCode(badPkgRes)).toBe("package_invalid");
+
+	const noDownload = submissionForm();
+	const noDownloadRes = await SELF.fetch(`${BASE}/v1/submissions`, {
+		method: "POST",
+		headers: { authorization: `Bearer ${token}` },
+		body: noDownload,
+	});
+	expect(noDownloadRes.status).toBe(400);
+	expect(await errorCode(noDownloadRes)).toBe("download_required");
+
+	// Valid submission with icon, screenshot and package.
+	const created = await SELF.fetch(`${BASE}/v1/submissions`, {
+		method: "POST",
+		headers: { authorization: `Bearer ${token}`, "cf-connecting-ip": "203.0.113.140" },
+		body: submissionForm({ package: fakeZip() }),
+	});
+	expect(created.status).toBe(201);
+	const createdBody = (await created.json()) as {
+		submission: {
+			id: number;
+			slug: string;
+			status: string;
+			size: string;
+			icon: string;
+			screenshots: string[];
+			file: string;
+			aiDecision: string | null;
+		};
+	};
+	const sub = createdBody.submission;
+	expect(sub.status).toBe("pending");
+	expect(sub.slug).toBe("focus-notes");
+	expect(sub.size).toBe("12 B");
+	expect(sub.aiDecision).toBeNull();
+	expect(sub.icon).toContain("/v1/files/submissions/");
+	expect(sub.screenshots).toHaveLength(1);
+
+	// Uploaded files are served with safe headers.
+	const iconRes = await SELF.fetch(sub.icon);
+	expect(iconRes.status).toBe(200);
+	expect(iconRes.headers.get("content-type")).toBe("image/png");
+	expect(iconRes.headers.get("x-content-type-options")).toBe("nosniff");
+	const pkgRes = await SELF.fetch(sub.file);
+	expect(pkgRes.status).toBe(200);
+	expect(pkgRes.headers.get("content-disposition")).toContain("attachment");
+	expect(new URL(sub.file).pathname).toContain(".zip");
+
+	// Pending submissions are private: not in the public list and not a known app yet.
+	const communityBefore = (await (await SELF.fetch(`${BASE}/v1/apps/community`)).json()) as {
+		apps: { slug: string }[];
+	};
+	expect(communityBefore.apps.some((app) => app.slug === "focus-notes")).toBe(false);
+	expect((await SELF.fetch(`${BASE}/v1/apps/focus-notes/stats`)).status).toBe(404);
+
+	const mine = (await (
+		await SELF.fetch(`${BASE}/v1/submissions/mine`, {
+			headers: { authorization: `Bearer ${token}` },
+		})
+	).json()) as { submissions: { id: number; status: string }[] };
+	expect(mine.submissions.some((item) => item.id === sub.id && item.status === "pending")).toBe(
+		true,
+	);
+
+	// Admin queue requires the admin token.
+	expect((await SELF.fetch(`${BASE}/v1/admin/submissions`)).status).toBe(401);
+	const queue = await SELF.fetch(`${BASE}/v1/admin/submissions?status=pending`, {
+		headers: adminHeaders(),
+	});
+	expect(queue.status).toBe(200);
+	const queueBody = (await queue.json()) as {
+		submissions: { id: number; userEmail: string; name: string }[];
+		counts: { pending: number; total: number };
+	};
+	expect(
+		queueBody.submissions.some(
+			(item) => item.id === sub.id && item.userEmail === "sam@example.com",
+		),
+	).toBe(true);
+	expect(queueBody.counts.pending).toBeGreaterThanOrEqual(1);
+
+	// Approve -> app becomes public and joins stats/reviews.
+	const approved = await SELF.fetch(`${BASE}/v1/admin/submissions/${sub.id}/approve`, {
+		method: "POST",
+		headers: adminHeaders(),
+	});
+	expect(approved.status).toBe(200);
+	const communityAfter = (await (await SELF.fetch(`${BASE}/v1/apps/community`)).json()) as {
+		apps: { slug: string; name: string; icon: string; file: string; community: boolean }[];
+	};
+	const listed = communityAfter.apps.find((app) => app.slug === "focus-notes");
+	expect(listed?.name).toBe("Focus Notes");
+	expect(listed?.community).toBe(true);
+	expect(listed?.icon).toContain("/v1/files/");
+
+	const dl = await postJson(
+		"/v1/apps/focus-notes/download",
+		{},
+		{
+			"cf-connecting-ip": "203.0.113.141",
+		},
+	);
+	expect(dl.status).toBe(200);
+	const stats = (await (await SELF.fetch(`${BASE}/v1/apps/focus-notes/stats`)).json()) as {
+		downloads: number;
+	};
+	expect(stats.downloads).toBe(1);
+
+	const review = await postJson(
+		"/v1/apps/focus-notes/reviews",
+		{ rating: 5, comment: "Handy little app" },
+		{ authorization: `Bearer ${token}`, "cf-connecting-ip": "203.0.113.140" },
+	);
+	expect(review.status).toBe(201);
+
+	// Approved apps cannot be removed by their submitter.
+	const locked = await SELF.fetch(`${BASE}/v1/submissions/${sub.id}`, {
+		method: "DELETE",
+		headers: { authorization: `Bearer ${token}` },
+	});
+	expect(locked.status).toBe(403);
+	expect(await errorCode(locked)).toBe("approved_locked");
+
+	// Admin overview reports submission counts.
+	const overview = (await (
+		await SELF.fetch(`${BASE}/v1/admin/overview`, { headers: adminHeaders() })
+	).json()) as { submissions: { pending: number; total: number } };
+	expect(overview.submissions.total).toBeGreaterThanOrEqual(1);
+});
+
+it("lets users resubmit after rejection and delete their own pending submissions", async () => {
+	const reg = await postJson(
+		"/v1/auth/register",
+		{ name: "Tina", email: "tina@example.com", password: "tinapassword1" },
+		{ "cf-connecting-ip": "203.0.113.150" },
+	);
+	expect(reg.status).toBe(201);
+	const token = ((await reg.json()) as AuthResponse).token;
+	const authHeaders = { authorization: `Bearer ${token}`, "cf-connecting-ip": "203.0.113.150" };
+
+	const otherReg = await postJson(
+		"/v1/auth/register",
+		{ name: "Oscar", email: "oscar@example.com", password: "oscarpassword1" },
+		{ "cf-connecting-ip": "203.0.113.151" },
+	);
+	const otherToken = ((await otherReg.json()) as AuthResponse).token;
+
+	const created = await SELF.fetch(`${BASE}/v1/submissions`, {
+		method: "POST",
+		headers: authHeaders,
+		body: submissionForm({
+			name: "Menu Clock",
+			download_url: "https://example.com/menu-clock.zip",
+			icon: "",
+			screenshots: [],
+		}),
+	});
+	expect(created.status).toBe(201);
+	const sub = ((await created.json()) as { submission: { id: number; slug: string } }).submission;
+	expect(sub.slug).toBe("menu-clock");
+
+	// Someone else cannot delete or resubmit it.
+	expect(
+		(
+			await SELF.fetch(`${BASE}/v1/submissions/${sub.id}`, {
+				method: "DELETE",
+				headers: { authorization: `Bearer ${otherToken}` },
+			})
+		).status,
+	).toBe(404);
+
+	// Admin rejects with a note.
+	const rejected = await SELF.fetch(`${BASE}/v1/admin/submissions/${sub.id}/reject`, {
+		method: "POST",
+		headers: adminHeaders({ "content-type": "application/json" }),
+		body: JSON.stringify({ note: "Please add screenshots" }),
+	});
+	expect(rejected.status).toBe(200);
+
+	const mineRejected = (await (
+		await SELF.fetch(`${BASE}/v1/submissions/mine`, { headers: authHeaders })
+	).json()) as { submissions: { id: number; status: string; adminNote: string }[] };
+	const rejectedRow = mineRejected.submissions.find((item) => item.id === sub.id);
+	expect(rejectedRow?.status).toBe("rejected");
+	expect(rejectedRow?.adminNote).toBe("Please add screenshots");
+
+	// Resubmit with a package: goes back to pending and clears the note.
+	const resubmitted = await SELF.fetch(`${BASE}/v1/submissions/${sub.id}/resubmit`, {
+		method: "POST",
+		headers: authHeaders,
+		body: submissionForm({
+			name: "Menu Clock",
+			description: "Menu Clock puts a tiny analog clock right in your macOS menu bar.",
+			package: fakeZip("menu-clock.zip"),
+			icon: "",
+			screenshots: [],
+		}),
+	});
+	expect(resubmitted.status).toBe(200);
+	const resubmittedBody = (await resubmitted.json()) as {
+		submission: { status: string; adminNote: string; file: string; slug: string };
+	};
+	expect(resubmittedBody.submission.status).toBe("pending");
+	expect(resubmittedBody.submission.adminNote).toBe("");
+	expect(resubmittedBody.submission.slug).toBe("menu-clock");
+	expect(resubmittedBody.submission.file).toContain(".zip");
+
+	// Submit again with the same name -> slug stays unique.
+	const second = await SELF.fetch(`${BASE}/v1/submissions`, {
+		method: "POST",
+		headers: authHeaders,
+		body: submissionForm({
+			name: "Menu Clock",
+			download_url: "https://example.com/menu-clock-2.zip",
+			icon: "",
+			screenshots: [],
+		}),
+	});
+	expect(second.status).toBe(201);
+	const secondSub = ((await second.json()) as { submission: { id: number; slug: string } })
+		.submission;
+	expect(secondSub.slug).toBe("menu-clock-2");
+
+	// Pending limit: 3 pending per user.
+	const third = await SELF.fetch(`${BASE}/v1/submissions`, {
+		method: "POST",
+		headers: authHeaders,
+		body: submissionForm({
+			name: "Menu Clock Three",
+			download_url: "https://example.com/menu-clock-3.zip",
+			icon: "",
+			screenshots: [],
+		}),
+	});
+	expect(third.status).toBe(201);
+	const blocked = await SELF.fetch(`${BASE}/v1/submissions`, {
+		method: "POST",
+		headers: authHeaders,
+		body: submissionForm({
+			name: "Menu Clock Four",
+			download_url: "https://example.com/menu-clock-4.zip",
+			icon: "",
+			screenshots: [],
+		}),
+	});
+	expect(blocked.status).toBe(429);
+	expect(await errorCode(blocked)).toBe("pending_limit");
+
+	// Owner deletes a pending submission; admin can delete any.
+	const removeOwn = await SELF.fetch(`${BASE}/v1/submissions/${secondSub.id}`, {
+		method: "DELETE",
+		headers: authHeaders,
+	});
+	expect(removeOwn.status).toBe(200);
+	const adminRemove = await SELF.fetch(`${BASE}/v1/admin/submissions/${sub.id}`, {
+		method: "DELETE",
+		headers: adminHeaders(),
+	});
+	expect(adminRemove.status).toBe(200);
+	const mineAfter = (await (
+		await SELF.fetch(`${BASE}/v1/submissions/mine`, { headers: authHeaders })
+	).json()) as { submissions: { id: number }[] };
+	expect(mineAfter.submissions.some((item) => item.id === sub.id)).toBe(false);
+	expect(mineAfter.submissions.some((item) => item.id === secondSub.id)).toBe(false);
+});
+
 async function errorCode(response: Response): Promise<string> {
 	return ((await response.json()) as { error: { code: string } }).error.code;
 }
