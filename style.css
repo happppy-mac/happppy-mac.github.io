@@ -3206,3 +3206,1337 @@ html.reduce-motion {
     animation-duration: 0.45s;
     animation-timing-function: var(--ease-out);
 }
+
+/* ===== 19. 增长功能组件（评论与评分、更新日志、搜索与订阅、排行榜周期、首页数据、后台扩展） ===== */
+
+/* 详情页：下载按钮 + 版本/大小/更新时间提示 */
+.app-get {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.app-get-meta {
+    margin: 0;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #86868b;
+    white-space: nowrap;
+}
+
+.app-section {
+    margin-top: 48px;
+}
+
+.app-section-title {
+    margin: 0 0 18px;
+    font-size: 25px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: #1d1d1f;
+}
+
+/* 更新日志 */
+.changelog-entry {
+    padding: 16px 0;
+    border-top: 1px solid rgba(15, 23, 42, 0.1);
+}
+
+.changelog-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+details.changelog-entry > summary.changelog-head {
+    cursor: pointer;
+    list-style: none;
+}
+
+details.changelog-entry > summary.changelog-head::-webkit-details-marker {
+    display: none;
+}
+
+details.changelog-entry > summary.changelog-head::after {
+    content: "+";
+    margin-left: auto;
+    font-size: 18px;
+    font-weight: 600;
+    color: #86868b;
+    transition: transform 0.25s var(--ease-out);
+}
+
+details.changelog-entry[open] > summary.changelog-head::after {
+    transform: rotate(45deg);
+}
+
+.changelog-version {
+    font-size: 14px;
+    font-weight: 800;
+    color: #0071e3;
+    background: rgba(0, 113, 227, 0.09);
+    padding: 3px 11px;
+    border-radius: 999px;
+}
+
+.changelog-date {
+    font-size: 13.5px;
+    color: #86868b;
+}
+
+.changelog-notes {
+    margin-top: 12px;
+    font-size: 16px;
+    line-height: 1.75;
+    color: #424245;
+}
+
+.changelog-notes ul {
+    margin: 0 0 8px;
+    padding-left: 20px;
+}
+
+.changelog-notes li {
+    margin-bottom: 4px;
+}
+
+.changelog-notes p {
+    margin: 0 0 10px;
+}
+
+/* 评分与评价 */
+.reviews-summary {
+    display: flex;
+    align-items: center;
+    gap: 36px;
+    flex-wrap: wrap;
+    padding: 22px 26px;
+    margin-bottom: 22px;
+    border-radius: 24px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.72) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow:
+        0 0 0 1px rgba(15, 23, 42, 0.05),
+        0 14px 30px -18px rgba(15, 23, 42, 0.22);
+}
+
+.reviews-score {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 112px;
+}
+
+.reviews-score strong {
+    font-size: 46px;
+    font-weight: 800;
+    letter-spacing: -1.5px;
+    line-height: 1;
+    color: #1d1d1f;
+}
+
+.reviews-score .stars {
+    font-size: 19px;
+}
+
+.reviews-score > span {
+    font-size: 13px;
+    color: #86868b;
+}
+
+.stars {
+    display: inline-flex;
+    gap: 2px;
+    font-size: 16px;
+    line-height: 1;
+}
+
+.star {
+    color: rgba(15, 23, 42, 0.16);
+}
+
+.star.is-on {
+    color: #ff9f0a;
+}
+
+.reviews-bars {
+    flex: 1 1 240px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.reviews-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+    color: #6e6e73;
+}
+
+.reviews-bar-row > span:first-child {
+    width: 26px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.reviews-bar {
+    flex: 1;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.08);
+    overflow: hidden;
+}
+
+.reviews-bar span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #ffb340, #ff9f0a);
+}
+
+.reviews-bar-row em {
+    width: 20px;
+    font-style: normal;
+    text-align: right;
+    color: #86868b;
+}
+
+.review-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-bottom: 26px;
+    padding: 22px 24px;
+    border-radius: 24px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.72) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow:
+        0 0 0 1px rgba(15, 23, 42, 0.05),
+        0 14px 30px -18px rgba(15, 23, 42, 0.22);
+}
+
+.review-form-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: #1d1d1f;
+}
+
+.form-label {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1d1d1f;
+}
+
+.star-picker {
+    display: flex;
+    gap: 4px;
+    margin-left: -4px;
+}
+
+.star-btn {
+    border: none;
+    background: transparent;
+    font-size: 32px;
+    line-height: 1;
+    padding: 2px 4px;
+    cursor: pointer;
+    color: rgba(15, 23, 42, 0.18);
+    transition: transform 0.2s var(--ease-out), color 0.2s ease;
+}
+
+.star-btn:hover {
+    transform: scale(1.14);
+}
+
+.star-btn.is-on {
+    color: #ff9f0a;
+}
+
+.star-btn:focus-visible {
+    outline: 2px solid #0071e3;
+    border-radius: 8px;
+}
+
+.review-delete-btn {
+    padding: 13px 24px;
+    font-size: 15px;
+}
+
+.review-signin {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 18px 22px;
+    margin-bottom: 24px;
+    border-radius: 22px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.7) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.05);
+}
+
+.review-signin p {
+    margin: 0;
+    font-size: 15.5px;
+    color: #424245;
+}
+
+.review-signin-btn {
+    padding: 11px 22px;
+    font-size: 14px;
+}
+
+.review-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.review-item {
+    display: flex;
+    gap: 14px;
+    padding: 18px 0;
+    border-top: 1px solid rgba(15, 23, 42, 0.09);
+}
+
+.review-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(145deg, #4aa3ff, #0071e3);
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 800;
+    box-shadow: 0 6px 12px -6px rgba(0, 113, 227, 0.65);
+}
+
+.review-body {
+    min-width: 0;
+    flex: 1;
+}
+
+.review-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+}
+
+.review-meta strong {
+    font-size: 15px;
+    color: #1d1d1f;
+}
+
+.review-meta .stars {
+    font-size: 13px;
+}
+
+.review-meta time {
+    margin-left: auto;
+    font-size: 12.5px;
+    color: #86868b;
+}
+
+.review-you {
+    font-size: 11px;
+    font-weight: 700;
+    color: #0071e3;
+    background: rgba(0, 113, 227, 0.1);
+    padding: 1px 7px;
+    border-radius: 999px;
+}
+
+.review-text {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.65;
+    color: #424245;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.app-empty {
+    margin: 6px 0 0;
+    color: #86868b;
+    font-size: 15px;
+}
+
+.app-list-empty {
+    margin: 0;
+    padding: 30px 0;
+    text-align: center;
+    color: #86868b;
+    font-size: 15px;
+}
+
+/* 账号页：GitHub 登录、分隔线、忘记密码、邮箱验证状态 */
+.github-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    margin-bottom: 14px;
+    padding: 12px 18px;
+    border-radius: 999px;
+    border: 1px solid #1d1d1f;
+    background: #1d1d1f;
+    color: #ffffff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.2s var(--ease-out), background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.github-btn:hover {
+    background: #000000;
+    transform: translateY(-1px);
+    box-shadow: 0 10px 20px -12px rgba(15, 23, 42, 0.6);
+}
+
+.github-btn[hidden] {
+    display: none;
+}
+
+.github-btn svg {
+    width: 18px;
+    height: 18px;
+}
+
+.auth-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 16px;
+    color: #86868b;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: rgba(15, 23, 42, 0.1);
+}
+
+.auth-divider[hidden] {
+    display: none;
+}
+
+.forgot-row {
+    margin: -6px 0 0;
+    text-align: right;
+}
+
+.link-btn {
+    border: none;
+    background: none;
+    padding: 0;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #0071e3;
+    cursor: pointer;
+}
+
+.link-btn:hover {
+    text-decoration: underline;
+}
+
+#forgot-view,
+#reset-view {
+    max-width: 480px;
+    margin: 0 auto;
+}
+
+#forgot-view[hidden],
+#reset-view[hidden] {
+    display: none;
+}
+
+.verify-row {
+    margin: 0 0 28px;
+}
+
+.verify-row[hidden] {
+    display: none;
+}
+
+.is-verified {
+    color: #1a7f37 !important;
+    font-weight: 700;
+}
+
+.is-unverified {
+    color: #b25000 !important;
+    font-weight: 700;
+}
+
+.profile-notice {
+    display: block;
+    margin: -8px 0 16px;
+}
+
+.profile-notice[hidden] {
+    display: none;
+}
+
+/* Software 页：搜索、分类筛选、订阅框 */
+.list-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 0 0 16px;
+}
+
+.search-box {
+    position: relative;
+    flex: 1 1 220px;
+    max-width: 320px;
+}
+
+.search-box svg {
+    position: absolute;
+    left: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 16px;
+    height: 16px;
+    color: #86868b;
+    pointer-events: none;
+}
+
+.search-box input {
+    width: 100%;
+    font: inherit;
+    font-size: 14px;
+    color: #1d1d1f;
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    border-radius: 999px;
+    padding: 9px 14px 9px 36px;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.search-box input::placeholder {
+    color: #9a9aa0;
+}
+
+.search-box input:focus {
+    background: #ffffff;
+    border-color: rgba(0, 113, 227, 0.5);
+    box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.12);
+}
+
+.category-filter {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.filter-chip {
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    background: rgba(255, 255, 255, 0.72);
+    color: #424245;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.filter-chip:hover {
+    color: #0071e3;
+    border-color: rgba(0, 113, 227, 0.3);
+}
+
+.filter-chip.active {
+    background: #0071e3;
+    border-color: #0071e3;
+    color: #ffffff;
+}
+
+.subscribe-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+    margin-top: 34px;
+    padding: 26px 30px;
+    border-radius: 26px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.68) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow:
+        0 0 0 1px rgba(15, 23, 42, 0.05),
+        0 14px 30px -18px rgba(15, 23, 42, 0.22);
+}
+
+.subscribe-text {
+    min-width: 0;
+    flex: 1 1 280px;
+}
+
+.subscribe-text h2 {
+    margin: 0 0 6px;
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: -0.4px;
+    color: #1d1d1f;
+}
+
+.subscribe-text p {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.5;
+    color: #6e6e73;
+}
+
+.subscribe-form {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+    flex: 1 1 320px;
+}
+
+.subscribe-form input {
+    flex: 1 1 200px;
+    min-width: 0;
+    font: inherit;
+    font-size: 14.5px;
+    color: #1d1d1f;
+    background: rgba(245, 245, 247, 0.85);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 999px;
+    padding: 12px 16px;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.subscribe-form input:focus {
+    background: #ffffff;
+    border-color: rgba(0, 113, 227, 0.5);
+    box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.12);
+}
+
+.subscribe-submit {
+    padding: 12px 24px;
+    font-size: 15px;
+}
+
+.subscribe-form .form-status {
+    flex-basis: 100%;
+    margin: 0;
+    min-height: 1.2em;
+    text-align: right;
+    font-size: 13.5px;
+}
+
+/* 排行榜：周期切换 */
+.chart-header-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.chart-periods {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.06);
+}
+
+.chart-periods button {
+    border: none;
+    background: transparent;
+    color: #6e6e73;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.chart-periods button:hover {
+    color: #1d1d1f;
+}
+
+.chart-periods button.active {
+    background: #ffffff;
+    color: #0071e3;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+}
+
+/* 首页数据 */
+.home-stats {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 56px;
+}
+
+.home-stats[hidden] {
+    display: none;
+}
+
+.home-stat {
+    min-width: 150px;
+    padding: 18px 26px;
+    border-radius: 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.68) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow:
+        0 0 0 1px rgba(15, 23, 42, 0.05),
+        0 14px 30px -18px rgba(15, 23, 42, 0.22);
+}
+
+.home-stat strong {
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -0.6px;
+    line-height: 1.1;
+    color: #0071e3;
+    font-variant-numeric: tabular-nums;
+}
+
+.home-stat span {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #86868b;
+}
+
+/* 管理后台：访问量图表、评价审核、订阅者 */
+.admin-mini-count {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #86868b;
+}
+
+.views-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    height: 150px;
+    padding-top: 6px;
+}
+
+.views-bar-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    height: 100%;
+    min-width: 0;
+}
+
+.views-bar-value {
+    font-size: 11px;
+    font-weight: 700;
+    color: #6e6e73;
+}
+
+.views-bar-track {
+    flex: 1;
+    width: 100%;
+    max-width: 34px;
+    display: flex;
+    align-items: flex-end;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.05);
+    overflow: hidden;
+}
+
+.views-bar-track span {
+    display: block;
+    width: 100%;
+    border-radius: 10px 10px 0 0;
+    background: linear-gradient(180deg, #4aa3ff, #0071e3);
+}
+
+.views-bar-label {
+    font-size: 11px;
+    color: #86868b;
+    white-space: nowrap;
+}
+
+.admin-review-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.admin-review-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    text-align: left;
+}
+
+.admin-review-main {
+    min-width: 0;
+    flex: 1;
+}
+
+.admin-review-head {
+    margin: 0 0 4px;
+    font-size: 13px;
+    color: #424245;
+}
+
+.admin-review-stars {
+    color: #ff9f0a;
+    letter-spacing: 1px;
+}
+
+.admin-review-text {
+    margin: 0 0 4px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #1d1d1f;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.admin-review-meta {
+    margin: 0;
+    font-size: 11.5px;
+    color: #86868b;
+    overflow-wrap: anywhere;
+}
+
+.subscriber-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.subscriber-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    font-size: 13px;
+    text-align: left;
+}
+
+.subscriber-email {
+    font-weight: 600;
+    color: #1d1d1f;
+    overflow-wrap: anywhere;
+}
+
+.subscriber-meta {
+    flex-shrink: 0;
+    color: #86868b;
+    font-size: 11.5px;
+}
+
+@media (max-width: 720px) {
+    .app-get {
+        align-items: flex-start;
+    }
+    .app-section {
+        margin-top: 36px;
+    }
+    .app-section-title {
+        font-size: 21px;
+    }
+    .reviews-summary {
+        gap: 18px;
+        padding: 18px;
+    }
+    .review-form {
+        padding: 18px;
+    }
+    .subscribe-box {
+        padding: 22px 20px;
+        border-radius: 22px;
+        gap: 16px;
+    }
+    .subscribe-form {
+        justify-content: stretch;
+    }
+    .subscribe-submit {
+        flex: 1 1 auto;
+    }
+    .subscribe-form .form-status {
+        text-align: left;
+    }
+    .review-meta time {
+        margin-left: 0;
+        flex-basis: 100%;
+    }
+}
+
+/* ===== 20. 深色模式（自动跟随系统 prefers-color-scheme） ===== */
+@media (prefers-color-scheme: dark) {
+    :root {
+        color-scheme: dark;
+    }
+
+    body {
+        background-color: #0b0d12;
+        color: #f5f5f7;
+    }
+
+    .bg-glow {
+        opacity: 0.32;
+    }
+
+    .navbar {
+        background-color: rgba(15, 17, 23, 0.72);
+        border-bottom-color: rgba(255, 255, 255, 0.08);
+    }
+
+    .navbar.is-scrolled {
+        background-color: rgba(15, 17, 23, 0.88);
+        border-bottom-color: rgba(255, 255, 255, 0.1);
+        box-shadow: 0 10px 28px -18px rgba(0, 0, 0, 0.8);
+    }
+
+    .logo,
+    .menu a {
+        color: #f5f5f7;
+    }
+
+    .menu a:hover,
+    .menu a.active {
+        color: #4aa3ff;
+    }
+
+    .account-entry {
+        background: linear-gradient(180deg, rgba(44, 48, 60, 0.88) 0%, rgba(30, 33, 42, 0.74) 100%);
+        border-color: rgba(255, 255, 255, 0.12);
+        color: #f5f5f7;
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 14px -10px rgba(0, 0, 0, 0.6);
+    }
+
+    .account-entry:hover {
+        background: linear-gradient(180deg, rgba(56, 61, 76, 0.95) 0%, rgba(38, 42, 54, 0.86) 100%);
+        color: #4aa3ff;
+    }
+
+    .account-entry-avatar {
+        background: linear-gradient(160deg, #2a2f3c 0%, #1d212b 100%);
+        color: #a1a1aa;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    .title, .subtitle, .about-title, .story-card h3, .btn-primary,
+    .store-title, .section-title, .developer-note h3,
+    .contact-title, .help-title, .admin-title, .admin-panel-head h2, .admin-stat strong,
+    .app-header-text h1, .app-section-title, .changelog-version,
+    .reviews-score strong, .review-form-title, .form-label, .review-meta strong,
+    .chart-hero h1, .chart-rank, .chart-info h3, .chart-stats strong,
+    .settings-heading, .settings-subheading, .review-avatar,
+    .admin-stat p, .admin-mini-count {
+        color: #f5f5f7;
+    }
+
+    .subtitle, .story-card p, .store-subtitle, .app-subtitle,
+    .settings-note, .app-tagline, .changelog-date, .review-text,
+    .changelog-notes, .article-content, .help-text p, .account-subtitle,
+    .subscribe-text p, .review-signin p, .chart-info p, .chart-stats span,
+    .download-updated, .admin-empty, .developer-note p {
+        color: #a1a1aa;
+    }
+
+    .developer-note,
+    .story-card,
+    .contact-card,
+    .account-card,
+    .app-spec,
+    .reviews-summary,
+    .review-form,
+    .review-signin,
+    .subscribe-box,
+    .home-stat,
+    .admin-stat,
+    .admin-panel,
+    .message-card,
+    .download-row,
+    .user-row,
+    .admin-review-row,
+    .subscriber-row {
+        background: linear-gradient(180deg, rgba(28, 31, 40, 0.94) 0%, rgba(22, 25, 33, 0.86) 100%);
+        border-color: rgba(255, 255, 255, 0.08);
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 14px 30px -18px rgba(0, 0, 0, 0.6);
+    }
+
+    .contact-card:hover {
+        border-color: rgba(74, 163, 255, 0.35);
+        box-shadow: 0 15px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .contact-icon,
+    .contact-copy {
+        background: rgba(255, 255, 255, 0.07);
+        color: #f5f5f7;
+    }
+
+    .contact-copy:hover {
+        background: rgba(255, 255, 255, 0.13);
+    }
+
+    .contact-copy.copied {
+        background: rgba(74, 163, 255, 0.18);
+        color: #7cc0ff;
+    }
+
+    .contact-info h3 {
+        color: #f5f5f7;
+    }
+
+    .form-field input,
+    .form-field textarea,
+    .search-box input,
+    .subscribe-form input,
+    .settings-block .form-field input,
+    .account-card .form-field input,
+    .review-form textarea {
+        background: rgba(255, 255, 255, 0.06);
+        border-color: rgba(255, 255, 255, 0.12);
+        color: #f5f5f7;
+    }
+
+    .form-field input::placeholder,
+    .form-field textarea::placeholder,
+    .search-box input::placeholder,
+    .subscribe-form input::placeholder {
+        color: #7c8290;
+    }
+
+    .form-field input:focus,
+    .form-field textarea:focus,
+    .search-box input:focus,
+    .subscribe-form input:focus,
+    .settings-block .form-field input:focus {
+        background: rgba(255, 255, 255, 0.1);
+        border-color: rgba(74, 163, 255, 0.6);
+    }
+
+    .form-field label {
+        color: #d4d4d8;
+    }
+
+    .search-box svg {
+        color: #8a8f9c;
+    }
+
+    .filter-chip {
+        background: rgba(255, 255, 255, 0.07);
+        border-color: rgba(255, 255, 255, 0.12);
+        color: #d4d4d8;
+    }
+
+    .filter-chip:hover {
+        color: #7cc0ff;
+        border-color: rgba(74, 163, 255, 0.4);
+    }
+
+    .filter-chip.active {
+        background: #0071e3;
+        border-color: #0071e3;
+        color: #ffffff;
+    }
+
+    .app-grid,
+    .chart-list,
+    .changelog-entry,
+    .review-item {
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .app-row {
+        border-bottom-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .app-chips,
+    .app-chip {
+        background: rgba(255, 255, 255, 0.08);
+        color: #b8bcc7;
+    }
+
+    .app-chip-accent {
+        background: rgba(74, 163, 255, 0.16);
+        color: #7cc0ff;
+    }
+
+    .app-row::before {
+        background: rgba(74, 163, 255, 0.13);
+    }
+
+    .app-count {
+        background: rgba(255, 255, 255, 0.08);
+        color: #a1a1aa;
+    }
+
+    .section-banner, .banner-tag {
+        color: #ffffff;
+    }
+
+    .admin-side .download-count strong,
+    .user-name, .download-name, .message-head h3, .message-body,
+    .admin-review-head, .admin-review-text, .subscriber-email,
+    .info-row dd, .profile-info .account-title, .settings-nav button,
+    .auth-tabs button, .auth-tabs button.active, .star-picker .star-btn,
+    .account-title, .account-email, .review-meta,
+    .chart-rank, .chart-info h3, .chart-stats strong {
+        color: #f5f5f7;
+    }
+
+    .admin-review-text, .message-body, .info-row dt, .user-email,
+    .download-updated, .settings-nav button svg, .review-meta time,
+    .review-meta .stars .star, .chart-info p, .chart-meta {
+        color: #a1a1aa;
+    }
+
+    .info-list, .info-row, .chart-row, .chart-list {
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .settings-nav button:hover,
+    .auth-tabs button:hover {
+        background: rgba(255, 255, 255, 0.06);
+        color: #f5f5f7;
+    }
+
+    .settings-nav button.active {
+        background: rgba(74, 163, 255, 0.16);
+        color: #7cc0ff;
+    }
+
+    .auth-tabs,
+    .chart-periods,
+    .pref-list ~ .pref-row,
+    .admin-tabs {
+        background: rgba(255, 255, 255, 0.06);
+    }
+
+    .auth-tabs button.active,
+    .chart-periods button.active {
+        background: #2a2f3c;
+        color: #7cc0ff;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    .account-entry-label, .account-btn-ghost, .settings-secondary-btn, .form-submit,
+    .pref-switch, .pref-title {
+        color: #f5f5f7;
+    }
+
+    .account-btn-ghost,
+    .settings-secondary-btn {
+        background: rgba(255, 255, 255, 0.06);
+        border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    .account-btn-ghost:hover,
+    .settings-secondary-btn:hover:not(:disabled) {
+        background: rgba(255, 255, 255, 0.12);
+        color: #7cc0ff;
+    }
+
+    .pref-row, .info-row, .settings-divider, .changelog-entry, .review-item {
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .pref-desc { color: #a1a1aa; }
+    .pref-switch { background: rgba(255, 255, 255, 0.2); }
+    .pref-switch:checked { background: #0071e3; }
+
+    .reviews-bar { background: rgba(255, 255, 255, 0.1); }
+    .star { color: rgba(255, 255, 255, 0.2); }
+    .review-meta .stars .star.is-on, .review-meta .star.is-on { color: #ff9f0a; }
+    .star-btn { color: rgba(255, 255, 255, 0.2); }
+    .star-btn.is-on { color: #ff9f0a; }
+
+    .chart-stats span, .chart-meta, .help-text p { color: #a1a1aa; }
+
+    .chart-row .app-btn, .app-btn, .btn-primary, .form-submit, .subscribe-submit {
+        color: #ffffff;
+    }
+
+    .article-content .lead, .article-content h2, .article-content h3 {
+        color: #f5f5f7;
+    }
+
+    .article-content blockquote {
+        background: rgba(255, 255, 255, 0.06);
+        color: #d4d4d8;
+        border-left-color: #4aa3ff;
+    }
+
+    .article-content code {
+        background: rgba(255, 255, 255, 0.08);
+    }
+
+    .info-row dt, .profile-info .account-meta, .profile-info .account-email {
+        color: #a1a1aa;
+    }
+
+    .account-title, .settings-heading, .settings-subheading {
+        color: #f5f5f7;
+    }
+
+    .form-status { color: #a1a1aa; }
+
+    .app-spec-label, .pref-title, .download-count span, .user-joined span {
+        color: #a1a1aa;
+    }
+
+    .app-spec-value, .download-count strong, .user-joined strong, .user-name {
+        color: #f5f5f7;
+    }
+
+    .admin-stat.is-accent strong, .home-stat strong {
+        color: #7cc0ff;
+    }
+
+    .admin-tabs button {
+        color: #a1a1aa;
+    }
+
+    .admin-tabs button.active {
+        background: #2a2f3c;
+        color: #7cc0ff;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    .admin-btn {
+        background: rgba(255, 255, 255, 0.07);
+        border-color: rgba(255, 255, 255, 0.14);
+        color: #f5f5f7;
+    }
+
+    .admin-btn:hover {
+        background: rgba(255, 255, 255, 0.13);
+        color: #7cc0ff;
+    }
+
+    .views-bar-track { background: rgba(255, 255, 255, 0.08); }
+    .views-bar-value, .views-bar-label { color: #a1a1aa; }
+
+    .contact-eyebrow {
+        background: rgba(74, 163, 255, 0.16);
+        color: #7cc0ff;
+    }
+
+    .scroll-hint { color: #a1a1aa; }
+
+    .account-notice {
+        background: rgba(215, 0, 21, 0.14);
+        border-color: rgba(255, 105, 97, 0.3);
+        color: #ff8a80;
+    }
+
+    .admin-banner {
+        background: rgba(215, 0, 21, 0.14);
+        border-color: rgba(255, 105, 97, 0.3);
+        color: #ff8a80;
+    }
+
+    .account-entry-avatar.is-user { color: #ffffff; }
+
+    .view-transition-old(root), .view-transition-new(root) { background: #0b0d12; }
+}
+
+/* 深色模式补充：软件列表标题、订阅标题、星级等 */
+@media (prefers-color-scheme: dark) {
+    .app-info h3,
+    .subscribe-text h2,
+    .app-section-title,
+    .changelog-notes strong,
+    .app-info h3 a {
+        color: #f5f5f7;
+    }
+
+    .app-tagline,
+    .app-more,
+    .settings-note-tight,
+    .developer-note p,
+    .help-text p {
+        color: #a1a1aa;
+    }
+
+    .app-more a,
+    .chart-back a {
+        color: #7cc0ff;
+    }
+
+    .home-stat span {
+        color: #a1a1aa;
+    }
+
+    .star.is-on,
+    .star-btn.is-on {
+        color: #ff9f0a;
+    }
+
+    .auth-divider::before,
+    .auth-divider::after {
+        background: rgba(255, 255, 255, 0.14);
+    }
+
+    .github-btn {
+        border-color: rgba(255, 255, 255, 0.16);
+        background: #f5f5f7;
+        color: #111827;
+    }
+
+    .github-btn:hover {
+        background: #ffffff;
+    }
+
+    .article-content a,
+    .link-btn {
+        color: #7cc0ff;
+    }
+
+    .search-box input[type="search"]::-webkit-search-cancel-button {
+        filter: invert(1);
+    }
+}

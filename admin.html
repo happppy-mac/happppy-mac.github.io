@@ -12,7 +12,7 @@
     <!-- Inter 字体：已自托管在 fonts/ 目录，由 style.css 里的 @font-face 引入 -->
 
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=30">
+    <link rel="stylesheet" href="style.css?v=31">
     <link rel="stylesheet" href="admin.css?v=2">
 </head>
 <body>
@@ -90,6 +90,18 @@
                     <p>注册用户</p>
                     <strong id="stat-users">0</strong>
                 </div>
+                <div class="admin-stat is-accent">
+                    <p>今日访问</p>
+                    <strong id="stat-views">0</strong>
+                </div>
+                <div class="admin-stat">
+                    <p>评价</p>
+                    <strong id="stat-reviews">0</strong>
+                </div>
+                <div class="admin-stat">
+                    <p>订阅者</p>
+                    <strong id="stat-subs">0</strong>
+                </div>
             </div>
 
             <div class="admin-columns">
@@ -119,6 +131,37 @@
                         </div>
                     </section>
 
+                    <!-- 访问统计（近 7 天） -->
+                    <section class="admin-panel" aria-labelledby="views-title">
+                        <div class="admin-panel-head">
+                            <h2 id="views-title">访问量（近 7 天）</h2>
+                            <span class="admin-mini-count" id="views-week-total">0</span>
+                        </div>
+                        <div class="views-chart" id="views-chart">
+                            <p class="admin-empty">加载中…</p>
+                        </div>
+                    </section>
+
+                    <!-- 最新评价 -->
+                    <section class="admin-panel" aria-labelledby="reviews-title">
+                        <div class="admin-panel-head">
+                            <h2 id="reviews-title">最新评价</h2>
+                        </div>
+                        <div class="admin-review-list" id="admin-review-list">
+                            <p class="admin-empty">加载中…</p>
+                        </div>
+                    </section>
+
+                    <!-- 订阅者 -->
+                    <section class="admin-panel" aria-labelledby="subs-title">
+                        <div class="admin-panel-head">
+                            <h2 id="subs-title">新软件通知订阅</h2>
+                        </div>
+                        <div class="subscriber-list" id="subscriber-list">
+                            <p class="admin-empty">加载中…</p>
+                        </div>
+                    </section>
+
                     <!-- 注册用户 -->
                     <section class="admin-panel" aria-labelledby="users-title">
                         <div class="admin-panel-head">
@@ -136,7 +179,7 @@
 
     <!-- 引入 JS -->
     <script src="script.js?v=2"></script>
-    <script src="site-content.js"></script>
+    <script src="site-content.js?v=2"></script>
     <script src="admin.js"></script>
 </body>
 </html>

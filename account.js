@@ -40,6 +40,24 @@
     const sessionNote = document.getElementById('session-note');
     const logoutOthersBtn = document.getElementById('logout-others-btn');
     const logoutOthersStatus = document.getElementById('logout-others-status');
+    const infoVerified = document.getElementById('info-verified');
+    const verifyRow = document.getElementById('verify-row');
+    const verifyEmailBtn = document.getElementById('verify-email-btn');
+    const verifyStatus = document.getElementById('verify-status');
+    const profileNotice = document.getElementById('profile-notice');
+    const forgotView = document.getElementById('forgot-view');
+    const resetView = document.getElementById('reset-view');
+    const forgotForm = document.getElementById('forgot-form');
+    const forgotEmail = document.getElementById('forgot-email');
+    const forgotStatus = document.getElementById('forgot-status');
+    const forgotLink = document.getElementById('forgot-link');
+    const forgotBack = document.getElementById('forgot-back');
+    const resetForm = document.getElementById('reset-form');
+    const resetStatus = document.getElementById('reset-status');
+    const resetBack = document.getElementById('reset-back');
+    const githubBtn = document.getElementById('github-btn');
+    const authDivider = document.getElementById('auth-divider');
+    let resetToken = '';
     const saveNameBtn = nameForm ? nameForm.querySelector('.form-submit') : null;
     let savedName = '';
 
@@ -82,6 +100,8 @@
 
     function showAuth() {
         profileView.hidden = true;
+        if (forgotView) forgotView.hidden = true;
+        if (resetView) resetView.hidden = true;
         authView.hidden = false;
         if (!MQA.apiEnabled()) {
             notice.textContent = t('acct.notavailable');
@@ -111,6 +131,14 @@
         if (infoJoined) infoJoined.textContent = formatDate(user.createdAt);
         if (infoId) infoId.textContent = user.id != null ? '#' + user.id : '—';
         if (infoSession) infoSession.textContent = auth && auth.expiresAt ? formatDate(auth.expiresAt) : '—';
+        if (infoVerified) {
+            infoVerified.textContent = user.emailVerified ? t('acct.verified') : t('acct.unverified');
+            infoVerified.className = user.emailVerified ? 'is-verified' : 'is-unverified';
+        }
+        if (verifyRow) verifyRow.hidden = !!user.emailVerified;
+        if (profileNotice && !user.emailVerified) {
+            profileNotice.hidden = true;
+        }
         if (sessionNote) {
             sessionNote.textContent = auth && auth.expiresAt
                 ? t('acct.pw.sessions.note', { date: formatDate(auth.expiresAt) })
@@ -370,19 +398,220 @@
         });
     });
 
-    // 启动：先看本地有没有登录态，有的话用服务端校验一下
-    const cached = MQA.currentUser();
-    if (cached) {
-        showProfile(cached);
-        MQA.refreshSession().then(function (user) {
-            if (user) {
+    // ---------- 忘记密码 / 重置密码 / 邮箱验证 / GitHub 登录 ----------
+    function showProfileNotice(text, type) {
+        if (!profileNotice) return;
+        profileNotice.textContent = text;
+        profileNotice.className = 'form-status profile-notice' + (type ? ' is-' + type : '');
+        profileNotice.hidden = !text;
+    }
+
+    function showForgot() {
+        profileView.hidden = true;
+        authView.hidden = true;
+        if (resetView) resetView.hidden = true;
+        if (forgotView) forgotView.hidden = false;
+        if (forgotEmail && loginForm.elements.email.value) forgotEmail.value = loginForm.elements.email.value.trim();
+        setStatus(forgotStatus, '', '');
+        if (forgotEmail) forgotEmail.focus();
+    }
+
+    function showReset(token) {
+        resetToken = token || '';
+        profileView.hidden = true;
+        authView.hidden = true;
+        if (forgotView) forgotView.hidden = true;
+        if (resetView) resetView.hidden = false;
+        setStatus(resetStatus, '', '');
+    }
+
+    if (forgotLink) {
+        forgotLink.addEventListener('click', showForgot);
+    }
+    if (forgotBack) {
+        forgotBack.addEventListener('click', function () {
+            switchTab('login');
+            showAuth();
+        });
+    }
+    if (resetBack) {
+        resetBack.addEventListener('click', function () {
+            switchTab('login');
+            showAuth();
+        });
+    }
+
+    if (forgotForm) {
+        forgotForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            if (!forgotForm.checkValidity()) {
+                forgotForm.reportValidity();
+                return;
+            }
+            setBusy(forgotForm, true, t('acct.forgot.submit'));
+            setStatus(forgotStatus, '', '');
+            MQA.forgotPassword(forgotEmail.value.trim()).then(function (data) {
+                let html = MQA.escapeHtml(t('acct.forgot.sent'));
+                if (data && data.devLink) html += ' <a href="' + MQA.escapeHtml(data.devLink) + '">Local dev link</a>';
+                forgotStatus.innerHTML = html;
+                forgotStatus.className = 'form-status is-success';
+            }).catch(function (error) {
+                setStatus(forgotStatus, MQA.errorMessage(error), 'error');
+            }).then(function () {
+                setBusy(forgotForm, false, t('acct.forgot.submit'));
+            });
+        });
+    }
+
+    if (resetForm) {
+        const resetChecks = Array.prototype.slice.call(resetForm.querySelectorAll('.pw-checks li'));
+        function refreshResetChecks() {
+            const a = resetForm.elements.password.value;
+            const b = resetForm.elements.confirm.value;
+            resetChecks.forEach(function (li) {
+                if (li.getAttribute('data-check') === 'length') li.classList.toggle('ok', a.length >= 8);
+                if (li.getAttribute('data-check') === 'match') li.classList.toggle('ok', b.length > 0 && a === b);
+            });
+        }
+        resetForm.elements.password.addEventListener('input', refreshResetChecks);
+        resetForm.elements.confirm.addEventListener('input', refreshResetChecks);
+        resetForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            if (!resetForm.checkValidity()) {
+                resetForm.reportValidity();
+                return;
+            }
+            const pw = resetForm.elements.password.value;
+            const confirm = resetForm.elements.confirm.value;
+            if (pw !== confirm) {
+                setStatus(resetStatus, t('acct.pw.mismatch'), 'error');
+                return;
+            }
+            setBusy(resetForm, true, t('acct.reset.submit'));
+            setStatus(resetStatus, '', '');
+            MQA.resetPassword(resetToken, pw).then(function () {
+                resetForm.reset();
+                refreshResetChecks();
+                setStatus(resetStatus, t('acct.reset.done'), 'success');
+            }).catch(function (error) {
+                setStatus(resetStatus, MQA.errorMessage(error), 'error');
+            }).then(function () {
+                setBusy(resetForm, false, t('acct.reset.submit'));
+            });
+        });
+    }
+
+    if (verifyEmailBtn) {
+        verifyEmailBtn.addEventListener('click', function () {
+            if (!MQA.sendVerifyEmail) return;
+            verifyEmailBtn.disabled = true;
+            setStatus(verifyStatus, '', '');
+            MQA.sendVerifyEmail().then(function (data) {
+                let html = MQA.escapeHtml(t('acct.verify.sent'));
+                if (data && data.devLink) html += ' <a href="' + MQA.escapeHtml(data.devLink) + '">Local dev link</a>';
+                verifyStatus.innerHTML = html;
+                verifyStatus.className = 'form-status is-success';
+            }).catch(function (error) {
+                setStatus(verifyStatus, MQA.errorMessage(error), 'error');
+            }).then(function () {
+                verifyEmailBtn.disabled = false;
+            });
+        });
+    }
+
+    if (githubBtn) {
+        githubBtn.addEventListener('click', function () {
+            const back = window.location.href.split('#')[0];
+            window.location.href = MQA.apiUrl('/v1/auth/github/start?return=' + encodeURIComponent(back));
+        });
+        if (MQA.apiEnabled()) {
+            MQA.apiRequest('/v1/auth/providers').then(function (data) {
+                if (data && data.github) {
+                    githubBtn.hidden = false;
+                    if (authDivider) authDivider.hidden = false;
+                }
+            }).catch(function () {});
+        }
+    }
+
+    function githubErrorMessage(code) {
+        if (code === 'github_state') return t('acct.github.error.state');
+        if (code === 'github_token') return t('acct.github.error.token');
+        if (code === 'github_email') return t('acct.github.error.email');
+        return t('acct.github.error.generic');
+    }
+
+    // 启动：处理 URL 里的特殊参数，再看本地有没有登录态
+    function restoreSession() {
+        const cached = MQA.currentUser();
+        if (cached) {
+            showProfile(cached);
+            MQA.refreshSession().then(function (user) {
+                if (user) {
+                    showProfile(user);
+                } else {
+                    switchTab('login');
+                    showAuth();
+                }
+            });
+        } else {
+            switchTab('login');
+            showAuth();
+        }
+    }
+
+    (function boot() {
+        const search = new URLSearchParams(window.location.search);
+        const resetParam = search.get('reset');
+        const verifyParam = search.get('verify');
+        const hashText = (window.location.hash || '').replace(/^#/, '');
+        const hashParams = new URLSearchParams(hashText);
+        const oauthToken = hashParams.get('token');
+        const oauthError = hashParams.get('error');
+
+        if (resetParam) {
+            showReset(resetParam);
+            return;
+        }
+
+        if (oauthToken) {
+            try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+            MQA.adoptToken(oauthToken).then(function (user) {
                 showProfile(user);
-            } else {
+            }).catch(function (error) {
                 switchTab('login');
                 showAuth();
-            }
-        });
-    } else {
-        showAuth();
-    }
+                setStatus(loginStatus, MQA.errorMessage(error), 'error');
+            });
+            return;
+        }
+
+        if (oauthError) {
+            try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+            switchTab('login');
+            showAuth();
+            setStatus(loginStatus, githubErrorMessage(oauthError), 'error');
+            return;
+        }
+
+        if (verifyParam) {
+            try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+            MQA.verifyEmail(verifyParam).then(function () {
+                if (MQA.currentUser()) {
+                    restoreSession();
+                    showProfileNotice(t('acct.verify.verified'), 'success');
+                } else {
+                    switchTab('login');
+                    showAuth();
+                    setStatus(loginStatus, t('acct.verify.verified'), 'success');
+                }
+            }).catch(function () {
+                restoreSession();
+                setStatus(loginStatus, t('acct.verify.failed'), 'error');
+            });
+            return;
+        }
+
+        restoreSession();
+    })();
 })();

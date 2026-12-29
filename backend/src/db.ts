@@ -30,9 +30,18 @@ export async function ensureDevSchema(): Promise<void> {
 		.join("\n")
 		.split(";")
 		.map((statement) => statement.trim())
-		.filter(Boolean)
-		.map((statement) => env.DB.prepare(statement));
-	await env.DB.batch(statements);
+		.filter(Boolean);
+	for (const statement of statements) {
+		try {
+			await env.DB.prepare(statement).run();
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			// ALTER TABLE ADD COLUMN is not idempotent, and local dev re-checks
+			// the schema on every request.
+			if (/duplicate column name/i.test(message)) continue;
+			throw error;
+		}
+	}
 }
 
 function clampInt(raw: string | undefined, fallback: number, min: number, max: number): number {
@@ -228,6 +237,8 @@ export type UserRow = {
 	name: string;
 	password_hash: string;
 	created_at: string;
+	email_verified: number;
+	github_id: string | null;
 };
 
 export type PublicUser = {
@@ -235,36 +246,63 @@ export type PublicUser = {
 	name: string;
 	email: string;
 	createdAt: string;
+	emailVerified: boolean;
 };
 
-export function toPublicUser(
-	row: Pick<UserRow, "id" | "name" | "email" | "created_at">,
-): PublicUser {
-	return { id: row.id, name: row.name, email: row.email, createdAt: row.created_at };
+type UserPublicColumns = Pick<UserRow, "id" | "name" | "email" | "created_at" | "email_verified">;
+
+export function toPublicUser(row: UserPublicColumns): PublicUser {
+	return {
+		id: row.id,
+		name: row.name,
+		email: row.email,
+		createdAt: row.created_at,
+		emailVerified: !!row.email_verified,
+	};
 }
 
+const USER_COLUMNS = "id, email, name, password_hash, created_at, email_verified, github_id";
+
 export async function findUserByEmail(email: string): Promise<UserRow | null> {
-	return await env.DB.prepare(
-		"SELECT id, email, name, password_hash, created_at FROM users WHERE email = ? LIMIT 1",
-	)
+	return await env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE email = ? LIMIT 1`)
 		.bind(email)
 		.first<UserRow>();
 }
 
 export async function findUserById(id: number): Promise<UserRow | null> {
-	return await env.DB.prepare(
-		"SELECT id, email, name, password_hash, created_at FROM users WHERE id = ? LIMIT 1",
-	)
+	return await env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE id = ? LIMIT 1`)
 		.bind(id)
+		.first<UserRow>();
+}
+
+export async function findUserByGithubId(githubId: string): Promise<UserRow | null> {
+	return await env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE github_id = ? LIMIT 1`)
+		.bind(githubId)
 		.first<UserRow>();
 }
 
 export async function updateUserName(id: number, name: string): Promise<PublicUser | null> {
 	await env.DB.prepare("UPDATE users SET name = ? WHERE id = ?").bind(name, id).run();
-	const row = await env.DB.prepare("SELECT id, name, email, created_at FROM users WHERE id = ?")
+	const row = await env.DB.prepare(
+		"SELECT id, name, email, created_at, email_verified FROM users WHERE id = ?",
+	)
 		.bind(id)
-		.first<Pick<UserRow, "id" | "name" | "email" | "created_at">>();
+		.first<UserPublicColumns>();
 	return row ? toPublicUser(row) : null;
+}
+
+export async function setEmailVerified(userId: number): Promise<void> {
+	await env.DB.prepare("UPDATE users SET email_verified = 1 WHERE id = ?").bind(userId).run();
+}
+
+export async function linkGithubUser(userId: number, githubId: string): Promise<void> {
+	await env.DB.prepare("UPDATE users SET github_id = ?, email_verified = 1 WHERE id = ?")
+		.bind(githubId, userId)
+		.run();
+}
+
+export async function deleteAllUserSessions(userId: number): Promise<void> {
+	await env.DB.prepare("DELETE FROM user_sessions WHERE user_id = ?").bind(userId).run();
 }
 
 export async function updateUserPassword(id: number, passwordHash: string): Promise<void> {
@@ -290,6 +328,30 @@ export async function deleteUserAccount(userId: number): Promise<void> {
 	]);
 }
 
+/** Account created through GitHub OAuth: no usable password until the user resets it. */
+export async function createGithubUser(input: {
+	name: string;
+	email: string;
+	githubId: string;
+	createdAt: string;
+}): Promise<UserRow> {
+	const result = await env.DB.prepare(
+		`INSERT INTO users (email, name, password_hash, created_at, email_verified, github_id)
+		 VALUES (?, ?, '', ?, 1, ?)`,
+	)
+		.bind(input.email, input.name, input.createdAt, input.githubId)
+		.run();
+	return {
+		id: Number(result.meta.last_row_id),
+		email: input.email,
+		name: input.name,
+		password_hash: "",
+		created_at: input.createdAt,
+		email_verified: 1,
+		github_id: input.githubId,
+	};
+}
+
 export async function createUser(input: {
 	name: string;
 	email: string;
@@ -307,6 +369,8 @@ export async function createUser(input: {
 		name: input.name,
 		password_hash: input.passwordHash,
 		created_at: input.createdAt,
+		email_verified: 0,
+		github_id: null,
 	};
 }
 
@@ -331,6 +395,7 @@ export type UserSessionRow = {
 	email: string;
 	name: string;
 	created_at: string;
+	email_verified: number;
 };
 
 export async function findUserSession(tokenHash: string): Promise<UserSessionRow | null> {
@@ -340,7 +405,8 @@ export async function findUserSession(tokenHash: string): Promise<UserSessionRow
 		        u.id AS id,
 		        u.email AS email,
 		        u.name AS name,
-		        u.created_at AS created_at
+		        u.created_at AS created_at,
+		        u.email_verified AS email_verified
 		   FROM user_sessions s
 		   JOIN users u ON u.id = s.user_id
 		  WHERE s.token_hash = ?
@@ -366,10 +432,10 @@ export async function deleteExpiredUserSessions(nowIso: string): Promise<void> {
 
 export async function listUsers(limit: number, offset: number): Promise<PublicUser[]> {
 	const result = await env.DB.prepare(
-		"SELECT id, name, email, created_at FROM users ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+		"SELECT id, name, email, created_at, email_verified FROM users ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
 	)
 		.bind(limit, offset)
-		.all<Pick<UserRow, "id" | "name" | "email" | "created_at">>();
+		.all<UserPublicColumns>();
 	return (result.results ?? []).map(toPublicUser);
 }
 
@@ -378,4 +444,320 @@ export async function userCount(): Promise<number> {
 		count: number;
 	}>();
 	return row?.count ?? 0;
+}
+
+// ---------- Reviews ----------
+
+export type PublicReview = {
+	id: number;
+	rating: number;
+	comment: string;
+	createdAt: string;
+	updatedAt: string;
+	userName: string;
+};
+
+export type ReviewSummary = {
+	average: number;
+	count: number;
+	stars: Record<string, number>;
+};
+
+type ReviewJoinRow = {
+	id: number;
+	rating: number;
+	comment: string;
+	created_at: string;
+	updated_at: string;
+	user_name: string;
+};
+
+export async function listReviews(
+	slug: string,
+	limit: number,
+	offset: number,
+): Promise<{ reviews: PublicReview[]; summary: ReviewSummary }> {
+	const result = await env.DB.prepare(
+		`SELECT r.id AS id, r.rating AS rating, r.comment AS comment,
+		        r.created_at AS created_at, r.updated_at AS updated_at, u.name AS user_name
+		   FROM reviews r
+		   JOIN users u ON u.id = r.user_id
+		  WHERE r.app_slug = ?
+		  ORDER BY r.updated_at DESC, r.id DESC
+		  LIMIT ? OFFSET ?`,
+	)
+		.bind(slug, limit, offset)
+		.all<ReviewJoinRow>();
+	const reviews = (result.results ?? []).map((row) => ({
+		id: row.id,
+		rating: row.rating,
+		comment: row.comment,
+		createdAt: row.created_at,
+		updatedAt: row.updated_at,
+		userName: row.user_name,
+	}));
+
+	const stars: Record<string, number> = { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0 };
+	const dist = await env.DB.prepare(
+		"SELECT rating, COUNT(*) AS count FROM reviews WHERE app_slug = ? GROUP BY rating",
+	)
+		.bind(slug)
+		.all<{ rating: number; count: number }>();
+	for (const row of dist.results ?? []) stars[String(row.rating)] = row.count;
+
+	const agg = await env.DB.prepare(
+		"SELECT COUNT(*) AS count, COALESCE(AVG(rating), 0) AS average FROM reviews WHERE app_slug = ?",
+	)
+		.bind(slug)
+		.first<{ count: number; average: number }>();
+	const count = agg?.count ?? 0;
+	const average = count > 0 ? Math.round((agg?.average ?? 0) * 10) / 10 : 0;
+
+	return { reviews, summary: { average, count, stars } };
+}
+
+export async function findUserReview(slug: string, userId: number): Promise<PublicReview | null> {
+	const row = await env.DB.prepare(
+		`SELECT r.id AS id, r.rating AS rating, r.comment AS comment,
+		        r.created_at AS created_at, r.updated_at AS updated_at, u.name AS user_name
+		   FROM reviews r
+		   JOIN users u ON u.id = r.user_id
+		  WHERE r.app_slug = ? AND r.user_id = ?
+		  LIMIT 1`,
+	)
+		.bind(slug, userId)
+		.first<ReviewJoinRow>();
+	if (!row) return null;
+	return {
+		id: row.id,
+		rating: row.rating,
+		comment: row.comment,
+		createdAt: row.created_at,
+		updatedAt: row.updated_at,
+		userName: row.user_name,
+	};
+}
+
+export async function upsertReview(input: {
+	slug: string;
+	userId: number;
+	rating: number;
+	comment: string;
+	nowIso: string;
+}): Promise<{ created: boolean }> {
+	const existing = await env.DB.prepare(
+		"SELECT id FROM reviews WHERE app_slug = ? AND user_id = ? LIMIT 1",
+	)
+		.bind(input.slug, input.userId)
+		.first<{ id: number }>();
+	if (existing) {
+		await env.DB.prepare("UPDATE reviews SET rating = ?, comment = ?, updated_at = ? WHERE id = ?")
+			.bind(input.rating, input.comment, input.nowIso, existing.id)
+			.run();
+		return { created: false };
+	}
+	await env.DB.prepare(
+		`INSERT INTO reviews (app_slug, user_id, rating, comment, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?)`,
+	)
+		.bind(input.slug, input.userId, input.rating, input.comment, input.nowIso, input.nowIso)
+		.run();
+	return { created: true };
+}
+
+export async function deleteUserReview(slug: string, userId: number): Promise<boolean> {
+	const result = await env.DB.prepare("DELETE FROM reviews WHERE app_slug = ? AND user_id = ?")
+		.bind(slug, userId)
+		.run();
+	return (result.meta.changes ?? 0) > 0;
+}
+
+export async function reviewCount(): Promise<number> {
+	const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM reviews").first<{
+		count: number;
+	}>();
+	return row?.count ?? 0;
+}
+
+export type AdminReviewRow = {
+	id: number;
+	app_slug: string;
+	rating: number;
+	comment: string;
+	created_at: string;
+	updated_at: string;
+	user_name: string;
+	user_email: string;
+};
+
+export async function listAllReviews(limit: number, offset: number): Promise<AdminReviewRow[]> {
+	const result = await env.DB.prepare(
+		`SELECT r.id AS id, r.app_slug AS app_slug, r.rating AS rating, r.comment AS comment,
+		        r.created_at AS created_at, r.updated_at AS updated_at,
+		        u.name AS user_name, u.email AS user_email
+		   FROM reviews r
+		   JOIN users u ON u.id = r.user_id
+		  ORDER BY r.created_at DESC, r.id DESC
+		  LIMIT ? OFFSET ?`,
+	)
+		.bind(limit, offset)
+		.all<AdminReviewRow>();
+	return result.results ?? [];
+}
+
+export async function deleteReviewById(id: number): Promise<boolean> {
+	const result = await env.DB.prepare("DELETE FROM reviews WHERE id = ?").bind(id).run();
+	return (result.meta.changes ?? 0) > 0;
+}
+
+// ---------- Email tokens (password reset / email verification) ----------
+
+export type EmailTokenRow = {
+	id: number;
+	user_id: number;
+	purpose: string;
+	expires_at: string;
+	used_at: string | null;
+};
+
+export async function createEmailToken(
+	userId: number,
+	tokenHash: string,
+	purpose: string,
+	expiresAt: string,
+	createdAt: string,
+): Promise<void> {
+	await env.DB.batch([
+		env.DB.prepare("DELETE FROM email_tokens WHERE user_id = ? AND purpose = ?").bind(
+			userId,
+			purpose,
+		),
+		env.DB.prepare(
+			`INSERT INTO email_tokens (user_id, token_hash, purpose, expires_at, created_at)
+			 VALUES (?, ?, ?, ?, ?)`,
+		).bind(userId, tokenHash, purpose, expiresAt, createdAt),
+	]);
+}
+
+export async function findEmailToken(
+	tokenHash: string,
+	purpose: string,
+): Promise<EmailTokenRow | null> {
+	return await env.DB.prepare(
+		`SELECT id, user_id, purpose, expires_at, used_at
+		   FROM email_tokens
+		  WHERE token_hash = ? AND purpose = ?
+		  LIMIT 1`,
+	)
+		.bind(tokenHash, purpose)
+		.first<EmailTokenRow>();
+}
+
+export async function consumeEmailToken(id: number, usedAt: string): Promise<void> {
+	await env.DB.prepare("UPDATE email_tokens SET used_at = ? WHERE id = ?").bind(usedAt, id).run();
+}
+
+// ---------- OAuth states ----------
+
+export async function createOauthState(
+	stateHash: string,
+	returnTo: string,
+	expiresAt: string,
+): Promise<void> {
+	await env.DB.batch([
+		env.DB.prepare("DELETE FROM oauth_states WHERE expires_at <= ?").bind(new Date().toISOString()),
+		env.DB.prepare(
+			"INSERT INTO oauth_states (state_hash, return_to, expires_at) VALUES (?, ?, ?)",
+		).bind(stateHash, returnTo, expiresAt),
+	]);
+}
+
+export async function consumeOauthState(stateHash: string): Promise<{ return_to: string } | null> {
+	const row = await env.DB.prepare(
+		"SELECT return_to, expires_at FROM oauth_states WHERE state_hash = ? LIMIT 1",
+	)
+		.bind(stateHash)
+		.first<{ return_to: string; expires_at: string }>();
+	if (!row) return null;
+	await env.DB.prepare("DELETE FROM oauth_states WHERE state_hash = ?").bind(stateHash).run();
+	if (Date.parse(row.expires_at) <= Date.now()) return null;
+	return { return_to: row.return_to };
+}
+
+// ---------- Newsletter subscribers ----------
+
+export async function addSubscriber(
+	email: string,
+	source: string,
+	createdAt: string,
+): Promise<boolean> {
+	const result = await env.DB.prepare(
+		"INSERT OR IGNORE INTO subscribers (email, source, created_at) VALUES (?, ?, ?)",
+	)
+		.bind(email, source, createdAt)
+		.run();
+	return (result.meta.changes ?? 0) > 0;
+}
+
+export async function listSubscribers(
+	limit: number,
+	offset: number,
+): Promise<{ email: string; source: string; createdAt: string }[]> {
+	const result = await env.DB.prepare(
+		"SELECT email, source, created_at FROM subscribers ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+	)
+		.bind(limit, offset)
+		.all<{ email: string; source: string; created_at: string }>();
+	return (result.results ?? []).map((row) => ({
+		email: row.email,
+		source: row.source,
+		createdAt: row.created_at,
+	}));
+}
+
+export async function subscriberCount(): Promise<number> {
+	const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM subscribers").first<{
+		count: number;
+	}>();
+	return row?.count ?? 0;
+}
+
+// ---------- Daily downloads & page views ----------
+
+export async function incrementDownloadDaily(slug: string, day: string): Promise<void> {
+	await env.DB.prepare(
+		`INSERT INTO download_daily (slug, day, count) VALUES (?, ?, 1)
+		 ON CONFLICT(slug, day) DO UPDATE SET count = count + 1`,
+	)
+		.bind(slug, day)
+		.run();
+}
+
+export async function downloadsSince(sinceDay: string): Promise<Record<string, number>> {
+	const result = await env.DB.prepare(
+		"SELECT slug, SUM(count) AS downloads FROM download_daily WHERE day >= ? GROUP BY slug",
+	)
+		.bind(sinceDay)
+		.all<{ slug: string; downloads: number }>();
+	const map: Record<string, number> = {};
+	for (const row of result.results ?? []) map[row.slug] = row.downloads;
+	return map;
+}
+
+export async function recordPageView(day: string, path: string): Promise<void> {
+	await env.DB.prepare(
+		`INSERT INTO page_views (day, path, count) VALUES (?, ?, 1)
+		 ON CONFLICT(day, path) DO UPDATE SET count = count + 1`,
+	)
+		.bind(day, path)
+		.run();
+}
+
+export async function pageViewsByDay(sinceDay: string): Promise<{ day: string; count: number }[]> {
+	const result = await env.DB.prepare(
+		"SELECT day, SUM(count) AS count FROM page_views WHERE day >= ? GROUP BY day ORDER BY day",
+	)
+		.bind(sinceDay)
+		.all<{ day: string; count: number }>();
+	return result.results ?? [];
 }

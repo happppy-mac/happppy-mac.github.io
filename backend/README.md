@@ -181,3 +181,39 @@ backend/
 - `rate_limits`：固定时间窗限流计数（`key, count, window_end`），过期的行自动删除
 - `users`：注册用户（`email, name, password_hash, created_at`）
 - `user_sessions`：登录会话（`token_hash, user_id, created_at, expires_at, last_seen_at`）
+
+## 增长功能（评论、邮件、订阅、统计、GitHub 登录）
+
+新增迁移：`migrations/0003_growth.sql`（`users` 增加 `email_verified` / `github_id`；新增 `reviews`、`email_tokens`、`oauth_states`、`subscribers`、`download_daily`、`page_views` 表）。
+
+| 方法             | 路径                                                | 说明                                                                    |
+| ---------------- | --------------------------------------------------- | ----------------------------------------------------------------------- |
+| `GET` / `POST`   | `/v1/apps/:slug/reviews`                            | 查看评价与评分汇总 / 发表或修改自己的评价（需登录，1–5 星）             |
+| `DELETE`         | `/v1/apps/:slug/reviews/me`                         | 删除自己的评价                                                          |
+| `POST`           | `/v1/auth/forgot`                                   | `{email}` → 发送重置密码邮件（30 分钟有效；本地开发直接返回 `devLink`） |
+| `POST`           | `/v1/auth/reset-password`                           | `{token, newPassword}` → 重置密码，吊销所有旧会话并标记邮箱已验证       |
+| `POST`           | `/v1/auth/verify-email/send`                        | 给当前登录用户发送 / 重发验证邮件                                       |
+| `POST`           | `/v1/auth/verify-email`                             | `{token}` → 验证邮箱                                                    |
+| `GET`            | `/v1/auth/providers`                                | 可用的第三方登录方式 `{github: true/false}`                             |
+| `GET`            | `/v1/auth/github/start`、`/v1/auth/github/callback` | GitHub OAuth 登录（需配置 `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`） |
+| `GET`            | `/v1/stats`                                         | 公开站点数据 `{downloads, users, apps}`                                 |
+| `GET`            | `/v1/apps/stats?period=week`                        | 近 7 天下载量（不带参数为总下载量）                                     |
+| `POST`           | `/v1/subscribe`                                     | `{email}` → 订阅新软件发布通知                                          |
+| `POST`           | `/v1/analytics/view`                                | `{path}` → 页面访问计数（只记页面名，不存 IP）                          |
+| `GET` / `DELETE` | `/v1/admin/reviews`、`/v1/admin/reviews/:id`        | 管理员查看 / 删除评价                                                   |
+| `GET`            | `/v1/admin/subscribers`                             | 管理员查看订阅者列表                                                    |
+
+`/v1/admin/overview` 额外返回 `reviews.total`、`subscribers.total` 和 `views: { today, week }`（近 7 天访问量）。
+
+### 新增环境变量（`cloudflare.config.ts`）
+
+| 变量                                                  | 默认值                                | 说明                                                                                     |
+| ----------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `SITE_URL`                                            | `https://happppy-mac.github.io`       | 邮件里重置 / 验证链接的站点地址                                                          |
+| `NOTIFY_EMAIL`                                        | `maxtt.q@icloud.com`                  | 新留言 / 新评价 / 新订阅通知发到这个邮箱                                                 |
+| `RESEND_API_KEY`（Secret）                            | 未设置                                | Resend 邮件服务密钥；未设置时无法发重置 / 验证邮件（本地开发只记录日志并返回 `devLink`） |
+| `MAIL_FROM`                                           | `MQA MacLite <onboarding@resend.dev>` | 发件人；用 Resend 时需是已验证域名或默认 onboarding 地址                                 |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`（Secret） | 未设置                                | GitHub OAuth App 的 Client ID / Secret；未设置时登录页不显示 GitHub 按钮                 |
+
+启用邮件：在 https://resend.com 注册 → 创建 API Key → `cf workers secrets update RESEND_API_KEY --worker mqa-api --type secret_text --text <key>`（或 Dashboard 设置）。
+启用 GitHub 登录：GitHub → Settings → Developer settings → OAuth Apps → New OAuth App，Homepage 填 `https://happppy-mac.github.io`，Callback URL 填 `https://mqa-api.mqa-malite.workers.dev/v1/auth/github/callback`，把 Client ID 填到 `GITHUB_CLIENT_ID`，Client Secret 设为 secret `GITHUB_CLIENT_SECRET`。

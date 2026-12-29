@@ -325,6 +325,73 @@
         return apiRequest('/v1/auth/logout-others', { method: 'POST', auth: true });
     }
 
+    // 忘记密码 / 重置密码 / 邮箱验证
+    function forgotPassword(email) {
+        return apiRequest('/v1/auth/forgot', { method: 'POST', body: { email: email } });
+    }
+
+    function resetPassword(token, newPassword) {
+        return apiRequest('/v1/auth/reset-password', {
+            method: 'POST',
+            body: { token: token, newPassword: newPassword }
+        });
+    }
+
+    function sendVerifyEmail() {
+        return apiRequest('/v1/auth/verify-email/send', { method: 'POST', auth: true });
+    }
+
+    function verifyEmail(token) {
+        return apiRequest('/v1/auth/verify-email', { method: 'POST', body: { token: token } });
+    }
+
+    // GitHub 登录回调后，用地址栏 #token=... 里的会话 token 换取登录态
+    function adoptToken(token) {
+        return fetch(apiUrl('/v1/auth/me'), {
+            headers: { authorization: 'Bearer ' + token }
+        }).then(function (res) {
+            return res.json().catch(function () { return {}; }).then(function (data) {
+                if (!res.ok || !data.user) {
+                    const error = new Error((data.error && data.error.message) || ('Request failed (HTTP ' + res.status + ')'));
+                    error.status = res.status;
+                    throw error;
+                }
+                saveAuth({ token: token, user: data.user, expiresAt: null });
+                return data.user;
+            });
+        }, function () {
+            const error = new Error('Could not reach the server. Check your connection and try again.');
+            error.status = 0;
+            throw error;
+        });
+    }
+
+    // 订阅新软件发布通知
+    function subscribe(email, source) {
+        return apiRequest('/v1/subscribe', { method: 'POST', body: { email: email, source: source || 'website' } });
+    }
+
+    // 轻量页面访问统计（只记录页面名，不记录 IP）
+    function trackPageView() {
+        if (!apiEnabled()) return;
+        const map = {
+            '/': 'index', '/index.html': 'index',
+            '/software.html': 'software', '/app.html': 'app',
+            '/contact.html': 'contact', '/account.html': 'account',
+            '/popular.html': 'popular'
+        };
+        const name = map[window.location.pathname];
+        if (!name) return;
+        try {
+            fetch(apiUrl('/v1/analytics/view'), {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ path: name }),
+                keepalive: true
+            }).catch(function () {});
+        } catch (e) {}
+    }
+
     window.MQA = {
         escapeHtml: escapeHtml,
         formatInline: formatInline,
@@ -346,11 +413,25 @@
         changePassword: changePassword,
         deleteAccount: deleteAccount,
         logoutOtherDevices: logoutOtherDevices,
+        forgotPassword: forgotPassword,
+        resetPassword: resetPassword,
+        sendVerifyEmail: sendVerifyEmail,
+        verifyEmail: verifyEmail,
+        adoptToken: adoptToken,
+        subscribe: subscribe,
         getPrefs: getPrefs,
         setPref: setPref,
         applyPrefs: applyPrefs
     };
 
-    // 页面加载时立即应用偏好（减少动画等）
+    // 页面加载时立即应用偏好（减少动画等），并上报一次页面访问
     applyPrefs();
+    trackPageView();
+
+    // PWA：注册 Service Worker（只在 HTTPS 的正式站点启用，本地测试不受缓存影响）
+    if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register('sw.js').catch(function () {});
+        });
+    }
 })();

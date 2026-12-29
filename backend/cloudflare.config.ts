@@ -30,6 +30,16 @@ export default defineConfig(({ mode }) => {
 				REGISTER_RATE_LIMIT_PER_HOUR: bindings.text("10"),
 				LOGIN_FAIL_LIMIT: bindings.text("10"),
 				LOGIN_FAIL_WINDOW_MINUTES: bindings.text("15"),
+				// Public site URL used in email links (password reset / verification)
+				SITE_URL: bindings.text("https://happppy-mac.github.io"),
+				// Owner notifications (new messages, reviews, subscribers) go here
+				NOTIFY_EMAIL: bindings.text("maxtt.q@icloud.com"),
+				// Resend (https://resend.com) for password reset / verification emails
+				RESEND_API_KEY: bindings.secret(),
+				MAIL_FROM: bindings.text("MQA MacLite <onboarding@resend.dev>"),
+				// GitHub OAuth app (Settings -> Developer settings -> OAuth Apps)
+				GITHUB_CLIENT_ID: bindings.text(""),
+				GITHUB_CLIENT_SECRET: bindings.secret(),
 				// Local databases are created and seeded by the Worker; production uses migrations.
 				LOCAL_DEV: bindings.text(isProd ? "false" : "true"),
 			},

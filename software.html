@@ -5,13 +5,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-i18n="title.software">Apps · MQA MacLite</title>
     
+    <meta name="description" content="Browse lightweight Mac apps from MQA MacLite: IYM Autoclicker and more tools built for macOS.">
+    <meta name="theme-color" content="#0071e3">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="MQA MacLite">
+    <meta property="og:title" content="Apps · MQA MacLite">
+    <meta property="og:description" content="Browse lightweight Mac apps from MQA MacLite: IYM Autoclicker and more tools built for macOS.">
+    <meta property="og:image" content="https://happppy-mac.github.io/IYM-AutoClicker.png">
+    <meta property="og:url" content="https://happppy-mac.github.io/software.html">
+    <meta name="twitter:card" content="summary">
+    <link rel="canonical" href="https://happppy-mac.github.io/software.html">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+
     <!-- 网页图标 -->
     <link rel="icon" type="image/png" href="IYM-AutoClicker.png">
 
     <!-- Inter 字体：已自托管在 fonts/ 目录，由 style.css 里的 @font-face 引入 -->
     
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=30">
+    <link rel="stylesheet" href="style.css?v=31">
 </head>
 <body>
     
@@ -121,6 +134,15 @@
             <span class="app-count" data-i18n="sw.count.one">1 App Available</span>
         </div>
 
+        <!-- 搜索 + 分类筛选 -->
+        <div class="list-controls">
+            <div class="search-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+                <input id="app-search" type="search" autocomplete="off" placeholder="Search apps" data-i18n-placeholder="sw.search.ph" aria-label="Search apps" data-i18n-aria-label="sw.search.ph">
+            </div>
+            <div class="category-filter" id="category-filter" role="group" aria-label="Categories"></div>
+        </div>
+
         <div class="app-grid">
 
             <!-- 第一行（真实应用） -->
@@ -151,6 +173,19 @@
         <!-- 原来的占位卡片合并成一行提示 -->
         <p class="app-more"><span data-i18n="sw.more.before">More tools are on the way — </span><a href="contact.html" data-i18n="sw.more.link">have an app in mind? Submit yours →</a></p>
 
+        <!-- 新软件发布通知订阅 -->
+        <section class="subscribe-box" aria-labelledby="sub-title">
+            <div class="subscribe-text">
+                <h2 id="sub-title" data-i18n="sw.sub.title">Get new app announcements</h2>
+                <p data-i18n="sw.sub.text">Leave your email and hear first when a new tool ships. No spam.</p>
+            </div>
+            <form id="subscribe-form" class="subscribe-form" novalidate>
+                <input id="subscribe-email" type="email" name="email" autocomplete="email" required maxlength="160" placeholder="you@example.com" data-i18n-placeholder="sw.sub.ph" aria-label="Email" data-i18n-aria-label="form.email">
+                <button type="submit" class="form-submit subscribe-submit" data-i18n="sw.sub.button">Notify me</button>
+                <p class="form-status" id="subscribe-status" role="status" aria-live="polite"></p>
+            </form>
+        </section>
+
         <!-- 底部开发者寄语 -->
         <div class="developer-note">
             <h3 data-i18n="sw.note.title">Built with ❤️ for macOS</h3>
@@ -161,8 +196,8 @@
 
     <!-- 引入 JS -->
     <script src="script.js?v=2"></script>
-    <script src="site-content.js"></script>
-    <script src="i18n.js?v=5"></script>
+    <script src="site-content.js?v=2"></script>
+    <script src="i18n.js?v=6"></script>
     <script>
         (function () {
             const grid = document.querySelector('.app-grid');
@@ -172,41 +207,129 @@
 
             const GET_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M5 20h14"/></svg>';
 
-            MQA.loadApps().then(function (apps) {
-                if (!apps.length) return; // 没有数据时保留页面里写死的静态内容
-                const esc = MQA.escapeHtml;
+            const esc = MQA.escapeHtml;
+            const searchInput = document.getElementById('app-search');
+            const categoryWrap = document.getElementById('category-filter');
+            let allApps = [];
+            let activeCategory = 'all';
+            let query = '';
 
-                grid.innerHTML = apps.map(function (app) {
-                    const icon = app.icon
-                        ? '<img src="' + esc(MQA.resolveUrl(app.icon)) + '" alt="' + esc(app.name) + ' Icon" loading="lazy">'
-                        : '<span class="app-icon-placeholder">' + esc((app.name || '?').charAt(0).toUpperCase()) + '</span>';
+            function rowHtml(app) {
+                const icon = app.icon
+                    ? '<img src="' + esc(MQA.resolveUrl(app.icon)) + '" alt="' + esc(app.name) + ' Icon" loading="lazy">'
+                    : '<span class="app-icon-placeholder">' + esc((app.name || '?').charAt(0).toUpperCase()) + '</span>';
 
-                    let chips = '';
-                    if (app.category) chips += '<span class="app-chip app-chip-accent">' + esc(app.category) + '</span>';
-                    if (app.size) chips += '<span class="app-chip">' + esc(app.size) + '</span>';
-                    if (app.version) chips += '<span class="app-chip">v' + esc(app.version) + '</span>';
+                let chips = '';
+                if (app.category) chips += '<span class="app-chip app-chip-accent">' + esc(app.category) + '</span>';
+                if (app.size) chips += '<span class="app-chip">' + esc(app.size) + '</span>';
+                if (app.version) chips += '<span class="app-chip">v' + esc(app.version) + '</span>';
 
-                    return '<article class="app-row">' +
-                        '<a href="app.html?slug=' + encodeURIComponent(app.slug) + '" class="app-row-link">' +
-                            '<div class="app-icon-wrapper">' + icon + '</div>' +
-                            '<div class="app-info">' +
-                                '<h3>' + esc(app.name) + '</h3>' +
-                                (app.tagline ? '<p class="app-tagline">' + esc(app.tagline) + '</p>' : '') +
-                                (chips ? '<div class="app-meta">' + chips + '</div>' : '') +
-                            '</div>' +
-                        '</a>' +
-                        (app.file
-                            ? '<a href="' + esc(MQA.resolveUrl(app.file)) + '" class="app-btn" data-download-slug="' + esc(app.slug) + '" download>' + GET_ICON + '<span>' + esc(t('common.get')) + '</span></a>'
-                            : '') +
-                    '</article>';
-                }).join('');
+                return '<article class="app-row">' +
+                    '<a href="app.html?slug=' + encodeURIComponent(app.slug) + '" class="app-row-link">' +
+                        '<div class="app-icon-wrapper">' + icon + '</div>' +
+                        '<div class="app-info">' +
+                            '<h3>' + esc(app.name) + '</h3>' +
+                            (app.tagline ? '<p class="app-tagline">' + esc(app.tagline) + '</p>' : '') +
+                            (chips ? '<div class="app-meta">' + chips + '</div>' : '') +
+                        '</div>' +
+                    '</a>' +
+                    (app.file
+                        ? '<a href="' + esc(MQA.resolveUrl(app.file)) + '" class="app-btn" data-download-slug="' + esc(app.slug) + '" download>' + GET_ICON + '<span>' + esc(t('common.get')) + '</span></a>'
+                        : '') +
+                '</article>';
+            }
+
+            function renderFiltered() {
+                const needle = query.trim().toLowerCase();
+                const shown = allApps.filter(function (app) {
+                    if (activeCategory !== 'all' && app.category !== activeCategory) return false;
+                    if (!needle) return true;
+                    return [app.name, app.tagline, app.category].filter(Boolean).join(' ').toLowerCase().indexOf(needle) !== -1;
+                });
+
+                grid.innerHTML = shown.length
+                    ? shown.map(rowHtml).join('')
+                    : '<p class="app-list-empty">' + esc(t('sw.search.empty')) + '</p>';
 
                 if (countEl) {
-                    countEl.textContent = apps.length === 1 ? t('sw.count.one') : t('sw.count.many', { n: apps.length });
+                    const filtered = activeCategory !== 'all' || needle;
+                    if (filtered) {
+                        countEl.textContent = t('sw.count.filtered', { shown: shown.length, total: allApps.length });
+                    } else {
+                        countEl.textContent = allApps.length === 1 ? t('sw.count.one') : t('sw.count.many', { n: allApps.length });
+                    }
                 }
+            }
+
+            function buildCategoryFilter() {
+                if (!categoryWrap) return;
+                categoryWrap.innerHTML = '';
+                const categories = [];
+                allApps.forEach(function (app) {
+                    if (app.category && categories.indexOf(app.category) === -1) categories.push(app.category);
+                });
+                if (categories.length < 2) return; // 只有一个分类时不需要筛选条
+                const options = [{ value: 'all', label: t('sw.filter.all') }].concat(categories.map(function (c) { return { value: c, label: c }; }));
+                options.forEach(function (option) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'filter-chip' + (option.value === activeCategory ? ' active' : '');
+                    btn.textContent = option.label;
+                    btn.setAttribute('data-category', option.value);
+                    btn.addEventListener('click', function () {
+                        activeCategory = option.value;
+                        Array.prototype.slice.call(categoryWrap.querySelectorAll('.filter-chip')).forEach(function (chip) {
+                            chip.classList.toggle('active', chip === btn);
+                        });
+                        renderFiltered();
+                    });
+                    categoryWrap.appendChild(btn);
+                });
+            }
+
+            if (searchInput) {
+                searchInput.addEventListener('input', function () {
+                    query = searchInput.value || '';
+                    renderFiltered();
+                });
+            }
+
+            MQA.loadApps().then(function (apps) {
+                if (!apps.length) return; // 没有数据时保留页面里写死的静态内容
+                allApps = apps;
+                buildCategoryFilter();
+                renderFiltered();
             }).catch(function (err) {
                 console.error(err); // 加载失败时保留静态兜底内容
             });
+
+            // 订阅新软件发布通知
+            const subscribeForm = document.getElementById('subscribe-form');
+            const subscribeStatus = document.getElementById('subscribe-status');
+            if (subscribeForm && subscribeStatus) {
+                subscribeForm.addEventListener('submit', function (event) {
+                    event.preventDefault();
+                    const email = document.getElementById('subscribe-email').value.trim();
+                    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+                        subscribeStatus.textContent = t('sw.sub.error');
+                        subscribeStatus.className = 'form-status is-error';
+                        return;
+                    }
+                    const submitBtn = subscribeForm.querySelector('.subscribe-submit');
+                    submitBtn.disabled = true;
+                    subscribeStatus.textContent = '';
+                    MQA.subscribe(email, 'software').then(function (data) {
+                        subscribeStatus.textContent = data && data.alreadySubscribed ? t('sw.sub.already') : t('sw.sub.done');
+                        subscribeStatus.className = 'form-status is-success';
+                        if (!data || !data.alreadySubscribed) subscribeForm.reset();
+                    }).catch(function (error) {
+                        subscribeStatus.textContent = MQA.errorMessage(error);
+                        subscribeStatus.className = 'form-status is-error';
+                    }).then(function () {
+                        submitBtn.disabled = false;
+                    });
+                });
+            }
 
             // 点击 GET 时顺便上报一次下载（后端未配置时自动跳过，不影响下载）
             grid.addEventListener('click', function (event) {

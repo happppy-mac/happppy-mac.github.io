@@ -597,6 +597,311 @@ it("signs out other devices while keeping the current session", async () => {
 	expect(other.status).toBe(401);
 });
 
+it("lets users rate and review an app, and lets the admin moderate", async () => {
+	const regA = await postJson(
+		"/v1/auth/register",
+		{ name: "Rita", email: "rita@example.com", password: "ritapassword1" },
+		{ "cf-connecting-ip": "203.0.113.90" },
+	);
+	expect(regA.status).toBe(201);
+	const tokenA = ((await regA.json()) as AuthResponse).token;
+
+	const invalidRating = await postJson(
+		"/v1/apps/iym-autoclicker/reviews",
+		{ rating: 0, comment: "nope" },
+		{ authorization: `Bearer ${tokenA}`, "cf-connecting-ip": "203.0.113.90" },
+	);
+	expect(invalidRating.status).toBe(400);
+	expect(await errorCode(invalidRating)).toBe("rating_invalid");
+
+	const anonymous = await postJson(
+		"/v1/apps/iym-autoclicker/reviews",
+		{ rating: 5, comment: "Great" },
+		{ "cf-connecting-ip": "203.0.113.90" },
+	);
+	expect(anonymous.status).toBe(401);
+
+	const unknownApp = await postJson(
+		"/v1/apps/focus-notes/reviews",
+		{ rating: 5 },
+		{ authorization: `Bearer ${tokenA}` },
+	);
+	expect(unknownApp.status).toBe(404);
+
+	const created = await postJson(
+		"/v1/apps/iym-autoclicker/reviews",
+		{ rating: 5, comment: "Super lightweight!" },
+		{ authorization: `Bearer ${tokenA}`, "cf-connecting-ip": "203.0.113.90" },
+	);
+	expect(created.status).toBe(201);
+	const createdBody = (await created.json()) as {
+		created: boolean;
+		summary: { average: number; count: number };
+	};
+	expect(createdBody.created).toBe(true);
+	expect(createdBody.summary).toMatchObject({ average: 5, count: 1 });
+
+	// Editing replaces the existing review instead of adding another one
+	const edited = await postJson(
+		"/v1/apps/iym-autoclicker/reviews",
+		{ rating: 3, comment: "Changed my mind" },
+		{ authorization: `Bearer ${tokenA}`, "cf-connecting-ip": "203.0.113.90" },
+	);
+	expect(edited.status).toBe(200);
+	expect(((await edited.json()) as { created: boolean }).created).toBe(false);
+
+	const regB = await postJson(
+		"/v1/auth/register",
+		{ name: "Sam", email: "sam.review@example.com", password: "sampassword1" },
+		{ "cf-connecting-ip": "203.0.113.91" },
+	);
+	const tokenB = ((await regB.json()) as AuthResponse).token;
+	const second = await postJson(
+		"/v1/apps/iym-autoclicker/reviews",
+		{ rating: 4, comment: "Works well" },
+		{ authorization: `Bearer ${tokenB}`, "cf-connecting-ip": "203.0.113.91" },
+	);
+	expect(second.status).toBe(201);
+
+	const list = await SELF.fetch(`${BASE}/v1/apps/iym-autoclicker/reviews`, {
+		headers: { authorization: `Bearer ${tokenA}` },
+	});
+	expect(list.status).toBe(200);
+	const listBody = (await list.json()) as {
+		summary: { average: number; count: number; stars: Record<string, number> };
+		reviews: { rating: number; userName: string }[];
+		mine: { rating: number } | null;
+	};
+	expect(listBody.summary.count).toBe(2);
+	expect(listBody.summary.average).toBe(3.5);
+	expect(listBody.summary.stars["3"]).toBe(1);
+	expect(listBody.summary.stars["4"]).toBe(1);
+	expect(listBody.mine?.rating).toBe(3);
+
+	// Own review can be deleted
+	const removed = await SELF.fetch(`${BASE}/v1/apps/iym-autoclicker/reviews/me`, {
+		method: "DELETE",
+		headers: { authorization: `Bearer ${tokenA}` },
+	});
+	expect(removed.status).toBe(200);
+	expect(((await removed.json()) as { removed: boolean }).removed).toBe(true);
+
+	// Admin sees and can delete remaining review
+	const adminList = await SELF.fetch(`${BASE}/v1/admin/reviews`, { headers: adminHeaders() });
+	expect(adminList.status).toBe(200);
+	const adminBody = (await adminList.json()) as { reviews: { id: number }[]; total: number };
+	expect(adminBody.total).toBe(1);
+	const reviewId = adminBody.reviews[0].id;
+	const adminDelete = await SELF.fetch(`${BASE}/v1/admin/reviews/${reviewId}`, {
+		method: "DELETE",
+		headers: adminHeaders(),
+	});
+	expect(adminDelete.status).toBe(200);
+});
+
+it("resets a forgotten password and verifies an email address", async () => {
+	const ip = { "cf-connecting-ip": "203.0.113.100" };
+	const registered = await postJson(
+		"/v1/auth/register",
+		{ name: "Remy", email: "remy@example.com", password: "remypassword1" },
+		ip,
+	);
+	expect(registered.status).toBe(201);
+	const firstToken = ((await registered.json()) as AuthResponse).token;
+
+	// Unknown email still answers ok, without a dev link
+	const unknown = await postJson(
+		"/v1/auth/forgot",
+		{ email: "nobody-here@example.com" },
+		{ "cf-connecting-ip": "203.0.113.101" },
+	);
+	expect(unknown.status).toBe(200);
+	expect(((await unknown.json()) as { devLink?: string }).devLink).toBeUndefined();
+
+	const forgot = await postJson("/v1/auth/forgot", { email: "remy@example.com" }, ip);
+	expect(forgot.status).toBe(200);
+	const devLink = ((await forgot.json()) as { devLink?: string }).devLink;
+	expect(devLink).toContain("?reset=");
+	const resetToken = new URL(devLink as string).searchParams.get("reset") as string;
+
+	const tooShort = await postJson(
+		"/v1/auth/reset-password",
+		{ token: resetToken, newPassword: "short" },
+		ip,
+	);
+	expect(tooShort.status).toBe(400);
+
+	const reset = await postJson(
+		"/v1/auth/reset-password",
+		{ token: resetToken, newPassword: "newremypass1" },
+		ip,
+	);
+	expect(reset.status).toBe(200);
+
+	// Token is single use; all old sessions are revoked; old password no longer works
+	const reused = await postJson(
+		"/v1/auth/reset-password",
+		{ token: resetToken, newPassword: "anotherpass123" },
+		ip,
+	);
+	expect(reused.status).toBe(400);
+	expect(
+		(
+			await SELF.fetch(`${BASE}/v1/auth/me`, {
+				headers: { authorization: `Bearer ${firstToken}` },
+			})
+		).status,
+	).toBe(401);
+	const oldLogin = await postJson(
+		"/v1/auth/login",
+		{ email: "remy@example.com", password: "remypassword1" },
+		{ "cf-connecting-ip": "203.0.113.102" },
+	);
+	expect(oldLogin.status).toBe(401);
+	const newLogin = await postJson(
+		"/v1/auth/login",
+		{ email: "remy@example.com", password: "newremypass1" },
+		{ "cf-connecting-ip": "203.0.113.103" },
+	);
+	expect(newLogin.status).toBe(200);
+	const loginBody = (await newLogin.json()) as AuthResponse;
+	// Resetting the password also marks the email as verified
+	expect(loginBody.user).toMatchObject({ emailVerified: true });
+
+	// Email verification flow for a fresh account
+	const registered2 = await postJson(
+		"/v1/auth/register",
+		{ name: "Vera", email: "vera@example.com", password: "verapassword1" },
+		{ "cf-connecting-ip": "203.0.113.104" },
+	);
+	const token2 = ((await registered2.json()) as AuthResponse).token;
+	const auth2 = { authorization: `Bearer ${token2}` };
+
+	const meBefore = await SELF.fetch(`${BASE}/v1/auth/me`, { headers: auth2 });
+	expect(((await meBefore.json()) as { user: { emailVerified: boolean } }).user.emailVerified).toBe(
+		false,
+	);
+
+	const sent = await postJson(
+		"/v1/auth/verify-email/send",
+		{},
+		{ ...auth2, "cf-connecting-ip": "203.0.113.104" },
+	);
+	expect(sent.status).toBe(200);
+	const verifyLink = ((await sent.json()) as { devLink?: string }).devLink;
+	expect(verifyLink).toContain("?verify=");
+	const verifyToken = new URL(verifyLink as string).searchParams.get("verify") as string;
+
+	const verified = await postJson("/v1/auth/verify-email", { token: verifyToken }, ip);
+	expect(verified.status).toBe(200);
+
+	const meAfter = await SELF.fetch(`${BASE}/v1/auth/me`, { headers: auth2 });
+	expect(((await meAfter.json()) as { user: { emailVerified: boolean } }).user.emailVerified).toBe(
+		true,
+	);
+	const again = await postJson(
+		"/v1/auth/verify-email/send",
+		{},
+		{ ...auth2, "cf-connecting-ip": "203.0.113.104" },
+	);
+	expect(again.status).toBe(400);
+	expect(await errorCode(again)).toBe("already_verified");
+});
+
+it("collects newsletter subscribers and reports site stats and page views", async () => {
+	const invalid = await postJson(
+		"/v1/subscribe",
+		{ email: "not-an-email" },
+		{ "cf-connecting-ip": "203.0.113.110" },
+	);
+	expect(invalid.status).toBe(400);
+
+	const first = await postJson(
+		"/v1/subscribe",
+		{ email: "Fan@Example.com", source: "software" },
+		{ "cf-connecting-ip": "203.0.113.110" },
+	);
+	expect(first.status).toBe(200);
+	expect(((await first.json()) as { alreadySubscribed: boolean }).alreadySubscribed).toBe(false);
+
+	const again = await postJson(
+		"/v1/subscribe",
+		{ email: "fan@example.com" },
+		{ "cf-connecting-ip": "203.0.113.111" },
+	);
+	expect(((await again.json()) as { alreadySubscribed: boolean }).alreadySubscribed).toBe(true);
+
+	const subs = await SELF.fetch(`${BASE}/v1/admin/subscribers`, { headers: adminHeaders() });
+	expect(subs.status).toBe(200);
+	const subsBody = (await subs.json()) as {
+		subscribers: { email: string }[];
+		total: number;
+	};
+	expect(subsBody.subscribers.some((item) => item.email === "fan@example.com")).toBe(true);
+
+	expect((await SELF.fetch(`${BASE}/v1/admin/subscribers`)).status).toBe(401);
+
+	// Public stats
+	const stats = await SELF.fetch(`${BASE}/v1/stats`);
+	expect(stats.status).toBe(200);
+	const statsBody = (await stats.json()) as { downloads: number; users: number; apps: number };
+	expect(statsBody.users).toBeGreaterThan(0);
+	expect(statsBody.apps).toBeGreaterThanOrEqual(1);
+
+	// Weekly download stats
+	const download = await postJson(
+		"/v1/apps/iym-autoclicker/download",
+		{},
+		{ "cf-connecting-ip": "203.0.113.112" },
+	);
+	expect(download.status).toBe(200);
+	const weekly = await SELF.fetch(`${BASE}/v1/apps/stats?period=week`);
+	expect(weekly.status).toBe(200);
+	const weeklyBody = (await weekly.json()) as {
+		period: string;
+		apps: { slug: string; downloads: number }[];
+	};
+	expect(weeklyBody.period).toBe("week");
+	expect(
+		weeklyBody.apps.find((app) => app.slug === "iym-autoclicker")?.downloads,
+	).toBeGreaterThanOrEqual(1);
+
+	// Page views
+	const view = await postJson(
+		"/v1/analytics/view",
+		{ path: "software" },
+		{ "cf-connecting-ip": "203.0.113.113" },
+	);
+	expect(view.status).toBe(200);
+	const badPath = await postJson(
+		"/v1/analytics/view",
+		{ path: "../../etc/passwd" },
+		{ "cf-connecting-ip": "203.0.113.114" },
+	);
+	expect(badPath.status).toBe(200);
+
+	const overview = await SELF.fetch(`${BASE}/v1/admin/overview`, { headers: adminHeaders() });
+	const overviewBody = (await overview.json()) as {
+		reviews: { total: number };
+		subscribers: { total: number };
+		views: { today: number; week: { day: string; count: number }[] };
+	};
+	expect(overviewBody.views.today).toBeGreaterThanOrEqual(2);
+	expect(overviewBody.views.week).toHaveLength(7);
+	expect(overviewBody.subscribers.total).toBeGreaterThanOrEqual(1);
+	expect(overviewBody.reviews.total).toBeGreaterThanOrEqual(0);
+});
+
+it("reports auth providers and refuses GitHub login until configured", async () => {
+	const providers = await SELF.fetch(`${BASE}/v1/auth/providers`);
+	expect(providers.status).toBe(200);
+	expect(await providers.json()).toEqual({ github: false });
+
+	const start = await SELF.fetch(`${BASE}/v1/auth/github/start`, { redirect: "manual" });
+	expect(start.status).toBe(503);
+	expect(await errorCode(start)).toBe("github_not_configured");
+});
+
 async function errorCode(response: Response): Promise<string> {
 	return ((await response.json()) as { error: { code: string } }).error.code;
 }

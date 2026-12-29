@@ -26,6 +26,13 @@
     const statDownloads = document.getElementById('stat-downloads');
     const statUsers = document.getElementById('stat-users');
     const userList = document.getElementById('user-list');
+    const statViews = document.getElementById('stat-views');
+    const statReviews = document.getElementById('stat-reviews');
+    const statSubs = document.getElementById('stat-subs');
+    const viewsChart = document.getElementById('views-chart');
+    const viewsWeekTotal = document.getElementById('views-week-total');
+    const adminReviewList = document.getElementById('admin-review-list');
+    const subscriberList = document.getElementById('subscriber-list');
     const refreshBtn = document.getElementById('refresh-btn');
     const logoutBtn = document.getElementById('logout-btn');
     const tabs = Array.prototype.slice.call(document.querySelectorAll('.admin-tabs button'));
@@ -171,14 +178,19 @@
         hideBanner();
 
         const query = '?status=' + encodeURIComponent(filter) + '&limit=100';
+        // 新增的面板接口失败时不影响整个后台加载（例如后端还没更新时）
         Promise.all([
             apiFetch('/v1/admin/overview'),
-            apiFetch('/v1/admin/messages' + query),
-            apiFetch('/v1/admin/users?limit=50')
+            apiFetch('/v1/admin/messages' + query).catch(function () { return { messages: [] }; }),
+            apiFetch('/v1/admin/users?limit=50').catch(function () { return { users: [], total: 0 }; }),
+            apiFetch('/v1/admin/reviews?limit=30').catch(function () { return { reviews: [], total: 0 }; }),
+            apiFetch('/v1/admin/subscribers?limit=30').catch(function () { return { subscribers: [], total: 0 }; })
         ]).then(function (results) {
             renderOverview(results[0]);
             renderMessages(Array.isArray(results[1].messages) ? results[1].messages : []);
             renderUsers(Array.isArray(results[2].users) ? results[2].users : [], results[2].total || 0);
+            renderAdminReviews(Array.isArray(results[3].reviews) ? results[3].reviews : [], results[3].total || 0);
+            renderSubscribers(Array.isArray(results[4].subscribers) ? results[4].subscribers : [], results[4].total || 0);
         }).catch(handleError).then(function () {
             loading = false;
             refreshBtn.disabled = false;
@@ -198,7 +210,69 @@
         statDownloads.textContent = totalDownloads;
         const users = overview && overview.users ? overview.users : { total: 0 };
         statUsers.textContent = users.total || 0;
+        if (statReviews) statReviews.textContent = (overview && overview.reviews && overview.reviews.total) || 0;
+        if (statSubs) statSubs.textContent = (overview && overview.subscribers && overview.subscribers.total) || 0;
+        const views = overview && overview.views ? overview.views : { today: 0, week: [] };
+        if (statViews) statViews.textContent = views.today || 0;
+        renderViews(views);
         renderDownloads(apps);
+    }
+
+    function renderViews(views) {
+        if (!viewsChart) return;
+        const week = Array.isArray(views.week) ? views.week : [];
+        if (!week.length) {
+            viewsChart.innerHTML = '<p class="admin-empty">暂无访问数据</p>';
+            return;
+        }
+        const max = week.reduce(function (value, day) { return Math.max(value, Number(day.count) || 0); }, 1);
+        const total = week.reduce(function (sum, day) { return sum + (Number(day.count) || 0); }, 0);
+        if (viewsWeekTotal) viewsWeekTotal.textContent = '共 ' + total + ' 次';
+        viewsChart.innerHTML = week.map(function (day) {
+            const count = Number(day.count) || 0;
+            const height = Math.max(4, Math.round((count / max) * 100));
+            return '<div class="views-bar-col" title="' + esc(day.day) + '：' + count + ' 次">' +
+                '<span class="views-bar-value">' + count + '</span>' +
+                '<div class="views-bar-track"><span style="height:' + height + '%"></span></div>' +
+                '<span class="views-bar-label">' + esc(String(day.day).slice(5)) + '</span>' +
+            '</div>';
+        }).join('');
+    }
+
+    function renderAdminReviews(reviews, total) {
+        if (!adminReviewList) return;
+        if (!reviews.length) {
+            adminReviewList.innerHTML = '<p class="admin-empty">还没有用户评价</p>';
+            return;
+        }
+        const rows = reviews.map(function (review) {
+            const stars = '★★★★★'.slice(0, review.rating) + '☆☆☆☆☆'.slice(0, 5 - review.rating);
+            return '<div class="admin-review-row">' +
+                '<div class="admin-review-main">' +
+                    '<p class="admin-review-head"><span class="admin-review-stars">' + stars + '</span> ' +
+                        '<strong>' + esc(review.user_name) + '</strong> · ' + esc(review.app_slug) + '</p>' +
+                    (review.comment ? '<p class="admin-review-text">' + esc(review.comment) + '</p>' : '') +
+                    '<p class="admin-review-meta">' + esc(review.user_email) + ' · ' + esc(formatTime(review.updated_at || review.created_at)) + '</p>' +
+                '</div>' +
+                '<button type="button" class="admin-btn admin-btn-danger admin-btn-sm" data-review-id="' + esc(review.id) + '">删除</button>' +
+            '</div>';
+        }).join('');
+        adminReviewList.innerHTML = rows + (total > reviews.length ? '<p class="admin-empty">仅显示最近 ' + reviews.length + ' 条，共 ' + total + ' 条</p>' : '');
+    }
+
+    function renderSubscribers(subs, total) {
+        if (!subscriberList) return;
+        if (!subs.length) {
+            subscriberList.innerHTML = '<p class="admin-empty">还没有订阅者</p>';
+            return;
+        }
+        const rows = subs.map(function (sub) {
+            return '<div class="subscriber-row">' +
+                '<span class="subscriber-email">' + esc(sub.email) + '</span>' +
+                '<span class="subscriber-meta">' + esc(sub.source || '') + ' · ' + esc(formatTime(sub.createdAt).slice(0, 10)) + '</span>' +
+            '</div>';
+        }).join('');
+        subscriberList.innerHTML = rows + (total > subs.length ? '<p class="admin-empty">仅显示最近 ' + subs.length + ' 位，共 ' + total + ' 位</p>' : '');
     }
 
     function renderUsers(users, total) {
@@ -376,6 +450,18 @@
                 .catch(handleError);
         }
     });
+
+    if (adminReviewList) {
+        adminReviewList.addEventListener('click', function (event) {
+            const btn = event.target && event.target.closest ? event.target.closest('button[data-review-id]') : null;
+            if (!btn || !session) return;
+            if (!window.confirm('确定删除这条评价吗？')) return;
+            btn.disabled = true;
+            apiFetch('/v1/admin/reviews/' + encodeURIComponent(btn.getAttribute('data-review-id')), { method: 'DELETE' })
+                .then(refresh)
+                .catch(handleError);
+        });
+    }
 
     refreshBtn.addEventListener('click', function () {
         refresh();

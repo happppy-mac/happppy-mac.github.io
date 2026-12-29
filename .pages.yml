@@ -74,6 +74,27 @@ content:
             options:
               media: files
               extensions: [zip, dmg, pkg]
+          - name: updated
+            label: 更新日期
+            type: string
+            description: "可选，例如 2026-12-29；留空时自动取更新日志里最新一条的日期。"
+          - name: changelog
+            label: 更新日志
+            type: object
+            list: true
+            description: "最新的写在最上面。"
+            fields:
+              - name: version
+                label: 版本号
+                type: string
+              - name: date
+                label: 日期
+                type: string
+                description: "例如 2026-12-29"
+              - name: notes
+                label: 更新内容
+                type: rich-text
+                description: "支持列表、粗体、链接等。"
           - name: published
             label: 发布到网站
             type: boolean

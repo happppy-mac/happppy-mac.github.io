@@ -16,6 +16,8 @@ admin.html            管理后台（输入 ADMIN_TOKEN 登录后查看留言、
 admin.css / admin.js  管理后台的样式和逻辑
 account.html          账号页（注册、登录、设置：资料、偏好设置/语言、改密码/退出其他设备、删除账号）
 account.js            账号页逻辑（登录态由 site-content.js 管理）
+manifest.webmanifest / sw.js / icons/   PWA：可「添加到主屏幕」并离线打开
+robots.txt / sitemap.xml                搜索引擎收录配置
 style.css / script.js 样式与背景特效（Inter 字体自托管在 fonts/，不依赖 Google Fonts）
 fonts/                Inter 字体文件（latin / latin-ext woff2）
 site-content.js       读取 content/apps.json + Markdown 渲染 + 后端 API 地址（API_BASE）

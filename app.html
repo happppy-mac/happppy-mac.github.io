@@ -4,14 +4,24 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-i18n="title.app">App · MQA MacLite</title>
+    <meta name="description" content="Details, changelog, ratings and download for apps on MQA MacLite.">
+    <meta name="theme-color" content="#0071e3">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="MQA MacLite">
+    <meta property="og:title" content="App · MQA MacLite">
+    <meta property="og:description" content="Lightweight tools crafted for macOS.">
+    <meta property="og:image" content="https://happppy-mac.github.io/IYM-AutoClicker.png">
+    <meta property="og:url" content="https://happppy-mac.github.io/app.html">
+    <meta name="twitter:card" content="summary">
+    <link rel="canonical" href="https://happppy-mac.github.io/app.html">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
 
     <!-- 网页图标 -->
     <link rel="icon" type="image/png" href="IYM-AutoClicker.png">
 
-    <!-- Inter 字体：已自托管在 fonts/ 目录，由 style.css 里的 @font-face 引入 -->
-
     <!-- 引入 CSS -->
-    <link rel="stylesheet" href="style.css?v=30">
+    <link rel="stylesheet" href="style.css?v=31">
 </head>
 <body>
 
@@ -45,13 +55,24 @@
 
     <!-- 引入 JS -->
     <script src="script.js?v=2"></script>
-    <script src="site-content.js"></script>
-    <script src="i18n.js?v=5"></script>
+    <script src="site-content.js?v=2"></script>
+    <script src="i18n.js?v=6"></script>
     <script>
         (function () {
             const root = document.getElementById('app-root');
             const esc = MQA.escapeHtml;
             const t = MQA.t;
+
+            function formatDate(value) {
+                if (!value) return '';
+                const date = new Date(value);
+                if (isNaN(date.getTime())) return String(value);
+                try {
+                    return date.toLocaleDateString(MQA.locale(), { year: 'numeric', month: 'short', day: 'numeric' });
+                } catch (e) {
+                    return String(value);
+                }
+            }
 
             function showNotice(title, text) {
                 root.innerHTML =
@@ -89,6 +110,7 @@
                 showNotice(t('app.error.title'), t('app.error.text'));
             });
 
+            // ---------- 主内容 ----------
             function renderApp(app) {
                 document.title = app.name + ' · MQA MacLite';
 
@@ -96,15 +118,27 @@
                     ? '<img src="' + esc(MQA.resolveUrl(app.icon)) + '" alt="' + esc(app.name) + ' Icon">'
                     : '<span class="app-icon-placeholder">' + esc((app.name || '?').charAt(0).toUpperCase()) + '</span>';
 
-                const getBtn = app.file
-                    ? '<a href="' + esc(MQA.resolveUrl(app.file)) + '" class="app-btn get-btn-large" data-download-slug="' + esc(app.slug) + '" download>' + esc(t('common.get')) + '</a>'
+                const changelog = Array.isArray(app.changelog) ? app.changelog : [];
+                const updated = app.updated || (changelog[0] && changelog[0].date) || '';
+
+                const metaParts = [];
+                if (app.version) metaParts.push('v' + app.version);
+                if (app.size) metaParts.push(app.size);
+                if (updated) metaParts.push(formatDate(updated));
+
+                const getBlock = app.file
+                    ? '<div class="app-get">' +
+                        '<a href="' + esc(MQA.resolveUrl(app.file)) + '" class="app-btn get-btn-large" data-download-slug="' + esc(app.slug) + '" download>' + esc(t('common.get')) + '</a>' +
+                        (metaParts.length ? '<p class="app-get-meta">' + esc(metaParts.join(' · ')) + '</p>' : '') +
+                      '</div>'
                     : '';
 
                 const specs = [
                     [t('spec.version'), app.version],
                     [t('spec.size'), app.size],
                     [t('spec.requires'), app.min_macos],
-                    [t('spec.category'), app.category]
+                    [t('spec.category'), app.category],
+                    [t('spec.updated'), updated ? formatDate(updated) : '']
                 ].filter(function (pair) { return pair[1]; });
 
                 const specsHtml = specs.length
@@ -124,6 +158,7 @@
                     : '';
 
                 const descHtml = MQA.renderMarkdown(app.description, { leadFirstParagraph: true });
+                const changelogHtml = renderChangelog(changelog);
 
                 root.innerHTML =
                     '<div class="app-header">' +
@@ -132,11 +167,255 @@
                             '<h1>' + esc(app.name) + '</h1>' +
                             (app.tagline ? '<p class="app-subtitle">' + esc(app.tagline) + '</p>' : '') +
                         '</div>' +
-                        getBtn +
+                        getBlock +
                     '</div>' +
                     specsHtml +
                     galleryHtml +
-                    (descHtml ? '<div class="article-content">' + descHtml + '</div>' : '');
+                    (descHtml ? '<div class="article-content">' + descHtml + '</div>' : '') +
+                    changelogHtml +
+                    '<div id="app-reviews"></div>';
+
+                renderJsonLd(app, null);
+                // 顶部评分徽章（有评价时显示在标题下方）
+                loadReviewsInto(app);
+            }
+
+            function renderChangelog(changelog) {
+                if (!changelog.length) return '';
+                const entries = changelog.map(function (entry, index) {
+                    const head =
+                        (entry.version ? '<span class="changelog-version">v' + esc(entry.version) + '</span>' : '') +
+                        (entry.date ? '<span class="changelog-date">' + esc(formatDate(entry.date)) + '</span>' : '');
+                    const notes = MQA.renderMarkdown(entry.notes || '');
+                    if (index === 0) {
+                        return '<article class="changelog-entry is-latest">' +
+                            '<div class="changelog-head">' + head + '</div>' +
+                            '<div class="article-content changelog-notes">' + notes + '</div>' +
+                        '</article>';
+                    }
+                    return '<details class="changelog-entry">' +
+                        '<summary class="changelog-head">' + head + '</summary>' +
+                        '<div class="article-content changelog-notes">' + notes + '</div>' +
+                    '</details>';
+                }).join('');
+                return '<section class="app-section changelog-section">' +
+                    '<h2 class="app-section-title">' + esc(t('app.whatsnew')) + '</h2>' + entries +
+                '</section>';
+            }
+
+            // ---------- 评分与评价 ----------
+            let currentApp = null;
+            let reviewsData = { summary: { average: 0, count: 0, stars: {} }, reviews: [], mine: null };
+            let draftRating = 0;
+            let draftComment = '';
+
+            function starsHtml(rating) {
+                let html = '';
+                for (let i = 1; i <= 5; i += 1) {
+                    html += '<span class="star' + (i <= Math.round(rating) ? ' is-on' : '') + '">★</span>';
+                }
+                return html;
+            }
+
+            function loadReviewsInto(app) {
+                currentApp = app;
+                const container = document.getElementById('app-reviews');
+                if (!container) return;
+                MQA.apiRequest('/v1/apps/' + encodeURIComponent(app.slug) + '/reviews?limit=20', { auth: true }).then(function (data) {
+                    reviewsData = {
+                        summary: data.summary || { average: 0, count: 0, stars: {} },
+                        reviews: Array.isArray(data.reviews) ? data.reviews : [],
+                        mine: data.mine || null
+                    };
+                    draftRating = reviewsData.mine ? reviewsData.mine.rating : 0;
+                    draftComment = reviewsData.mine ? reviewsData.mine.comment : '';
+                    paintReviews();
+                    renderJsonLd(app, reviewsData.summary);
+                }).catch(function (err) {
+                    console.error(err);
+                });
+            }
+
+            function paintReviews() {
+                const container = document.getElementById('app-reviews');
+                if (!container) return;
+                const summary = reviewsData.summary;
+                const signedIn = !!MQA.currentUser();
+                const mine = reviewsData.mine;
+                let html = '<section class="app-section reviews-section">' +
+                    '<h2 class="app-section-title">' + esc(t('app.reviews.title')) + '</h2>';
+
+                if (summary.count > 0) {
+                    const bars = [5, 4, 3, 2, 1].map(function (n) {
+                        const count = (summary.stars && summary.stars[String(n)]) || 0;
+                        const pct = summary.count ? Math.round((count / summary.count) * 100) : 0;
+                        return '<div class="reviews-bar-row"><span>' + n + '★</span>' +
+                            '<div class="reviews-bar"><span style="width:' + pct + '%"></span></div>' +
+                            '<em>' + count + '</em></div>';
+                    }).join('');
+                    html += '<div class="reviews-summary">' +
+                        '<div class="reviews-score"><strong>' + summary.average.toFixed(1) + '</strong>' +
+                            '<div class="stars stars-display" aria-hidden="true">' + starsHtml(summary.average) + '</div>' +
+                            '<span>' + esc(summary.count === 1 ? t('app.reviews.one') : t('app.reviews.many', { n: summary.count })) + '</span>' +
+                        '</div>' +
+                        '<div class="reviews-bars">' + bars + '</div>' +
+                    '</div>';
+                }
+
+                if (signedIn) {
+                    html += '<form class="review-form" id="review-form" novalidate>' +
+                        '<h3 class="review-form-title">' + esc(mine ? t('app.reviews.edit') : t('app.reviews.write')) + '</h3>' +
+                        '<div class="form-field">' +
+                            '<span class="form-label">' + esc(t('app.reviews.rating')) + '</span>' +
+                            '<div class="star-picker" role="radiogroup" aria-label="' + esc(t('app.reviews.rating')) + '">' +
+                                [1, 2, 3, 4, 5].map(function (n) {
+                                    return '<button type="button" role="radio" aria-checked="' + (draftRating === n) + '" aria-label="' + esc(t('app.reviews.starname', { n: n })) + '" class="star-btn' + (n <= draftRating ? ' is-on' : '') + '" data-star="' + n + '">★</button>';
+                                }).join('') +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="form-field">' +
+                            '<label for="review-comment">' + esc(t('app.reviews.comment')) + '</label>' +
+                            '<textarea id="review-comment" rows="3" maxlength="1000" placeholder="' + esc(t('app.reviews.comment.ph')) + '">' + esc(draftComment) + '</textarea>' +
+                        '</div>' +
+                        '<div class="settings-row">' +
+                            '<button type="submit" class="form-submit settings-submit" id="review-submit">' + esc(mine ? t('app.reviews.update') : t('app.reviews.submit')) + '</button>' +
+                            (mine ? '<button type="button" class="settings-secondary-btn review-delete-btn" id="review-delete">' + esc(t('app.reviews.delete')) + '</button>' : '') +
+                        '</div>' +
+                        '<p class="form-status" id="review-status" role="status" aria-live="polite"></p>' +
+                    '</form>';
+                } else {
+                    html += '<div class="review-signin">' +
+                        '<p>' + esc(t('app.reviews.signin')) + '</p>' +
+                        '<a href="account.html" class="app-btn review-signin-btn">' + esc(t('app.reviews.signinbtn')) + '</a>' +
+                    '</div>';
+                }
+
+                if (reviewsData.reviews.length) {
+                    html += '<div class="review-list">' + reviewsData.reviews.map(function (review) {
+                        const isMine = mine && mine.id === review.id;
+                        const initial = String(review.userName || '?').trim().charAt(0).toUpperCase() || '?';
+                        return '<article class="review-item">' +
+                            '<div class="review-avatar" aria-hidden="true">' + esc(initial) + '</div>' +
+                            '<div class="review-body">' +
+                                '<div class="review-meta">' +
+                                    '<strong>' + esc(review.userName) + (isMine ? ' <span class="review-you">' + esc(t('app.reviews.you')) + '</span>' : '') + '</strong>' +
+                                    '<span class="stars stars-display" aria-label="' + review.rating + '/5">' + starsHtml(review.rating) + '</span>' +
+                                    '<time>' + esc(formatDate(review.updatedAt || review.createdAt)) + '</time>' +
+                                '</div>' +
+                                (review.comment ? '<p class="review-text">' + esc(review.comment) + '</p>' : '') +
+                            '</div>' +
+                        '</article>';
+                    }).join('') + '</div>';
+                } else if (summary.count === 0) {
+                    html += '<p class="app-empty">' + esc(t('app.reviews.empty')) + '</p>';
+                }
+
+                html += '</section>';
+                container.innerHTML = html;
+            }
+
+            // 评论区的交互用事件委托，重新渲染后不用重新绑定
+            root.addEventListener('click', function (event) {
+                const star = event.target && event.target.closest ? event.target.closest('.star-btn') : null;
+                if (star) {
+                    draftRating = Number(star.getAttribute('data-star')) || 0;
+                    const picker = star.parentNode;
+                    Array.prototype.slice.call(picker.querySelectorAll('.star-btn')).forEach(function (btn) {
+                        const on = Number(btn.getAttribute('data-star')) <= draftRating;
+                        btn.classList.toggle('is-on', on);
+                        btn.setAttribute('aria-checked', Number(btn.getAttribute('data-star')) === draftRating ? 'true' : 'false');
+                    });
+                    return;
+                }
+                const del = event.target && event.target.closest ? event.target.closest('#review-delete') : null;
+                if (del && currentApp && !del.disabled) {
+                    if (!window.confirm(t('app.reviews.confirm.delete'))) return;
+                    del.disabled = true;
+                    MQA.apiRequest('/v1/apps/' + encodeURIComponent(currentApp.slug) + '/reviews/me', { method: 'DELETE', auth: true }).then(function () {
+                        draftRating = 0;
+                        draftComment = '';
+                        return MQA.apiRequest('/v1/apps/' + encodeURIComponent(currentApp.slug) + '/reviews?limit=20', { auth: true });
+                    }).then(function (data) {
+                        reviewsData = { summary: data.summary, reviews: data.reviews || [], mine: null };
+                        draftRating = 0;
+                        draftComment = '';
+                        paintReviews();
+                        const status = document.getElementById('review-status');
+                        if (status) { status.textContent = t('app.reviews.deleted'); status.className = 'form-status is-success'; }
+                    }).catch(function (err) {
+                        del.disabled = false;
+                        window.alert(MQA.errorMessage(err));
+                    });
+                }
+            });
+
+            root.addEventListener('input', function (event) {
+                if (event.target && event.target.id === 'review-comment') {
+                    draftComment = event.target.value;
+                }
+            });
+
+            root.addEventListener('submit', function (event) {
+                if (!event.target || event.target.id !== 'review-form') return;
+                event.preventDefault();
+                if (!currentApp) return;
+                const status = document.getElementById('review-status');
+                const submit = document.getElementById('review-submit');
+                function setStatus(text, type) {
+                    if (!status) return;
+                    status.textContent = text;
+                    status.className = 'form-status' + (type ? ' is-' + type : '');
+                }
+                if (draftRating < 1) {
+                    setStatus(t('app.reviews.rating.required'), 'error');
+                    return;
+                }
+                if (submit) submit.disabled = true;
+                setStatus('', '');
+                MQA.apiRequest('/v1/apps/' + encodeURIComponent(currentApp.slug) + '/reviews', {
+                    method: 'POST',
+                    auth: true,
+                    body: { rating: draftRating, comment: draftComment }
+                }).then(function (data) {
+                    reviewsData = {
+                        summary: data.summary || reviewsData.summary,
+                        reviews: data.reviews || [],
+                        mine: data.mine || null
+                    };
+                    draftRating = reviewsData.mine ? reviewsData.mine.rating : draftRating;
+                    draftComment = reviewsData.mine ? reviewsData.mine.comment : draftComment;
+                    paintReviews();
+                    const nextStatus = document.getElementById('review-status');
+                    if (nextStatus) { nextStatus.textContent = t('app.reviews.saved'); nextStatus.className = 'form-status is-success'; }
+                }).catch(function (err) {
+                    if (submit) submit.disabled = false;
+                    setStatus(MQA.errorMessage(err), 'error');
+                });
+            });
+
+            // ---------- 结构化数据（SEO） ----------
+            function renderJsonLd(app, summary) {
+                const existing = document.getElementById('app-jsonld');
+                if (existing) existing.remove();
+                const data = {
+                    '@context': 'https://schema.org',
+                    '@type': 'SoftwareApplication',
+                    name: app.name,
+                    description: app.tagline || '',
+                    applicationCategory: app.category || 'Utilities',
+                    operatingSystem: 'macOS',
+                    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+                    url: 'https://happppy-mac.github.io/app.html?slug=' + encodeURIComponent(app.slug)
+                };
+                if (app.icon) data.image = 'https://happppy-mac.github.io/' + MQA.resolveUrl(app.icon);
+                if (summary && summary.count > 0) {
+                    data.aggregateRating = { '@type': 'AggregateRating', ratingValue: summary.average, reviewCount: summary.count, bestRating: 5 };
+                }
+                const script = document.createElement('script');
+                script.type = 'application/ld+json';
+                script.id = 'app-jsonld';
+                script.textContent = JSON.stringify(data);
+                document.head.appendChild(script);
             }
         })();
     </script>
