@@ -1392,7 +1392,7 @@ it("lets users resubmit after rejection and delete their own pending submissions
 		.submission;
 	expect(secondSub.slug).toBe("menu-clock-2");
 
-	// Daily upload limit: 3 uploads per user per day (new apps, edits and updates share it).
+	// Daily upload limit: 5 uploads per user per day (new apps, edits and updates share it).
 	// Tina has used 3 already: first submit, resubmit and the second submit.
 	const third = await SELF.fetch(`${BASE}/v1/submissions`, {
 		method: "POST",
@@ -1404,8 +1404,30 @@ it("lets users resubmit after rejection and delete their own pending submissions
 			screenshots: [],
 		}),
 	});
-	expect(third.status).toBe(429);
-	expect(await errorCode(third)).toBe("upload_limit");
+	expect(third.status).toBe(201);
+	const fourth = await SELF.fetch(`${BASE}/v1/submissions`, {
+		method: "POST",
+		headers: authHeaders,
+		body: submissionForm({
+			name: "Menu Clock Four",
+			download_url: "https://example.com/menu-clock-4.zip",
+			icon: "",
+			screenshots: [],
+		}),
+	});
+	expect(fourth.status).toBe(201);
+	const blocked = await SELF.fetch(`${BASE}/v1/submissions`, {
+		method: "POST",
+		headers: authHeaders,
+		body: submissionForm({
+			name: "Menu Clock Five",
+			download_url: "https://example.com/menu-clock-5.zip",
+			icon: "",
+			screenshots: [],
+		}),
+	});
+	expect(blocked.status).toBe(429);
+	expect(await errorCode(blocked)).toBe("upload_limit");
 
 	// Owner deletes a pending submission; admin can delete any.
 	const removeOwn = await SELF.fetch(`${BASE}/v1/submissions/${secondSub.id}`, {
@@ -1907,20 +1929,41 @@ it("lets owners stage updates for published apps within the shared daily upload 
 	});
 	expect(del.status).toBe(200);
 
-	// Quota is shared: all 3 daily uploads are used up, so a 4th update is refused.
-	const fourth = await SELF.fetch(`${BASE}/v1/submissions/${sub.id}/update`, {
+	// Quota is shared: 3 of 5 daily uploads are used; two more updates fit, the next is refused.
+	for (const version of ["4.0.0", "5.0.0"]) {
+		const res = await SELF.fetch(`${BASE}/v1/submissions/${sub.id}/update`, {
+			method: "POST",
+			headers: authHeaders,
+			body: submissionForm({
+				name: "Menu Clock",
+				version,
+				download_url: `https://example.com/v${version}.zip`,
+				icon: "",
+				screenshots: [],
+			}),
+		});
+		expect(res.status).toBe(201);
+		const made = ((await res.json()) as { update: { id: number } }).update;
+		const rej = await SELF.fetch(`${BASE}/v1/admin/updates/${made.id}/reject`, {
+			method: "POST",
+			headers: adminHeaders({ "content-type": "application/json" }),
+			body: JSON.stringify({ note: `skip ${version}` }),
+		});
+		expect(rej.status).toBe(200);
+	}
+	const sixth = await SELF.fetch(`${BASE}/v1/submissions/${sub.id}/update`, {
 		method: "POST",
 		headers: authHeaders,
 		body: submissionForm({
 			name: "Menu Clock",
-			version: "4.0.0",
-			download_url: "https://example.com/v4.zip",
+			version: "6.0.0",
+			download_url: "https://example.com/v6.zip",
 			icon: "",
 			screenshots: [],
 		}),
 	});
-	expect(fourth.status).toBe(429);
-	expect(await errorCode(fourth)).toBe("upload_limit");
+	expect(sixth.status).toBe(429);
+	expect(await errorCode(sixth)).toBe("upload_limit");
 });
 
 async function errorCode(response: Response): Promise<string> {

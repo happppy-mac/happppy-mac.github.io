@@ -237,7 +237,7 @@ backend/
 - AI 预审的评判标准是网站初衷「轻量 + 功能性」：体积小、单一用途、真能解决 macOS 上的实际问题才算合格；臃肿、堆功能、Electron 式打包或看不出功能的提交会被拒绝或转人工复核；只有同时满足轻量和有用才给高分
 - 算法（`src/ai.ts`）：AI 返回 `decision / score / lightweight / functional / reason` 五项；再与确定性启发式融合——体积分（≤5 MB 95 分、≤12 MB 85、≤18 MB 70、≤24 MB 55、未知 60）、功能分（介绍长度、tagline、是否提供安装包或下载链接、链接过多扣分）、垃圾词 / 重复文本 / 重复字符检测。最终分 = 80% 模型分 + 20% 启发式分；自动通过要求最终分 ≥ 75 且轻量、功能两项 ≥ 65；模型建议 `review` 但三项都很高（≥88 / ≥80 / ≥80）且启发式无扣分时自动升级为通过；启发式判定为垃圾内容时无论模型怎么说都直接拒绝
 - AI 预审用 Workers AI（绑定 `AI`，模型 `AI_MODEL` 默认 `@cf/meta/llama-3.3-70b-instruct-fp8-fast`，失败时依次回退到 `@cf/zai-org/glm-4.7-flash`、`@cf/openai/gpt-oss-20b`）。`AI_ENABLED=true` 且 `AI_AUTO_APPROVE=true` 时：`approve` 且评分 ≥ 75 → 自动 `approved` 上架；`reject` → 自动 `rejected`；其余（`review` 或评分不足）→ `pending` 等人工审核。AI 关闭或调用失败时全部进入 `pending`，不会误删或误拒
-- 每个用户每天最多提交 10 次，同时最多 3 条待审核
+- 每个用户每天最多上传 5 次（新提交、修改、更新合计），同时最多 5 条待审核
 
 | 方法     | 路径                                                            | 说明                                                                                                                                                                                  |
 | -------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -276,8 +276,8 @@ backend/
 - 所有 API 响应统一附带安全头：`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer`、`Permissions-Policy`、`Strict-Transport-Security`、`Cross-Origin-Resource-Policy: cross-origin`
 - 上传文件访问控制：只有**已通过**软件的图标 / 截图 / 安装包可以公开读取（缓存 1 小时）；待审核、已拒绝的提交文件只有带管理员令牌的请求能读，其他一律 404（不暴露是否存在）。文件 key 用严格正则校验，`GET /v1/files/...` 按 IP 限流（600 次/小时）
 - 提交表单里的下载链接只允许 `https://`
-- `POST /v1/submissions` 同时按用户（10 次/天）和按 IP（30 次/天）限流，每人最多 3 条待审核
-- 已上架的提交被锁定：用户不能对已通过的软件再次 `resubmit`（403 `approved_locked`），只能由管理员修改或下架；`resubmit` 另有按用户 20 次/天、按 IP 40 次/天的限流
+- `POST /v1/submissions` 同时按用户（与更新共用的每日上传额度）和按 IP（30 次/天）限流，每人最多 5 条待审核
+- 已上架的提交被锁定：用户不能对已通过的软件再次 `resubmit`（403 `approved_locked`），只能由管理员修改或下架；`resubmit` 计入统一的每日 5 次上传额度
 - AI 预审每个模型调用最多等 9 秒（超时自动换下一个备用模型，全部失败则转人工），慢模型不会卡住提交请求
 - 审核动作写入结构化审计日志（`audit` 事件：submission.created / resubmitted / approved / rejected / deleted），可在 Worker 可观测性日志里查看
 - 安装包检查使用带上限的流式解压（单个 plist / 目录最多 128 KB–2 MB），防止压缩炸弹耗尽 Worker 内存
@@ -296,7 +296,7 @@ backend/
 新增迁移：`migrations/0007_submission_updates.sql`（`submission_updates` 表：待生效的新版本内容、文件 key、状态、AI / 管理员审核信息）。
 
 - 已上架的软件线上版本**保持展示**，用户可对其发起更新（新版本作为一条更新记录走 AI + 人工审核）；通过后一次性替换线上内容并清理旧文件，被拒则不影响线上版本
-- 上传额度统一为**每人每天 3 次**：新提交、修改重提（resubmit）、更新（创建或重新提交更新）共用同一个 `upload` 计数；另有按 IP 30 次/天的保护。超限返回 `429 upload_limit`
+- 上传额度统一为**每人每天 5 次**：新提交、修改重提（resubmit）、更新（创建或重新提交更新）共用同一个 `upload` 计数；另有按 IP 30 次/天的保护。超限返回 `429 upload_limit`
 - 更新文件存 `updates/<updateId>/...`，与提交文件一样：待审核 / 被拒只有管理员能读，通过后公开
 - 同一软件同时只能有一条待审核更新（`409 update_pending`）；已通过的更新记录锁定（`403 update_locked`）
 

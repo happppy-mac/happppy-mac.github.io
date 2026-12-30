@@ -1820,12 +1820,13 @@ function notifySubmission(ctx: ExecutionContext, row: SubmissionRow, submitterEm
 	);
 }
 
-const UPLOADS_PER_DAY = 3;
+const UPLOADS_PER_DAY = 5;
+const PENDING_SUBMISSIONS_LIMIT = 5;
 const IP_UPLOADS_PER_DAY = 30;
 
 /**
  * One shared daily quota for every upload: new apps, edits (resubmit) and updates
- * of published apps all count toward the same 3-per-day limit per user.
+ * of published apps all count toward the same per-day limit per user.
  */
 async function consumeUploadQuota(request: Request, userId: number): Promise<void> {
 	const userQuota = await consumeRateLimit(
@@ -1871,11 +1872,11 @@ async function createSubmission(request: Request, ctx: ExecutionContext): Promis
 	}
 
 	await consumeUploadQuota(request, auth.user.id);
-	if ((await countPendingSubmissionsByUser(auth.user.id)) >= 3) {
+	if ((await countPendingSubmissionsByUser(auth.user.id)) >= PENDING_SUBMISSIONS_LIMIT) {
 		throw new ApiError(
 			429,
 			"pending_limit",
-			"You already have 3 submissions waiting for review. Please wait for them to be reviewed.",
+			`You already have ${PENDING_SUBMISSIONS_LIMIT} submissions waiting for review. Please wait for them to be reviewed.`,
 		);
 	}
 
