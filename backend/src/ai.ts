@@ -373,16 +373,31 @@ export async function reviewSubmission(input: ReviewInput): Promise<AiReview | n
 		run: (model: string, input: unknown) => Promise<unknown>;
 	};
 
+	const AI_TIMEOUT_MS = 9000;
+
 	for (const model of models) {
 		try {
-			const result = await ai.run(model, {
-				messages: [
-					{ role: "system", content: SYSTEM_PROMPT },
-					{ role: "user", content: JSON.stringify(input) },
-				],
-				temperature: 0.1,
-				max_tokens: 400,
+			// Never let a slow model hang the submit request: give up after 9s and try the next one.
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			const timeout = new Promise<never>((_, reject) => {
+				timer = setTimeout(() => reject(new Error("ai model timeout")), AI_TIMEOUT_MS);
 			});
+			let result: unknown;
+			try {
+				result = await Promise.race([
+					ai.run(model, {
+						messages: [
+							{ role: "system", content: SYSTEM_PROMPT },
+							{ role: "user", content: JSON.stringify(input) },
+						],
+						temperature: 0.1,
+						max_tokens: 400,
+					}),
+					timeout,
+				]);
+			} finally {
+				if (timer !== undefined) clearTimeout(timer);
+			}
 			const direct =
 				result && typeof result === "object" ? (result as Record<string, unknown>) : null;
 			const text =

@@ -1807,6 +1807,14 @@ async function createSubmission(request: Request, ctx: ExecutionContext): Promis
 	}
 
 	row = await runAiModeration(row);
+	audit("submission.created", {
+		id: row.id,
+		slug: row.slug,
+		userId: auth.user.id,
+		status: row.status,
+		aiDecision: row.ai_decision,
+		aiScore: row.ai_score,
+	});
 	notifySubmission(ctx, row, auth.user.email);
 	return json(
 		{ submission: serializeSubmission(row, new URL(request.url).origin) },
@@ -1830,6 +1838,36 @@ async function resubmitSubmission(
 	const existing = await findSubmissionById(id);
 	if (!existing || existing.user_id !== auth.user.id) {
 		throw new ApiError(404, "submission_not_found", "Submission not found");
+	}
+	if (existing.status === "approved") {
+		throw new ApiError(
+			403,
+			"approved_locked",
+			"Approved apps can only be changed by the site owner. Contact us to update or remove it.",
+		);
+	}
+	const resubmitQuota = await consumeRateLimit(
+		"resubmit",
+		String(auth.user.id),
+		20,
+		24 * 60 * 60 * 1000,
+	);
+	if (!resubmitQuota.allowed) {
+		throw new ApiError(429, "rate_limited", "Too many updates today. Please try again tomorrow.");
+	}
+	const resubmitIpHash = await sha256Hex(`mqa-resubmit:${clientIp(request)}`);
+	const resubmitIpQuota = await consumeRateLimit(
+		"resubmit-ip",
+		resubmitIpHash,
+		40,
+		24 * 60 * 60 * 1000,
+	);
+	if (!resubmitIpQuota.allowed) {
+		throw new ApiError(
+			429,
+			"rate_limited",
+			"Too many updates from this network. Please try again tomorrow.",
+		);
 	}
 	const form = await readUploadForm(request);
 	const fields = parseSubmissionFields(form);
@@ -1861,6 +1899,13 @@ async function resubmitSubmission(
 	}
 	let row = (await findSubmissionById(existing.id)) ?? existing;
 	row = await runAiModeration(row);
+	audit("submission.resubmitted", {
+		id: row.id,
+		userId: auth.user.id,
+		status: row.status,
+		aiDecision: row.ai_decision,
+		aiScore: row.ai_score,
+	});
 	notifySubmission(ctx, row, auth.user.email);
 	return json({ submission: serializeSubmission(row, new URL(request.url).origin) });
 }
@@ -1922,6 +1967,7 @@ async function adminApproveSubmission(id: number): Promise<Response> {
 		});
 	}
 	const updated = (await findSubmissionById(id)) ?? row;
+	audit("submission.approved", { id: updated.id, slug: updated.slug });
 	return json({
 		ok: true,
 		submission: serializeSubmission(
@@ -1955,6 +2001,7 @@ async function adminRejectSubmission(request: Request, id: number): Promise<Resp
 		reviewedAt: new Date().toISOString(),
 	});
 	const updated = (await findSubmissionById(id)) ?? row;
+	audit("submission.rejected", { id: updated.id, slug: updated.slug, hasNote: note.length > 0 });
 	return json({ ok: true, submission: serializeSubmission(updated, new URL(request.url).origin) });
 }
 
@@ -1963,5 +2010,11 @@ async function adminDeleteSubmission(id: number): Promise<Response> {
 	if (!row) throw new ApiError(404, "submission_not_found", "Submission not found");
 	await deleteSubmissionFiles(row);
 	await deleteSubmissionRow(row.id);
+	audit("submission.deleted", { id: row.id, slug: row.slug, status: row.status });
 	return json({ ok: true });
+}
+
+/** Structured audit trail for moderation actions (visible in Worker observability logs). */
+function audit(event: string, data: Record<string, unknown>): void {
+	console.log(JSON.stringify({ message: "audit", event, ...data }));
 }

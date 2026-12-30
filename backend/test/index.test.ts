@@ -1259,6 +1259,19 @@ it("lets signed-in users submit an app, serves uploaded files and lists it after
 	);
 	expect(review.status).toBe(201);
 
+	// Approved submissions are locked: they cannot be resubmitted by the user.
+	const lockedResubmit = await SELF.fetch(`${BASE}/v1/submissions/${sub.id}/resubmit`, {
+		method: "POST",
+		headers: { authorization: `Bearer ${token}`, "cf-connecting-ip": "203.0.113.140" },
+		body: submissionForm({
+			download_url: "https://example.com/newer.zip",
+			icon: "",
+			screenshots: [],
+		}),
+	});
+	expect(lockedResubmit.status).toBe(403);
+	expect(await errorCode(lockedResubmit)).toBe("approved_locked");
+
 	// Approved apps cannot be removed by their submitter.
 	const locked = await SELF.fetch(`${BASE}/v1/submissions/${sub.id}`, {
 		method: "DELETE",

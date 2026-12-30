@@ -277,6 +277,9 @@ backend/
 - 上传文件访问控制：只有**已通过**软件的图标 / 截图 / 安装包可以公开读取（缓存 1 小时）；待审核、已拒绝的提交文件只有带管理员令牌的请求能读，其他一律 404（不暴露是否存在）。文件 key 用严格正则校验，`GET /v1/files/...` 按 IP 限流（600 次/小时）
 - 提交表单里的下载链接只允许 `https://`
 - `POST /v1/submissions` 同时按用户（10 次/天）和按 IP（30 次/天）限流，每人最多 3 条待审核
+- 已上架的提交被锁定：用户不能对已通过的软件再次 `resubmit`（403 `approved_locked`），只能由管理员修改或下架；`resubmit` 另有按用户 20 次/天、按 IP 40 次/天的限流
+- AI 预审每个模型调用最多等 9 秒（超时自动换下一个备用模型，全部失败则转人工），慢模型不会卡住提交请求
+- 审核动作写入结构化审计日志（`audit` 事件：submission.created / resubmitted / approved / rejected / deleted），可在 Worker 可观测性日志里查看
 - 安装包检查使用带上限的流式解压（单个 plist / 目录最多 128 KB–2 MB），防止压缩炸弹耗尽 Worker 内存
 - 管理后台查看待审核文件时，由前端带 `x-admin-token` 读取为本地 blob 再显示，不把私有文件暴露成公开链接
 - 网站所有页面加入 `Content-Security-Policy` meta（只允许本站脚本/样式/字体、本站与 API 的连接、本站/API/blob 图片，禁用 object / frame）
