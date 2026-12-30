@@ -283,3 +283,10 @@ backend/
 - 安装包检查使用带上限的流式解压（单个 plist / 目录最多 128 KB–2 MB），防止压缩炸弹耗尽 Worker 内存
 - 管理后台查看待审核文件时，由前端带 `x-admin-token` 读取为本地 blob 再显示，不把私有文件暴露成公开链接
 - 网站所有页面加入 `Content-Security-Policy` meta（只允许本站脚本/样式/字体、本站与 API 的连接、本站/API/blob 图片，禁用 object / frame）
+
+## 性能优化
+
+- 公共只读接口加浏览器短缓存：`/v1/apps/community`、`/v1/apps/:slug/reviews`（未登录时）15 秒 + `stale-while-revalidate`，`/v1/stats`、`/v1/apps/stats` 30 秒；登录态评价响应仍为 `no-store`
+- AI 预审增加展示分：没有图标扣分且不自动通过（转人工），没有截图扣分；提示词同步说明
+- 站点图片瘦身：`IYM-AutoClicker.png` 从 1024px / 824 KB 缩到 512px / 210 KB，首页 favicon 换成 64px 的 `favicon.png`（6 KB，之前每个页面都要加载 824 KB 图标）
+- 页面加 `color-scheme: light dark`、字体 `preload`、滑动图 `loading="lazy" decoding="async"`；Service Worker 缓存版本升到 `mqa-v4`

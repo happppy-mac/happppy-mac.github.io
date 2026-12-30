@@ -737,11 +737,14 @@ function dayString(date: Date): string {
 async function publicStats(): Promise<Response> {
 	const apps = await knownDownloadStats();
 	const downloads = apps.reduce((sum, row) => sum + (Number(row.downloads) || 0), 0);
-	return json({
-		downloads,
-		users: await userCount(),
-		apps: allowedAppSlugs().length + (await approvedSubmissionSlugs()).length,
-	});
+	return json(
+		{
+			downloads,
+			users: await userCount(),
+			apps: allowedAppSlugs().length + (await approvedSubmissionSlugs()).length,
+		},
+		{ headers: { "cache-control": "public, max-age=30, stale-while-revalidate=60" } },
+	);
 }
 
 async function publicDownloadStats(request: Request): Promise<Response> {
@@ -754,9 +757,15 @@ async function publicDownloadStats(request: Request): Promise<Response> {
 		const apps = slugs
 			.map((slug) => ({ slug, downloads: map[slug] ?? 0 }))
 			.sort((a, b) => b.downloads - a.downloads || a.slug.localeCompare(b.slug));
-		return json({ period: "week", apps });
+		return json(
+			{ period: "week", apps },
+			{ headers: { "cache-control": "public, max-age=30, stale-while-revalidate=60" } },
+		);
 	}
-	return json({ period: "all", apps: await knownDownloadStats() });
+	return json(
+		{ period: "all", apps: await knownDownloadStats() },
+		{ headers: { "cache-control": "public, max-age=30, stale-while-revalidate=60" } },
+	);
 }
 
 const ALLOWED_VIEW_PATHS = new Set([
@@ -882,7 +891,14 @@ async function publicReviews(slug: string, request: Request): Promise<Response> 
 			// Invalid or expired token: treat as anonymous.
 		}
 	}
-	return json({ summary: data.summary, reviews: data.reviews, mine, limit, offset });
+	// Signed-in responses include personal data and must not be cached.
+	const cacheable = !header.startsWith("Bearer ");
+	return json(
+		{ summary: data.summary, reviews: data.reviews, mine, limit, offset },
+		cacheable
+			? { headers: { "cache-control": "public, max-age=15, stale-while-revalidate=30" } }
+			: undefined,
+	);
 }
 
 async function submitReview(
@@ -1498,7 +1514,10 @@ async function communityApps(request: Request): Promise<Response> {
 		sort_order: 1000,
 		community: true,
 	}));
-	return json({ apps });
+	return json(
+		{ apps },
+		{ headers: { "cache-control": "public, max-age=15, stale-while-revalidate=30" } },
+	);
 }
 
 const FILE_KEY_PATTERN = /^submissions\/\d+\/[a-z0-9]+-(icon|shot-\d+|package\.(zip|dmg|pkg))$/;
@@ -1695,6 +1714,8 @@ async function runAiModeration(row: SubmissionRow): Promise<SubmissionRow> {
 		minMacos: row.min_macos,
 		download: row.file_name ? `uploaded package ${row.file_name}` : (row.download_url ?? ""),
 		packageInfo: row.package_info,
+		hasIcon: !!row.icon_key,
+		hasScreenshots: parseScreenshotKeys(row.screenshot_keys).length > 0,
 	});
 	if (!verdict) return row;
 

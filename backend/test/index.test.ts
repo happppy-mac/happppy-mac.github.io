@@ -1675,6 +1675,23 @@ it("flags package contents that do not match the submitted name or version", () 
 	expect(mismatchCombined.decision).toBe("review");
 	expect(mismatchCombined.reason).toContain("mismatch");
 
+	// Missing icon / screenshots lowers the functional score and blocks auto-promotion.
+	const bare = heuristicScore({ ...input, hasIcon: false, hasScreenshots: false });
+	expect(bare.functional).toBeLessThan(
+		heuristicScore({ ...input, hasIcon: true, hasScreenshots: true }).functional,
+	);
+	expect(bare.notes.join(" ")).toContain("missing icon");
+	const bareModel = {
+		decision: "approve" as const,
+		score: 90,
+		lightweight: 90,
+		functional: 90,
+		reason: "fine",
+	};
+	expect(
+		combineVerdict(bareModel, { ...input, hasIcon: false, hasScreenshots: false }).decision,
+	).toBe("review");
+
 	// Documents-only archive or broken package -> automatic reject.
 	const docs = combineVerdict(strong, {
 		...input,

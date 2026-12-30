@@ -1,6 +1,6 @@
 // MQA MacLite Service Worker：缓存本站静态资源，让页面可离线打开、二次访问更快。
 // API 请求（其他域名）不经过缓存。
-const VERSION = 'mqa-v3';
+const VERSION = 'mqa-v4';
 const CORE = [
     './',
     './index.html',
