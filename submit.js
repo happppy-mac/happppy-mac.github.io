@@ -39,7 +39,10 @@
     const IMAGE_TYPE = /^image\/(png|jpeg|webp)$/;
 
     let editingId = null;
+    let editingMode = null; // null | 'submission' (edit pending/rejected) | 'update' (edit an update)
+    let updatingSubmissionId = null; // set when creating a new update for a published app
     let submissionsCache = [];
+    let updatesCache = [];
     let iconPreviewUrl = '';
     let shotPreviewUrls = [];
 
@@ -143,6 +146,8 @@
 
     function resetSubmissionForm() {
         editingId = null;
+        editingMode = null;
+        updatingSubmissionId = null;
         if (submissionForm) submissionForm.reset();
         clearPreviewUrls();
         refreshIconPreview();
@@ -154,31 +159,66 @@
         if (subSubmit) subSubmit.textContent = t('acct.sub.submit');
     }
 
-    function startEdit(sub) {
-        if (!submissionForm || !sub) return;
-        editingId = sub.id;
+    function fillFormFrom(row) {
+        if (!submissionForm || !row) return;
         submissionForm.reset();
         clearPreviewUrls();
-        subName.value = sub.name || '';
-        subTagline.value = sub.tagline || '';
-        subCategory.value = sub.category || 'Utilities';
-        subVersion.value = sub.version || '';
-        subMinMacos.value = sub.minMacos || '';
-        subDescription.value = sub.description || '';
-        subDownloadUrl.value = sub.downloadUrl || '';
+        subName.value = row.name || '';
+        subTagline.value = row.tagline || '';
+        subCategory.value = row.category || 'Utilities';
+        subVersion.value = row.version || '';
+        subMinMacos.value = row.minMacos || '';
+        subDescription.value = row.description || '';
+        subDownloadUrl.value = row.downloadUrl || '';
         refreshIconPreview();
         refreshShotsPreview();
         refreshPackageLabel();
-        if (subEditing) {
-            subEditing.textContent = t('acct.sub.editing', { name: sub.name || '' });
-            subEditing.hidden = false;
-        }
         if (subKeepFiles) subKeepFiles.hidden = false;
         if (subCancelEdit) subCancelEdit.hidden = false;
         if (subSubmit) subSubmit.textContent = t('acct.sub.update');
         setStatus(submissionStatus, '', '');
         if (subName && subName.scrollIntoView) subName.scrollIntoView({ behavior: 'smooth', block: 'center' });
         subName.focus();
+    }
+
+    function showEditingBanner(text) {
+        if (!subEditing) return;
+        subEditing.textContent = text;
+        subEditing.hidden = false;
+    }
+
+    // Edit a pending / rejected submission (goes back into the normal review queue).
+    function startEdit(sub) {
+        if (!submissionForm || !sub) return;
+        editingMode = 'submission';
+        editingId = sub.id;
+        updatingSubmissionId = null;
+        fillFormFrom(sub);
+        showEditingBanner(t('acct.sub.editing', { name: sub.name || '' }));
+    }
+
+    // Create a staged update for a published app: the current version stays live meanwhile.
+    function startUpdate(sub) {
+        if (!submissionForm || !sub) return;
+        editingMode = null;
+        editingId = null;
+        updatingSubmissionId = sub.id;
+        fillFormFrom(sub);
+        showEditingBanner(t('acct.sub.update.editing.new', { name: sub.name || '' }));
+    }
+
+    // Edit a rejected / pending update before resubmitting it.
+    function startEditUpdate(upd) {
+        if (!submissionForm || !upd) return;
+        editingMode = 'update';
+        editingId = upd.id;
+        updatingSubmissionId = null;
+        fillFormFrom(upd);
+        showEditingBanner(t('acct.sub.update.editing.edit', { name: upd.name || '' }));
+    }
+
+    function latestUpdateFor(submissionId) {
+        return updatesCache.filter(function (upd) { return upd.submissionId === submissionId; })[0] || null;
     }
 
     // ---------- 我的提交 ----------
@@ -219,9 +259,30 @@
                 ? '<p class="submission-note"><strong>' + esc(t('acct.sub.note.label')) + ':</strong> ' + esc(sub.adminNote) + '</p>'
                 : '';
             const actions = [];
+            let updateBox = '';
+            let extraBadge = '';
             if (status === 'approved') {
+                const latest = latestUpdateFor(sub.id);
+                const activeUpdate = latest && (latest.status === 'pending' || latest.status === 'rejected') ? latest : null;
                 actions.push('<a class="settings-secondary-btn submission-action" href="app.html?slug=' + encodeURIComponent(sub.slug) + '">' + esc(t('acct.sub.view')) + '</a>');
-                actions.push('<span class="submission-locked">' + esc(t('acct.sub.locked')) + '</span>');
+                if (activeUpdate) {
+                    const updVerdict = describeVerdict(activeUpdate);
+                    extraBadge = ' <span class="sub-status is-' + esc(activeUpdate.status) + '">' + esc(t('acct.sub.update.status.' + activeUpdate.status)) + '</span>';
+                    const updNote = activeUpdate.adminNote
+                        ? '<p><strong>' + esc(t('acct.sub.update.note.label')) + ':</strong> ' + esc(activeUpdate.adminNote) + '</p>'
+                        : '';
+                    const updAi = updVerdict ? '<p>' + esc(updVerdict) + '</p>' : '';
+                    updateBox = '<div class="submission-update-box' + (activeUpdate.status === 'rejected' ? ' is-rejected' : '') + '">' +
+                        '<p><strong>' + esc(t('acct.sub.update.status.' + activeUpdate.status)) + ':</strong> v' + esc(activeUpdate.version || '') + ' · ' + esc(t('acct.sub.date', { date: formatDate(activeUpdate.createdAt) })) + '</p>' +
+                        updAi + updNote +
+                    '</div>';
+                    if (activeUpdate.status === 'rejected') {
+                        actions.push('<button type="button" class="settings-secondary-btn submission-action" data-update-edit="' + esc(activeUpdate.id) + '">' + esc(t('acct.sub.edit')) + '</button>');
+                    }
+                    actions.push('<button type="button" class="settings-secondary-btn submission-action submission-delete" data-update-delete="' + esc(activeUpdate.id) + '">' + esc(t('acct.sub.delete')) + '</button>');
+                } else {
+                    actions.push('<button type="button" class="settings-secondary-btn submission-action" data-sub-update="' + esc(sub.id) + '">' + esc(t('acct.sub.update.action')) + '</button>');
+                }
             } else {
                 actions.push('<button type="button" class="settings-secondary-btn submission-action" data-sub-edit="' + esc(sub.id) + '">' + esc(t('acct.sub.edit')) + '</button>');
                 actions.push('<button type="button" class="settings-secondary-btn submission-action submission-delete" data-sub-delete="' + esc(sub.id) + '">' + esc(t('acct.sub.delete')) + '</button>');
@@ -230,13 +291,13 @@
                 '<div class="submission-row-head">' + icon +
                     '<div class="submission-row-main">' +
                         '<p class="submission-name">' + esc(sub.name) +
-                            ' <span class="sub-status is-' + esc(status) + '">' + esc(t('acct.sub.status.' + status)) + '</span>' +
+                            ' <span class="sub-status is-' + esc(status) + '">' + esc(t('acct.sub.status.' + status)) + '</span>' + extraBadge +
                         '</p>' +
                         '<p class="submission-meta">' + esc(metaParts.join(' · ')) + '</p>' +
                     '</div>' +
                 '</div>' +
                 '<p class="submission-tagline">' + esc(sub.tagline) + '</p>' +
-                ai + note +
+                ai + note + updateBox +
                 '<div class="submission-actions">' + actions.join('') + '</div>' +
             '</article>';
         }).join('');
@@ -246,6 +307,7 @@
         if (!mySubmissions || !MQA.getMySubmissions) return;
         if (!MQA.apiEnabled() || !MQA.currentUser()) {
             submissionsCache = [];
+            updatesCache = [];
             renderSubmissions();
             return;
         }
@@ -254,6 +316,7 @@
         }
         MQA.getMySubmissions().then(function (data) {
             submissionsCache = Array.isArray(data.submissions) ? data.submissions : [];
+            updatesCache = Array.isArray(data.updates) ? data.updates : [];
             renderSubmissions();
         }).catch(function (error) {
             if (error && error.status === 401) {
@@ -363,7 +426,14 @@
                 subDownloadUrl.focus();
                 return;
             }
-            const editingRow = editingId ? submissionsCache.filter(function (item) { return item.id === editingId; })[0] : null;
+            let editingRow = null;
+            if (editingMode === 'submission' && editingId) {
+                editingRow = submissionsCache.filter(function (item) { return item.id === editingId; })[0] || null;
+            } else if (editingMode === 'update' && editingId) {
+                editingRow = updatesCache.filter(function (item) { return item.id === editingId; })[0] || null;
+            } else if (updatingSubmissionId) {
+                editingRow = submissionsCache.filter(function (item) { return item.id === updatingSubmissionId; })[0] || null;
+            }
             const hasExistingFile = editingRow && (editingRow.file || editingRow.downloadUrl || editingRow.hasFile);
             if (!pkg && !downloadUrl && !hasExistingFile) {
                 setStatus(submissionStatus, t('acct.sub.required.files'), 'error');
@@ -382,14 +452,30 @@
             shots.forEach(function (shot) { fd.append('screenshots', shot); });
             if (pkg) fd.append('package', pkg);
 
-            const wasEditing = !!editingId;
+            const mode = editingMode;
+            const updateTarget = mode === 'update' || !!updatingSubmissionId;
+            let request;
+            if (mode === 'update') {
+                request = MQA.resubmitUpdate(fd, editingId);
+            } else if (updatingSubmissionId) {
+                request = MQA.submitUpdate(fd, updatingSubmissionId);
+            } else {
+                request = MQA.submitApp(fd, editingId);
+            }
             if (subSubmit) subSubmit.disabled = true;
             setStatus(submissionStatus, t('acct.sub.sending'), '');
-            MQA.submitApp(fd, editingId).then(function (data) {
+            request.then(function (data) {
                 const sub = data && data.submission ? data.submission : null;
+                const upd = data && data.update ? data.update : null;
                 resetSubmissionForm();
-                let message = wasEditing ? t('acct.sub.updated') : t('acct.sub.submitted');
-                if (sub && sub.status === 'approved') message = t('acct.sub.approved.live');
+                let message;
+                if (updateTarget) {
+                    message = mode === 'update' ? t('acct.sub.update.updated') : t('acct.sub.update.submitted');
+                    if (upd && upd.status === 'approved') message = t('acct.sub.update.approved.live');
+                } else {
+                    message = mode === 'submission' ? t('acct.sub.updated') : t('acct.sub.submitted');
+                    if (sub && sub.status === 'approved') message = t('acct.sub.approved.live');
+                }
                 setStatus(submissionStatus, message, 'success');
                 loadSubmissions();
             }).catch(function (error) {
@@ -406,6 +492,34 @@
         if (mySubmissions) {
             mySubmissions.addEventListener('click', function (event) {
                 if (!event.target || !event.target.closest) return;
+                const updNewBtn = event.target.closest('[data-sub-update]');
+                if (updNewBtn) {
+                    const id = Number(updNewBtn.getAttribute('data-sub-update'));
+                    const sub = submissionsCache.filter(function (item) { return item.id === id; })[0];
+                    if (sub) startUpdate(sub);
+                    return;
+                }
+                const editUpdBtn = event.target.closest('[data-update-edit]');
+                if (editUpdBtn) {
+                    const id = Number(editUpdBtn.getAttribute('data-update-edit'));
+                    const upd = updatesCache.filter(function (item) { return item.id === id; })[0];
+                    if (upd) startEditUpdate(upd);
+                    return;
+                }
+                const delUpdBtn = event.target.closest('[data-update-delete]');
+                if (delUpdBtn) {
+                    if (!window.confirm(t('acct.sub.delete.confirm'))) return;
+                    const id = Number(delUpdBtn.getAttribute('data-update-delete'));
+                    delUpdBtn.disabled = true;
+                    MQA.deleteUpdate(id).then(function () {
+                        if (editingMode === 'update' && editingId === id) resetSubmissionForm();
+                        loadSubmissions();
+                    }).catch(function (error) {
+                        delUpdBtn.disabled = false;
+                        setStatus(submissionStatus, MQA.errorMessage(error), 'error');
+                    });
+                    return;
+                }
                 const editBtn = event.target.closest('[data-sub-edit]');
                 if (editBtn) {
                     const id = Number(editBtn.getAttribute('data-sub-edit'));

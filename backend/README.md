@@ -290,3 +290,24 @@ backend/
 - AI 预审增加展示分：没有图标扣分且不自动通过（转人工），没有截图扣分；提示词同步说明
 - 站点图片瘦身：`IYM-AutoClicker.png` 从 1024px / 824 KB 缩到 512px / 210 KB，首页 favicon 换成 64px 的 `favicon.png`（6 KB，之前每个页面都要加载 824 KB 图标）
 - 页面加 `color-scheme: light dark`、字体 `preload`、滑动图 `loading="lazy" decoding="async"`；Service Worker 缓存版本升到 `mqa-v4`
+
+## 补充（0007）：已上架软件自助更新 + 统一每日上传额度
+
+新增迁移：`migrations/0007_submission_updates.sql`（`submission_updates` 表：待生效的新版本内容、文件 key、状态、AI / 管理员审核信息）。
+
+- 已上架的软件线上版本**保持展示**，用户可对其发起更新（新版本作为一条更新记录走 AI + 人工审核）；通过后一次性替换线上内容并清理旧文件，被拒则不影响线上版本
+- 上传额度统一为**每人每天 3 次**：新提交、修改重提（resubmit）、更新（创建或重新提交更新）共用同一个 `upload` 计数；另有按 IP 30 次/天的保护。超限返回 `429 upload_limit`
+- 更新文件存 `updates/<updateId>/...`，与提交文件一样：待审核 / 被拒只有管理员能读，通过后公开
+- 同一软件同时只能有一条待审核更新（`409 update_pending`）；已通过的更新记录锁定（`403 update_locked`）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `POST` | `/v1/submissions/:id/update` | 登录用户为自己已上架的软件发起更新（multipart，字段同提交；未上传的文件沿用当前版本） |
+| `POST` | `/v1/updates/:id/resubmit` | 修改并重新提交被拒 / 待审核的更新 |
+| `DELETE` | `/v1/updates/:id` | 删除自己的待审核 / 被拒更新 |
+| `GET` | `/v1/admin/updates?status=all\|pending\|approved\|rejected` | 管理员：更新列表（含当前版本 → 新版本、提交者、AI 结论） |
+| `POST` | `/v1/admin/updates/:id/approve` | 通过更新：替换线上内容、清理旧文件 |
+| `POST` | `/v1/admin/updates/:id/reject` | 拒绝更新，`{note}` 显示给提交者 |
+| `DELETE` | `/v1/admin/updates/:id` | 管理员删除更新记录（已通过的只删记录，不删线上文件） |
+
+`GET /v1/submissions/mine` 现在返回 `{ submissions, updates }`；`/v1/admin/overview` 的 `submissions` 新增 `pendingUpdates`。

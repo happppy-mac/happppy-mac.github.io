@@ -15,6 +15,7 @@ import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from "./passwords.t
 import {
 	addSubscriber,
 	allowedAppSlugs,
+	applyUpdateToSubmission,
 	approvedSubmissionSlugs,
 	consumeEmailToken,
 	consumeOauthState,
@@ -33,6 +34,7 @@ import {
 	deleteOtherUserSessions,
 	deleteReviewById,
 	deleteSubmissionRow,
+	deleteUpdateRow,
 	deleteUserAccount,
 	deleteUserReview,
 	deleteUserSession,
@@ -40,9 +42,12 @@ import {
 	downloadsSince,
 	ensureDevSchema,
 	findEmailToken,
+	findPendingUpdateForSubmission,
 	findSubmissionByFileKey,
 	findSubmissionById,
 	findSubmissionBySlug,
+	findUpdateByFileKey,
+	findUpdateById,
 	findUserByEmail,
 	findUserByGithubId,
 	findUserById,
@@ -53,6 +58,7 @@ import {
 	incrementDownloadDaily,
 	insertMessage,
 	insertSubmission,
+	insertSubmissionUpdate,
 	linkGithubUser,
 	listAllReviews,
 	listApprovedSubmissions,
@@ -61,6 +67,8 @@ import {
 	listReviews,
 	listSubmissionsByUser,
 	listSubmissionsForAdmin,
+	listUpdatesByUser,
+	listUpdatesForAdmin,
 	listSubscribers,
 	listUsers,
 	loginFailLimit,
@@ -76,12 +84,15 @@ import {
 	reviewCount,
 	setEmailVerified,
 	setSubmissionReview,
+	setUpdateReview,
 	submissionCounts,
 	subscriberCount,
 	subscriberEmails,
 	toPublicUser,
+	updateCounts,
 	updateSubmissionContent,
 	updateSubmissionFiles,
+	updateSubmissionUpdateContent,
 	updateUserName,
 	updateUserPassword,
 	upsertReview,
@@ -98,7 +109,7 @@ import {
 } from "./mail.ts";
 import { aiAutoApprove, reviewSubmission } from "./ai.ts";
 import { inspectPackage } from "./inspect.ts";
-import type { SubmissionRow, SubmissionStatus } from "./db.ts";
+import type { SubmissionRow, SubmissionStatus, SubmissionUpdateRow } from "./db.ts";
 
 const SECURITY_HEADERS: Record<string, string> = {
 	"x-content-type-options": "nosniff",
@@ -208,9 +219,21 @@ async function route(
 	if (method === "POST" && resubmitMatch) {
 		return await resubmitSubmission(request, Number(resubmitMatch[1]), ctx);
 	}
+	const updateCreateMatch = path.match(/^\/v1\/submissions\/(\d+)\/update$/);
+	if (method === "POST" && updateCreateMatch) {
+		return await createUpdate(request, Number(updateCreateMatch[1]), ctx);
+	}
 	const ownSubmissionMatch = path.match(/^\/v1\/submissions\/(\d+)$/);
 	if (method === "DELETE" && ownSubmissionMatch) {
 		return await deleteOwnSubmission(request, Number(ownSubmissionMatch[1]));
+	}
+	const updateResubmitMatch = path.match(/^\/v1\/updates\/(\d+)\/resubmit$/);
+	if (method === "POST" && updateResubmitMatch) {
+		return await resubmitUpdate(request, Number(updateResubmitMatch[1]), ctx);
+	}
+	const ownUpdateMatch = path.match(/^\/v1\/updates\/(\d+)$/);
+	if (method === "DELETE" && ownUpdateMatch) {
+		return await deleteOwnUpdate(request, Number(ownUpdateMatch[1]));
 	}
 
 	// Reviews
@@ -310,7 +333,10 @@ async function route(
 			messages: await messageCounts(),
 			users: { total: await userCount() },
 			reviews: { total: await reviewCount() },
-			submissions: await submissionCounts(),
+			submissions: {
+				...(await submissionCounts()),
+				pendingUpdates: (await updateCounts()).pending,
+			},
 			subscribers: { total: await subscriberCount() },
 			views: await viewOverview(),
 			apps: await knownDownloadStats(),
@@ -354,6 +380,25 @@ async function route(
 	if (method === "DELETE" && adminSubmissionMatch) {
 		await requireAdmin(request);
 		return await adminDeleteSubmission(Number(adminSubmissionMatch[1]));
+	}
+	if (method === "GET" && path === "/v1/admin/updates") {
+		await requireAdmin(request);
+		return await adminListUpdates(request);
+	}
+	const approveUpdateMatch = path.match(/^\/v1\/admin\/updates\/(\d+)\/approve$/);
+	if (method === "POST" && approveUpdateMatch) {
+		await requireAdmin(request);
+		return await adminApproveUpdate(Number(approveUpdateMatch[1]));
+	}
+	const rejectUpdateMatch = path.match(/^\/v1\/admin\/updates\/(\d+)\/reject$/);
+	if (method === "POST" && rejectUpdateMatch) {
+		await requireAdmin(request);
+		return await adminRejectUpdate(request, Number(rejectUpdateMatch[1]));
+	}
+	const adminUpdateMatch = path.match(/^\/v1\/admin\/updates\/(\d+)$/);
+	if (method === "DELETE" && adminUpdateMatch) {
+		await requireAdmin(request);
+		return await adminDeleteUpdate(Number(adminUpdateMatch[1]));
 	}
 	if (method === "GET" && path === "/v1/admin/backup") {
 		await requireAdmin(request);
@@ -1520,7 +1565,8 @@ async function communityApps(request: Request): Promise<Response> {
 	);
 }
 
-const FILE_KEY_PATTERN = /^submissions\/\d+\/[a-z0-9]+-(icon|shot-\d+|package\.(zip|dmg|pkg))$/;
+const FILE_KEY_PATTERN =
+	/^(submissions|updates)\/\d+\/[a-z0-9]+-(icon|shot-\d+|package\.(zip|dmg|pkg))$/;
 
 async function serveFile(request: Request, rawKey: string): Promise<Response> {
 	const key = rawKey.trim();
@@ -1533,14 +1579,21 @@ async function serveFile(request: Request, rawKey: string): Promise<Response> {
 		throw new ApiError(429, "rate_limited", "Too many requests. Please try again later.");
 	}
 
-	// Only files of approved apps are public. Pending / rejected uploads are
-	// visible to the admin only (authenticated with the admin token).
-	const owner = await findSubmissionByFileKey(key);
-	if (!owner) {
-		throw new ApiError(404, "file_not_found", "File not found");
-	}
+	// Only files of approved apps are public. Pending / rejected uploads (and
+	// pending / rejected updates) are visible to the admin only (admin token).
+	let isPublic = false;
 	let adminView = false;
-	if (owner.status !== "approved" && request.headers.get("x-admin-token")) {
+	const owner = await findSubmissionByFileKey(key);
+	if (owner) {
+		isPublic = owner.status === "approved";
+	} else {
+		const updateOwner = await findUpdateByFileKey(key);
+		if (!updateOwner) {
+			throw new ApiError(404, "file_not_found", "File not found");
+		}
+		isPublic = updateOwner.status === "approved" && updateOwner.parent_status === "approved";
+	}
+	if (!isPublic && request.headers.get("x-admin-token")) {
 		try {
 			await requireAdmin(request);
 			adminView = true;
@@ -1548,7 +1601,7 @@ async function serveFile(request: Request, rawKey: string): Promise<Response> {
 			adminView = false;
 		}
 	}
-	if (owner.status !== "approved" && !adminView) {
+	if (!isPublic && !adminView) {
 		throw new ApiError(404, "file_not_found", "File not found");
 	}
 
@@ -1611,10 +1664,19 @@ type StoredFiles = {
  * Validate and store any uploaded icon / screenshots / package for a submission.
  * When `existing` is given (resubmission), omitted parts keep their previous files.
  */
+type ExistingFiles = {
+	icon_key: string | null;
+	screenshot_keys: string;
+	file_key: string | null;
+	file_name: string | null;
+	size: string;
+};
+
 async function storeSubmissionFiles(
 	form: FormData,
-	id: number,
-	existing: SubmissionRow | null,
+	folder: string,
+	existing: ExistingFiles | null,
+	deleteStale = true,
 ): Promise<StoredFiles> {
 	let iconKey = existing?.icon_key ?? null;
 	let fileKey = existing?.file_key ?? null;
@@ -1634,7 +1696,7 @@ async function storeSubmissionFiles(
 		const mime = sniffImage(iconFile.bytes);
 		if (!mime) throw new ApiError(400, "icon_invalid", "Icon must be a PNG, JPEG or WebP image");
 		if (iconKey) staleKeys.push(iconKey);
-		iconKey = `submissions/${id}/${stamp}-icon`;
+		iconKey = `${folder}/${stamp}-icon`;
 		await putUpload(iconKey, iconFile.bytes, { contentType: mime });
 	}
 
@@ -1667,7 +1729,7 @@ async function storeSubmissionFiles(
 		staleKeys.push(...screenshotKeys);
 		screenshotKeys = [];
 		for (let index = 0; index < prepared.length; index += 1) {
-			const key = `submissions/${id}/${stamp}-shot-${index}`;
+			const key = `${folder}/${stamp}-shot-${index}`;
 			await putUpload(key, prepared[index].bytes, { contentType: prepared[index].mime });
 			screenshotKeys.push(key);
 		}
@@ -1684,7 +1746,7 @@ async function storeSubmissionFiles(
 			throw new ApiError(400, "package_invalid", "Package must be a .zip, .dmg or .pkg file");
 		}
 		const safeName = (pkg.name || `app.${ext}`).replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 80);
-		const key = `submissions/${id}/${stamp}-package.${ext}`;
+		const key = `${folder}/${stamp}-package.${ext}`;
 		await putUpload(key, pkg.bytes, {
 			contentType: "application/octet-stream",
 			fileName: safeName,
@@ -1696,7 +1758,7 @@ async function storeSubmissionFiles(
 		packageInfo = JSON.stringify(await inspectPackage(pkg.bytes, ext));
 	}
 
-	if (staleKeys.length > 0) {
+	if (deleteStale && staleKeys.length > 0) {
 		await Promise.all(staleKeys.map((key) => env.UPLOADS.delete(key).catch(() => undefined)));
 	}
 	return { iconKey, screenshotKeys, fileKey, fileName, size, packageInfo };
@@ -1758,6 +1820,43 @@ function notifySubmission(ctx: ExecutionContext, row: SubmissionRow, submitterEm
 	);
 }
 
+const UPLOADS_PER_DAY = 3;
+const IP_UPLOADS_PER_DAY = 30;
+
+/**
+ * One shared daily quota for every upload: new apps, edits (resubmit) and updates
+ * of published apps all count toward the same 3-per-day limit per user.
+ */
+async function consumeUploadQuota(request: Request, userId: number): Promise<void> {
+	const userQuota = await consumeRateLimit(
+		"upload",
+		String(userId),
+		UPLOADS_PER_DAY,
+		24 * 60 * 60 * 1000,
+	);
+	if (!userQuota.allowed) {
+		throw new ApiError(
+			429,
+			"upload_limit",
+			`Daily upload limit reached (${UPLOADS_PER_DAY} per day, new apps and updates count together). Please try again tomorrow.`,
+		);
+	}
+	const ipHash = await sha256Hex(`mqa-upload:${clientIp(request)}`);
+	const ipQuota = await consumeRateLimit(
+		"upload-ip",
+		ipHash,
+		IP_UPLOADS_PER_DAY,
+		24 * 60 * 60 * 1000,
+	);
+	if (!ipQuota.allowed) {
+		throw new ApiError(
+			429,
+			"rate_limited",
+			"Too many uploads from this network. Please try again tomorrow.",
+		);
+	}
+}
+
 async function createSubmission(request: Request, ctx: ExecutionContext): Promise<Response> {
 	const auth = await requireUser(request);
 	const form = await readUploadForm(request);
@@ -1771,23 +1870,7 @@ async function createSubmission(request: Request, ctx: ExecutionContext): Promis
 		);
 	}
 
-	const quota = await consumeRateLimit("submit", String(auth.user.id), 10, 24 * 60 * 60 * 1000);
-	if (!quota.allowed) {
-		throw new ApiError(
-			429,
-			"rate_limited",
-			"Too many submissions today. Please try again tomorrow.",
-		);
-	}
-	const submitIpHash = await sha256Hex(`mqa-submit:${clientIp(request)}`);
-	const ipQuota = await consumeRateLimit("submit-ip", submitIpHash, 30, 24 * 60 * 60 * 1000);
-	if (!ipQuota.allowed) {
-		throw new ApiError(
-			429,
-			"rate_limited",
-			"Too many submissions from this network. Please try again tomorrow.",
-		);
-	}
+	await consumeUploadQuota(request, auth.user.id);
 	if ((await countPendingSubmissionsByUser(auth.user.id)) >= 3) {
 		throw new ApiError(
 			429,
@@ -1811,7 +1894,7 @@ async function createSubmission(request: Request, ctx: ExecutionContext): Promis
 
 	let row: SubmissionRow;
 	try {
-		const stored = await storeSubmissionFiles(form, created.id, null);
+		const stored = await storeSubmissionFiles(form, `submissions/${created.id}`, null);
 		await updateSubmissionFiles(created.id, {
 			iconKey: stored.iconKey,
 			screenshotKeys: JSON.stringify(stored.screenshotKeys),
@@ -1847,7 +1930,11 @@ async function mySubmissions(request: Request): Promise<Response> {
 	const auth = await requireUser(request);
 	const origin = new URL(request.url).origin;
 	const rows = await listSubmissionsByUser(auth.user.id);
-	return json({ submissions: rows.map((row) => serializeSubmission(row, origin)) });
+	const updates = await listUpdatesByUser(auth.user.id);
+	return json({
+		submissions: rows.map((row) => serializeSubmission(row, origin)),
+		updates: updates.map((row) => serializeUpdate(row, origin)),
+	});
 }
 
 async function resubmitSubmission(
@@ -1867,32 +1954,10 @@ async function resubmitSubmission(
 			"Approved apps can only be changed by the site owner. Contact us to update or remove it.",
 		);
 	}
-	const resubmitQuota = await consumeRateLimit(
-		"resubmit",
-		String(auth.user.id),
-		20,
-		24 * 60 * 60 * 1000,
-	);
-	if (!resubmitQuota.allowed) {
-		throw new ApiError(429, "rate_limited", "Too many updates today. Please try again tomorrow.");
-	}
-	const resubmitIpHash = await sha256Hex(`mqa-resubmit:${clientIp(request)}`);
-	const resubmitIpQuota = await consumeRateLimit(
-		"resubmit-ip",
-		resubmitIpHash,
-		40,
-		24 * 60 * 60 * 1000,
-	);
-	if (!resubmitIpQuota.allowed) {
-		throw new ApiError(
-			429,
-			"rate_limited",
-			"Too many updates from this network. Please try again tomorrow.",
-		);
-	}
+	await consumeUploadQuota(request, auth.user.id);
 	const form = await readUploadForm(request);
 	const fields = parseSubmissionFields(form);
-	const stored = await storeSubmissionFiles(form, existing.id, existing);
+	const stored = await storeSubmissionFiles(form, `submissions/${existing.id}`, existing);
 	if (!stored.fileKey && !fields.downloadUrl) {
 		throw new ApiError(
 			400,
@@ -2038,4 +2103,387 @@ async function adminDeleteSubmission(id: number): Promise<Response> {
 /** Structured audit trail for moderation actions (visible in Worker observability logs). */
 function audit(event: string, data: Record<string, unknown>): void {
 	console.log(JSON.stringify({ message: "audit", event, ...data }));
+}
+
+// ---------- Staged updates for published apps ----------
+
+function serializeUpdate(row: SubmissionUpdateRow, origin: string, opts: { admin?: boolean } = {}) {
+	const isPublic = row.status === "approved" || !!opts.admin;
+	const iconUrl = isPublic ? uploadedFileUrl(origin, row.icon_key) : null;
+	const shotUrls = isPublic
+		? parseScreenshotKeys(row.screenshot_keys).map((key) => uploadedFileUrl(origin, key))
+		: [];
+	const fileUrl = isPublic ? uploadedFileUrl(origin, row.file_key) : null;
+	return {
+		id: row.id,
+		submissionId: row.submission_id,
+		name: row.name,
+		tagline: row.tagline,
+		category: row.category,
+		version: row.version,
+		size: row.size,
+		minMacos: row.min_macos,
+		description: row.description,
+		status: row.status,
+		adminNote: row.admin_note,
+		aiDecision: row.ai_decision,
+		aiScore: row.ai_score,
+		aiReason: row.ai_reason,
+		createdAt: row.created_at,
+		updatedAt: row.updated_at,
+		reviewedAt: row.reviewed_at,
+		icon: iconUrl,
+		screenshots: shotUrls,
+		file: fileUrl ?? row.download_url ?? null,
+		hasFile: !!row.file_key,
+		downloadUrl: row.download_url,
+		fileName: row.file_name,
+		packageInfo: parsePackageInfoJson(row.package_info),
+	};
+}
+
+function updateOwnedKeys(row: SubmissionUpdateRow): string[] {
+	const keys: string[] = [];
+	if (row.icon_key) keys.push(row.icon_key);
+	if (row.file_key) keys.push(row.file_key);
+	for (const key of parseScreenshotKeys(row.screenshot_keys)) keys.push(key);
+	const prefix = `updates/${row.id}/`;
+	return keys.filter((key) => key.startsWith(prefix));
+}
+
+async function deleteUpdateOwnFiles(row: SubmissionUpdateRow): Promise<void> {
+	const keys = updateOwnedKeys(row);
+	await Promise.all(keys.map((key) => env.UPLOADS.delete(key).catch(() => undefined)));
+}
+
+async function runAiModerationForUpdate(row: SubmissionUpdateRow): Promise<SubmissionUpdateRow> {
+	const verdict = await reviewSubmission({
+		name: row.name,
+		tagline: row.tagline,
+		category: row.category,
+		version: row.version,
+		description: row.description,
+		size: row.size,
+		minMacos: row.min_macos,
+		download: row.file_name ? `uploaded package ${row.file_name}` : (row.download_url ?? ""),
+		packageInfo: row.package_info,
+		hasIcon: !!row.icon_key,
+		hasScreenshots: parseScreenshotKeys(row.screenshot_keys).length > 0,
+	});
+	if (!verdict) return row;
+
+	let status: SubmissionStatus = "pending";
+	let reviewedAt: string | null = null;
+	if (verdict.decision === "approve" && aiAutoApprove() && verdict.score >= 75) {
+		status = "approved";
+		reviewedAt = new Date().toISOString();
+	} else if (verdict.decision === "reject") {
+		status = "rejected";
+		reviewedAt = new Date().toISOString();
+	}
+	await setUpdateReview({
+		id: row.id,
+		status,
+		adminNote: status === "pending" ? null : "",
+		aiDecision: verdict.decision,
+		aiScore: verdict.score,
+		aiReason: verdict.reason,
+		reviewedAt,
+	});
+	return (await findUpdateById(row.id)) ?? row;
+}
+
+function notifyUpdateOwner(
+	ctx: ExecutionContext,
+	submission: SubmissionRow,
+	update: SubmissionUpdateRow,
+	submitterEmail: string,
+): void {
+	const verdict = update.ai_decision
+		? `AI verdict: ${update.ai_decision} (${update.ai_score ?? "-"}%) — ${update.ai_reason ?? ""}`
+		: "AI verdict: not available";
+	ctx.waitUntil(
+		notifyOwner(
+			`App update: ${submission.name} → v${update.version} [${update.status}]`,
+			[
+				`${update.name} ${submission.version} → ${update.version} by ${submitterEmail}`,
+				`Live app slug: ${submission.slug}`,
+				`Status: ${update.status}`,
+				verdict,
+				`Review: ${siteUrl()}/admin.html`,
+			].join("\n"),
+		).catch(() => undefined),
+	);
+}
+
+async function createUpdate(
+	request: Request,
+	submissionId: number,
+	ctx: ExecutionContext,
+): Promise<Response> {
+	const auth = await requireUser(request);
+	const submission = await findSubmissionById(submissionId);
+	if (!submission || submission.user_id !== auth.user.id) {
+		throw new ApiError(404, "submission_not_found", "Submission not found");
+	}
+	if (submission.status !== "approved") {
+		throw new ApiError(
+			409,
+			"not_published",
+			"Only published apps can be updated. Edit and resubmit the original submission instead.",
+		);
+	}
+	if (await findPendingUpdateForSubmission(submissionId)) {
+		throw new ApiError(
+			409,
+			"update_pending",
+			"This app already has an update waiting for review. Please wait for the result.",
+		);
+	}
+
+	const form = await readUploadForm(request);
+	const fields = parseSubmissionFields(form);
+	await consumeUploadQuota(request, auth.user.id);
+
+	const snapshot: ExistingFiles = {
+		icon_key: submission.icon_key,
+		screenshot_keys: submission.screenshot_keys,
+		file_key: submission.file_key,
+		file_name: submission.file_name,
+		size: submission.size,
+	};
+	const created = await insertSubmissionUpdate({
+		submissionId,
+		userId: auth.user.id,
+		...fields,
+		size: snapshot.size,
+		iconKey: snapshot.icon_key,
+		screenshotKeys: snapshot.screenshot_keys,
+		fileKey: snapshot.file_key,
+		fileName: snapshot.file_name,
+		downloadUrl: fields.downloadUrl,
+		packageInfo: submission.package_info,
+	});
+
+	let updateRow: SubmissionUpdateRow;
+	try {
+		const stored = await storeSubmissionFiles(form, `updates/${created.id}`, snapshot, false);
+		if (!stored.fileKey && !fields.downloadUrl) {
+			throw new ApiError(
+				400,
+				"download_required",
+				"Please upload a package or paste a download link",
+			);
+		}
+		const packageInfo = stored.packageInfo ?? submission.package_info;
+		await updateSubmissionUpdateContent(created.id, {
+			...fields,
+			size: stored.size,
+			iconKey: stored.iconKey,
+			screenshotKeys: JSON.stringify(stored.screenshotKeys),
+			fileKey: stored.fileKey,
+			fileName: stored.fileName,
+			packageInfo,
+		});
+		updateRow = (await findUpdateById(created.id)) ?? created;
+	} catch (error) {
+		await deleteUpdateOwnFiles(created);
+		await deleteUpdateRow(created.id).catch(() => undefined);
+		throw error;
+	}
+
+	updateRow = await runAiModerationForUpdate(updateRow);
+	audit("update.created", {
+		id: updateRow.id,
+		submissionId,
+		userId: auth.user.id,
+		status: updateRow.status,
+		aiDecision: updateRow.ai_decision,
+		aiScore: updateRow.ai_score,
+	});
+	notifyUpdateOwner(ctx, submission, updateRow, auth.user.email);
+	return json({ update: serializeUpdate(updateRow, new URL(request.url).origin) }, { status: 201 });
+}
+
+async function resubmitUpdate(
+	request: Request,
+	id: number,
+	ctx: ExecutionContext,
+): Promise<Response> {
+	const auth = await requireUser(request);
+	const existing = await findUpdateById(id);
+	if (!existing || existing.user_id !== auth.user.id) {
+		throw new ApiError(404, "update_not_found", "Update not found");
+	}
+	if (existing.status === "approved") {
+		throw new ApiError(403, "update_locked", "Approved updates cannot be changed.");
+	}
+	const form = await readUploadForm(request);
+	const fields = parseSubmissionFields(form);
+	await consumeUploadQuota(request, auth.user.id);
+
+	const stored = await storeSubmissionFiles(form, `updates/${existing.id}`, existing, true);
+	if (!stored.fileKey && !fields.downloadUrl) {
+		throw new ApiError(
+			400,
+			"download_required",
+			"Please upload a package or paste a download link",
+		);
+	}
+	const packageInfo = stored.packageInfo ?? existing.package_info;
+	await updateSubmissionUpdateContent(existing.id, {
+		...fields,
+		size: stored.size,
+		iconKey: stored.iconKey,
+		screenshotKeys: JSON.stringify(stored.screenshotKeys),
+		fileKey: stored.fileKey,
+		fileName: stored.fileName,
+		packageInfo,
+	});
+	let updated = (await findUpdateById(existing.id)) ?? existing;
+	updated = await runAiModerationForUpdate(updated);
+	audit("update.resubmitted", {
+		id: updated.id,
+		userId: auth.user.id,
+		status: updated.status,
+		aiDecision: updated.ai_decision,
+		aiScore: updated.ai_score,
+	});
+	const submission = await findSubmissionById(updated.submission_id);
+	if (submission) notifyUpdateOwner(ctx, submission, updated, auth.user.email);
+	return json({ update: serializeUpdate(updated, new URL(request.url).origin) });
+}
+
+async function deleteOwnUpdate(request: Request, id: number): Promise<Response> {
+	const auth = await requireUser(request);
+	const row = await findUpdateById(id);
+	if (!row || row.user_id !== auth.user.id) {
+		throw new ApiError(404, "update_not_found", "Update not found");
+	}
+	if (row.status === "approved") {
+		throw new ApiError(403, "update_locked", "Approved updates cannot be deleted.");
+	}
+	await deleteUpdateOwnFiles(row);
+	await deleteUpdateRow(row.id);
+	audit("update.deleted", { id: row.id, userId: auth.user.id });
+	return json({ ok: true });
+}
+
+async function adminListUpdates(request: Request): Promise<Response> {
+	const url = new URL(request.url);
+	const origin = url.origin;
+	const rawStatus = (url.searchParams.get("status") ?? "all").trim().toLowerCase();
+	const status: "all" | SubmissionStatus =
+		rawStatus === "pending" || rawStatus === "approved" || rawStatus === "rejected"
+			? rawStatus
+			: "all";
+	const limit = asInt(url.searchParams.get("limit"), 1, 100, 50);
+	const offset = asInt(url.searchParams.get("offset"), 0, 100000, 0);
+	const rows = await listUpdatesForAdmin(status, limit, offset);
+	return json({
+		updates: rows.map((row) => ({
+			...serializeUpdate(row, origin, { admin: true }),
+			userEmail: row.user_email,
+			userName: row.user_name,
+			slug: row.slug,
+			currentName: row.current_name,
+			currentVersion: row.current_version,
+		})),
+		counts: await updateCounts(),
+		status,
+		limit,
+		offset,
+	});
+}
+
+async function adminApproveUpdate(id: number): Promise<Response> {
+	const row = await findUpdateById(id);
+	if (!row) throw new ApiError(404, "update_not_found", "Update not found");
+	const now = new Date().toISOString();
+	if (row.status !== "approved") {
+		const submission = await findSubmissionById(row.submission_id);
+		if (!submission) throw new ApiError(404, "submission_not_found", "Submission not found");
+		const oldKeys = new Set<string>();
+		if (submission.icon_key) oldKeys.add(submission.icon_key);
+		if (submission.file_key) oldKeys.add(submission.file_key);
+		for (const key of parseScreenshotKeys(submission.screenshot_keys)) oldKeys.add(key);
+		// Older approved updates may still hold files that the new version no longer uses.
+		const history = await listUpdatesForAdmin("approved", 100, 0);
+		for (const item of history) {
+			if (item.submission_id === submission.id) {
+				for (const key of parseScreenshotKeys(item.screenshot_keys)) oldKeys.add(key);
+				if (item.icon_key) oldKeys.add(item.icon_key);
+				if (item.file_key) oldKeys.add(item.file_key);
+			}
+		}
+		await applyUpdateToSubmission(row, now);
+		await setUpdateReview({
+			id,
+			status: "approved",
+			adminNote: "",
+			aiDecision: row.ai_decision,
+			aiScore: row.ai_score,
+			aiReason: row.ai_reason,
+			reviewedAt: now,
+		});
+		const newKeys = new Set<string>();
+		if (row.icon_key) newKeys.add(row.icon_key);
+		if (row.file_key) newKeys.add(row.file_key);
+		for (const key of parseScreenshotKeys(row.screenshot_keys)) newKeys.add(key);
+		const stale = [...oldKeys].filter((key) => !newKeys.has(key));
+		await Promise.all(stale.map((key) => env.UPLOADS.delete(key).catch(() => undefined)));
+	}
+	const updated = (await findUpdateById(id)) ?? row;
+	audit("update.approved", { id: updated.id, submissionId: updated.submission_id });
+	return json({
+		ok: true,
+		update: serializeUpdate(
+			updated,
+			new URL(`${env.SITE_URL ?? "https://happppy-mac.github.io"}`).origin,
+			{ admin: true },
+		),
+	});
+}
+
+async function adminRejectUpdate(request: Request, id: number): Promise<Response> {
+	const row = await findUpdateById(id);
+	if (!row) throw new ApiError(404, "update_not_found", "Update not found");
+	let note = "";
+	stored: {
+		const text = await request.text().catch(() => "");
+		if (!text.trim()) break stored;
+		try {
+			const parsed: unknown = JSON.parse(text);
+			if (isRecord(parsed)) note = asString(parsed.note, 500);
+		} catch {
+			// Ignore malformed body; reject without a note.
+		}
+	}
+	await setUpdateReview({
+		id,
+		status: "rejected",
+		adminNote: note,
+		aiDecision: row.ai_decision,
+		aiScore: row.ai_score,
+		aiReason: row.ai_reason,
+		reviewedAt: new Date().toISOString(),
+	});
+	const updated = (await findUpdateById(id)) ?? row;
+	audit("update.rejected", { id: updated.id, hasNote: note.length > 0 });
+	return json({
+		ok: true,
+		update: serializeUpdate(updated, new URL(request.url).origin, { admin: true }),
+	});
+}
+
+async function adminDeleteUpdate(id: number): Promise<Response> {
+	const row = await findUpdateById(id);
+	if (!row) throw new ApiError(404, "update_not_found", "Update not found");
+	// Approved updates may still own the live file keys of the submission: only drop the record.
+	if (row.status !== "approved") {
+		await deleteUpdateOwnFiles(row);
+	}
+	await deleteUpdateRow(row.id);
+	audit("update.deletedByAdmin", { id: row.id, status: row.status });
+	return json({ ok: true });
 }

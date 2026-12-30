@@ -812,6 +812,7 @@ export async function exportDatabase(): Promise<Record<string, unknown[]>> {
 		download_daily: "SELECT * FROM download_daily ORDER BY slug, day",
 		reviews: "SELECT * FROM reviews ORDER BY id",
 		submissions: "SELECT * FROM submissions ORDER BY id",
+		submission_updates: "SELECT * FROM submission_updates ORDER BY id",
 		subscribers: "SELECT * FROM subscribers ORDER BY id",
 		page_views: "SELECT * FROM page_views ORDER BY day, path",
 		visit_sources: "SELECT * FROM visit_sources ORDER BY day, source",
@@ -1088,4 +1089,314 @@ export async function listSubmissionsForAdmin(
 			: env.DB.prepare(`${base} WHERE s.status = ?${order}`).bind(status, limit, offset);
 	const result = await statement.all<SubmissionWithUser>();
 	return result.results ?? [];
+}
+
+// ---------- Staged updates for already-published apps ----------
+
+export type UpdateStatus = "pending" | "approved" | "rejected";
+
+export type SubmissionUpdateRow = {
+	id: number;
+	submission_id: number;
+	user_id: number;
+	name: string;
+	tagline: string;
+	category: string;
+	version: string;
+	size: string;
+	min_macos: string;
+	description: string;
+	icon_key: string | null;
+	screenshot_keys: string;
+	file_key: string | null;
+	file_name: string | null;
+	download_url: string | null;
+	package_info: string;
+	status: UpdateStatus;
+	admin_note: string;
+	ai_decision: string | null;
+	ai_score: number | null;
+	ai_reason: string | null;
+	created_at: string;
+	updated_at: string;
+	reviewed_at: string | null;
+};
+
+export type SubmissionUpdateWithContext = SubmissionUpdateRow & {
+	user_email: string;
+	user_name: string;
+	slug: string;
+	current_name: string;
+	current_version: string;
+};
+
+const UPDATE_COLUMNS =
+	"id, submission_id, user_id, name, tagline, category, version, size, min_macos, description, icon_key, screenshot_keys, file_key, file_name, download_url, package_info, status, admin_note, ai_decision, ai_score, ai_reason, created_at, updated_at, reviewed_at";
+
+export type SubmissionUpdateInput = {
+	submissionId: number;
+	userId: number;
+	name: string;
+	tagline: string;
+	category: string;
+	version: string;
+	size: string;
+	minMacos: string;
+	description: string;
+	iconKey: string | null;
+	screenshotKeys: string;
+	fileKey: string | null;
+	fileName: string | null;
+	downloadUrl: string | null;
+	packageInfo: string;
+};
+
+export async function findUpdateById(id: number): Promise<SubmissionUpdateRow | null> {
+	return await env.DB.prepare(
+		`SELECT ${UPDATE_COLUMNS} FROM submission_updates WHERE id = ? LIMIT 1`,
+	)
+		.bind(id)
+		.first<SubmissionUpdateRow>();
+}
+
+export async function findPendingUpdateForSubmission(
+	submissionId: number,
+): Promise<SubmissionUpdateRow | null> {
+	return await env.DB.prepare(
+		`SELECT ${UPDATE_COLUMNS} FROM submission_updates WHERE submission_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 1`,
+	)
+		.bind(submissionId)
+		.first<SubmissionUpdateRow>();
+}
+
+export async function listUpdatesByUser(userId: number): Promise<SubmissionUpdateRow[]> {
+	const result = await env.DB.prepare(
+		`SELECT u.id, u.submission_id, u.user_id, u.name, u.tagline, u.category, u.version, u.size,
+		        u.min_macos, u.description, u.icon_key, u.screenshot_keys, u.file_key, u.file_name,
+		        u.download_url, u.package_info, u.status, u.admin_note, u.ai_decision, u.ai_score,
+		        u.ai_reason, u.created_at, u.updated_at, u.reviewed_at
+		   FROM submission_updates u
+		   JOIN submissions s ON s.id = u.submission_id
+		  WHERE s.user_id = ?
+		  ORDER BY u.id DESC`,
+	)
+		.bind(userId)
+		.all<SubmissionUpdateRow>();
+	return result.results ?? [];
+}
+
+export async function insertSubmissionUpdate(
+	input: SubmissionUpdateInput,
+): Promise<SubmissionUpdateRow> {
+	const now = new Date().toISOString();
+	const result = await env.DB.prepare(
+		`INSERT INTO submission_updates
+		   (submission_id, user_id, name, tagline, category, version, size, min_macos, description,
+		    icon_key, screenshot_keys, file_key, file_name, download_url, package_info, status,
+		    admin_note, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', '', ?, ?)`,
+	)
+		.bind(
+			input.submissionId,
+			input.userId,
+			input.name,
+			input.tagline,
+			input.category,
+			input.version,
+			input.size,
+			input.minMacos,
+			input.description,
+			input.iconKey,
+			input.screenshotKeys,
+			input.fileKey,
+			input.fileName,
+			input.downloadUrl,
+			input.packageInfo,
+			now,
+			now,
+		)
+		.run();
+	const row = await findUpdateById(Number(result.meta.last_row_id));
+	if (!row) throw new Error("submission update insert failed");
+	return row;
+}
+
+export async function updateSubmissionUpdateContent(
+	id: number,
+	input: Omit<SubmissionUpdateInput, "submissionId" | "userId" | "packageInfo"> & {
+		packageInfo: string;
+	},
+): Promise<void> {
+	await env.DB.prepare(
+		`UPDATE submission_updates
+		    SET name = ?, tagline = ?, category = ?, version = ?, size = ?, min_macos = ?, description = ?,
+		        icon_key = ?, screenshot_keys = ?, file_key = ?, file_name = ?, download_url = ?,
+		        package_info = ?, status = 'pending', admin_note = '', ai_decision = NULL,
+		        ai_score = NULL, ai_reason = NULL, updated_at = ?, reviewed_at = NULL
+		  WHERE id = ?`,
+	)
+		.bind(
+			input.name,
+			input.tagline,
+			input.category,
+			input.version,
+			input.size,
+			input.minMacos,
+			input.description,
+			input.iconKey,
+			input.screenshotKeys,
+			input.fileKey,
+			input.fileName,
+			input.downloadUrl,
+			input.packageInfo,
+			new Date().toISOString(),
+			id,
+		)
+		.run();
+}
+
+export async function updateSubmissionUpdateFiles(
+	id: number,
+	files: {
+		iconKey: string | null;
+		screenshotKeys: string;
+		fileKey: string | null;
+		fileName: string | null;
+		size: string;
+		packageInfo: string;
+	},
+): Promise<void> {
+	await env.DB.prepare(
+		`UPDATE submission_updates
+		    SET icon_key = ?, screenshot_keys = ?, file_key = ?, file_name = ?, size = ?, package_info = ?, updated_at = ?
+		  WHERE id = ?`,
+	)
+		.bind(
+			files.iconKey,
+			files.screenshotKeys,
+			files.fileKey,
+			files.fileName,
+			files.size,
+			files.packageInfo,
+			new Date().toISOString(),
+			id,
+		)
+		.run();
+}
+
+export async function setUpdateReview(input: {
+	id: number;
+	status: UpdateStatus;
+	adminNote?: string | null;
+	aiDecision?: string | null;
+	aiScore?: number | null;
+	aiReason?: string | null;
+	reviewedAt?: string | null;
+}): Promise<void> {
+	await env.DB.prepare(
+		`UPDATE submission_updates
+		    SET status = ?, admin_note = COALESCE(?, admin_note), ai_decision = ?,
+		        ai_score = ?, ai_reason = ?, reviewed_at = ?, updated_at = ?
+		  WHERE id = ?`,
+	)
+		.bind(
+			input.status,
+			input.adminNote ?? null,
+			input.aiDecision ?? null,
+			input.aiScore ?? null,
+			input.aiReason ?? null,
+			input.reviewedAt ?? null,
+			new Date().toISOString(),
+			input.id,
+		)
+		.run();
+}
+
+export async function deleteUpdateRow(id: number): Promise<boolean> {
+	const result = await env.DB.prepare("DELETE FROM submission_updates WHERE id = ?").bind(id).run();
+	return (result.meta.changes ?? 0) > 0;
+}
+
+export async function updateCounts(): Promise<{ pending: number; total: number }> {
+	const row = await env.DB.prepare(
+		`SELECT COUNT(*) AS total,
+		        COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pending
+		   FROM submission_updates`,
+	).first<{ total: number; pending: number }>();
+	return { total: row?.total ?? 0, pending: row?.pending ?? 0 };
+}
+
+export async function listUpdatesForAdmin(
+	status: "all" | UpdateStatus,
+	limit: number,
+	offset: number,
+): Promise<SubmissionUpdateWithContext[]> {
+	const base = `SELECT u.id, u.submission_id, u.user_id, u.name, u.tagline, u.category, u.version, u.size,
+	                     u.min_macos, u.description, u.icon_key, u.screenshot_keys, u.file_key, u.file_name,
+	                     u.download_url, u.package_info, u.status, u.admin_note, u.ai_decision, u.ai_score,
+	                     u.ai_reason, u.created_at, u.updated_at, u.reviewed_at,
+	                     s.slug AS slug, s.name AS current_name, s.version AS current_version,
+	                     us.email AS user_email, us.name AS user_name
+	                FROM submission_updates u
+	                JOIN submissions s ON s.id = u.submission_id
+	                JOIN users us ON us.id = u.user_id`;
+	const order = " ORDER BY u.created_at DESC, u.id DESC LIMIT ? OFFSET ?";
+	const statement =
+		status === "all"
+			? env.DB.prepare(base + order).bind(limit, offset)
+			: env.DB.prepare(`${base} WHERE u.status = ?${order}`).bind(status, limit, offset);
+	const result = await statement.all<SubmissionUpdateWithContext>();
+	return result.results ?? [];
+}
+
+export async function findUpdateByFileKey(
+	key: string,
+): Promise<{ id: number; status: UpdateStatus; parent_status: SubmissionStatus } | null> {
+	const row = await env.DB.prepare(
+		`SELECT u.id, u.status AS status, s.status AS parent_status
+		   FROM submission_updates u
+		   JOIN submissions s ON s.id = u.submission_id
+		  WHERE u.icon_key = ? OR u.file_key = ? OR u.screenshot_keys LIKE ?
+		  LIMIT 1`,
+	)
+		.bind(key, key, `%${key}%`)
+		.first<{ id: number; status: UpdateStatus; parent_status: SubmissionStatus }>();
+	return row ?? null;
+}
+
+/** Copy an approved update onto its submission (the published app switches to the new content). */
+export async function applyUpdateToSubmission(
+	update: SubmissionUpdateRow,
+	reviewedAt: string,
+): Promise<void> {
+	await env.DB.prepare(
+		`UPDATE submissions
+		    SET name = ?, tagline = ?, category = ?, version = ?, size = ?, min_macos = ?, description = ?,
+		        icon_key = ?, screenshot_keys = ?, file_key = ?, file_name = ?, download_url = ?,
+		        package_info = ?, status = 'approved', admin_note = '', ai_decision = ?, ai_score = ?,
+		        ai_reason = ?, updated_at = ?, reviewed_at = ?
+		  WHERE id = ?`,
+	)
+		.bind(
+			update.name,
+			update.tagline,
+			update.category,
+			update.version,
+			update.size,
+			update.min_macos,
+			update.description,
+			update.icon_key,
+			update.screenshot_keys,
+			update.file_key,
+			update.file_name,
+			update.download_url,
+			update.package_info,
+			update.ai_decision,
+			update.ai_score,
+			update.ai_reason,
+			reviewedAt,
+			reviewedAt,
+			update.submission_id,
+		)
+		.run();
 }

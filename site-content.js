@@ -431,6 +431,19 @@
         return apiRequest('/v1/submissions/' + encodeURIComponent(id), { method: 'DELETE', auth: true });
     }
 
+    // 已上架软件更新：创建 / 修改更新（新版本先审核，线上版本保持不动）
+    function submitUpdate(formData, submissionId) {
+        return uploadRequest('/v1/submissions/' + encodeURIComponent(submissionId) + '/update', formData, 'POST');
+    }
+
+    function resubmitUpdate(formData, updateId) {
+        return uploadRequest('/v1/updates/' + encodeURIComponent(updateId) + '/resubmit', formData, 'POST');
+    }
+
+    function deleteUpdate(id) {
+        return apiRequest('/v1/updates/' + encodeURIComponent(id), { method: 'DELETE', auth: true });
+    }
+
     // 订阅新软件发布通知
     function subscribe(email, source) {
         return apiRequest('/v1/subscribe', { method: 'POST', body: { email: email, source: source || 'website' } });
@@ -499,6 +512,9 @@
         adoptToken: adoptToken,
         submissionCategories: SUBMISSION_CATEGORIES,
         submitApp: submitApp,
+        submitUpdate: submitUpdate,
+        resubmitUpdate: resubmitUpdate,
+        deleteUpdate: deleteUpdate,
         getMySubmissions: getMySubmissions,
         deleteSubmission: deleteSubmission,
         subscribe: subscribe,

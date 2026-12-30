@@ -1392,7 +1392,8 @@ it("lets users resubmit after rejection and delete their own pending submissions
 		.submission;
 	expect(secondSub.slug).toBe("menu-clock-2");
 
-	// Pending limit: 3 pending per user.
+	// Daily upload limit: 3 uploads per user per day (new apps, edits and updates share it).
+	// Tina has used 3 already: first submit, resubmit and the second submit.
 	const third = await SELF.fetch(`${BASE}/v1/submissions`, {
 		method: "POST",
 		headers: authHeaders,
@@ -1403,19 +1404,8 @@ it("lets users resubmit after rejection and delete their own pending submissions
 			screenshots: [],
 		}),
 	});
-	expect(third.status).toBe(201);
-	const blocked = await SELF.fetch(`${BASE}/v1/submissions`, {
-		method: "POST",
-		headers: authHeaders,
-		body: submissionForm({
-			name: "Menu Clock Four",
-			download_url: "https://example.com/menu-clock-4.zip",
-			icon: "",
-			screenshots: [],
-		}),
-	});
-	expect(blocked.status).toBe(429);
-	expect(await errorCode(blocked)).toBe("pending_limit");
+	expect(third.status).toBe(429);
+	expect(await errorCode(third)).toBe("upload_limit");
 
 	// Owner deletes a pending submission; admin can delete any.
 	const removeOwn = await SELF.fetch(`${BASE}/v1/submissions/${secondSub.id}`, {
@@ -1760,6 +1750,177 @@ it("records package inspection results on submissions", async () => {
 	};
 	const row = adminBody.submissions.find((item) => item.id === body.submission.id);
 	expect(row?.packageInfo?.bundleVersion).toBe("1.2.0");
+});
+
+it("lets owners stage updates for published apps within the shared daily upload quota", async () => {
+	const reg = await postJson(
+		"/v1/auth/register",
+		{ name: "Uma", email: "uma@example.com", password: "umapassword123" },
+		{ "cf-connecting-ip": "203.0.113.161" },
+	);
+	expect(reg.status).toBe(201);
+	const token = ((await reg.json()) as AuthResponse).token;
+	const authHeaders = { authorization: `Bearer ${token}`, "cf-connecting-ip": "203.0.113.161" };
+
+	// Upload 1/3: initial submission.
+	const created = await SELF.fetch(`${BASE}/v1/submissions`, {
+		method: "POST",
+		headers: authHeaders,
+		body: submissionForm({
+			name: "Menu Clock",
+			version: "1.0.0",
+			download_url: "https://example.com/v1.zip",
+		}),
+	});
+	expect(created.status).toBe(201);
+	const sub = ((await created.json()) as { submission: { id: number; slug: string } }).submission;
+	const approved = await SELF.fetch(`${BASE}/v1/admin/submissions/${sub.id}/approve`, {
+		method: "POST",
+		headers: adminHeaders(),
+	});
+	expect(approved.status).toBe(200);
+
+	// Upload 2/3: staged update for the published app.
+	const updateRes = await SELF.fetch(`${BASE}/v1/submissions/${sub.id}/update`, {
+		method: "POST",
+		headers: authHeaders,
+		body: submissionForm({
+			name: "Menu Clock",
+			version: "2.0.0",
+			download_url: "https://example.com/v2.zip",
+			icon: "",
+			screenshots: [],
+		}),
+	});
+	expect(updateRes.status).toBe(201);
+	const update = (
+		(await updateRes.json()) as {
+			update: {
+				id: number;
+				submissionId: number;
+				status: string;
+				version: string;
+				file: string | null;
+			};
+		}
+	).update;
+	expect(update.submissionId).toBe(sub.id);
+	expect(update.status).toBe("pending");
+	expect(update.version).toBe("2.0.0");
+	expect(update.file).toBe("https://example.com/v2.zip");
+
+	// The live version stays unchanged while the update waits for review.
+	const communityWhilePending = (await (await SELF.fetch(`${BASE}/v1/apps/community`)).json()) as {
+		apps: { slug: string; version: string }[];
+	};
+	expect(communityWhilePending.apps.find((app) => app.slug === sub.slug)?.version).toBe("1.0.0");
+
+	// Only one pending update per app.
+	const secondUpdate = await SELF.fetch(`${BASE}/v1/submissions/${sub.id}/update`, {
+		method: "POST",
+		headers: authHeaders,
+		body: submissionForm({
+			name: "Menu Clock",
+			version: "2.1.0",
+			download_url: "https://example.com/v2-1.zip",
+			icon: "",
+			screenshots: [],
+		}),
+	});
+	expect(secondUpdate.status).toBe(409);
+	expect(await errorCode(secondUpdate)).toBe("update_pending");
+
+	// The owner sees the update in "my submissions".
+	const mine = (await (
+		await SELF.fetch(`${BASE}/v1/submissions/mine`, { headers: authHeaders })
+	).json()) as { submissions: { id: number }[]; updates: { id: number; status: string }[] };
+	expect(mine.updates.some((item) => item.id === update.id && item.status === "pending")).toBe(
+		true,
+	);
+
+	// Admin queue lists the update with the current live version, then approves it.
+	const queue = (await (
+		await SELF.fetch(`${BASE}/v1/admin/updates?status=pending`, { headers: adminHeaders() })
+	).json()) as {
+		updates: { id: number; currentVersion: string; version: string; userEmail: string }[];
+		counts: { pending: number };
+	};
+	const row = queue.updates.find((item) => item.id === update.id);
+	expect(row?.currentVersion).toBe("1.0.0");
+	expect(row?.userEmail).toBe("uma@example.com");
+	expect(queue.counts.pending).toBeGreaterThanOrEqual(1);
+
+	const approveRes = await SELF.fetch(`${BASE}/v1/admin/updates/${update.id}/approve`, {
+		method: "POST",
+		headers: adminHeaders(),
+	});
+	expect(approveRes.status).toBe(200);
+	const communityAfter = (await (await SELF.fetch(`${BASE}/v1/apps/community`)).json()) as {
+		apps: { slug: string; version: string }[];
+	};
+	expect(communityAfter.apps.find((app) => app.slug === sub.slug)?.version).toBe("2.0.0");
+
+	// Approved updates are locked.
+	const lockedUpdate = await SELF.fetch(`${BASE}/v1/updates/${update.id}/resubmit`, {
+		method: "POST",
+		headers: authHeaders,
+		body: submissionForm({
+			name: "Menu Clock",
+			version: "9.9.9",
+			download_url: "https://example.com/v9.zip",
+			icon: "",
+			screenshots: [],
+		}),
+	});
+	expect(lockedUpdate.status).toBe(403);
+	expect(await errorCode(lockedUpdate)).toBe("update_locked");
+
+	// Upload 3/3: another update, rejected with a note, then deleted by its owner.
+	const thirdRes = await SELF.fetch(`${BASE}/v1/submissions/${sub.id}/update`, {
+		method: "POST",
+		headers: authHeaders,
+		body: submissionForm({
+			name: "Menu Clock",
+			version: "3.0.0",
+			download_url: "https://example.com/v3.zip",
+			icon: "",
+			screenshots: [],
+		}),
+	});
+	expect(thirdRes.status).toBe(201);
+	const third = ((await thirdRes.json()) as { update: { id: number } }).update;
+	const rejectRes = await SELF.fetch(`${BASE}/v1/admin/updates/${third.id}/reject`, {
+		method: "POST",
+		headers: adminHeaders({ "content-type": "application/json" }),
+		body: JSON.stringify({ note: "Wrong download link" }),
+	});
+	expect(rejectRes.status).toBe(200);
+	const mineRejected = (await (
+		await SELF.fetch(`${BASE}/v1/submissions/mine`, { headers: authHeaders })
+	).json()) as { updates: { id: number; status: string; adminNote: string }[] };
+	const rejectedRow = mineRejected.updates.find((item) => item.id === third.id);
+	expect(rejectedRow?.status).toBe("rejected");
+	expect(rejectedRow?.adminNote).toBe("Wrong download link");
+	const del = await SELF.fetch(`${BASE}/v1/updates/${third.id}`, {
+		method: "DELETE",
+		headers: authHeaders,
+	});
+	expect(del.status).toBe(200);
+
+	// Quota is shared: all 3 daily uploads are used up, so a 4th update is refused.
+	const fourth = await SELF.fetch(`${BASE}/v1/submissions/${sub.id}/update`, {
+		method: "POST",
+		headers: authHeaders,
+		body: submissionForm({
+			name: "Menu Clock",
+			version: "4.0.0",
+			download_url: "https://example.com/v4.zip",
+			icon: "",
+			screenshots: [],
+		}),
+	});
+	expect(fourth.status).toBe(429);
+	expect(await errorCode(fourth)).toBe("upload_limit");
 });
 
 async function errorCode(response: Response): Promise<string> {

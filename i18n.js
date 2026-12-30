@@ -760,6 +760,32 @@
         'acct.sub.approved.live': 'AI 已通过，软件已自动上架！'
     });
 
+    Object.assign(DICT.en, {
+        'acct.sub.update.action': 'Update',
+        'acct.sub.update.submitted': 'Update submitted for review. The current version stays live meanwhile.',
+        'acct.sub.update.updated': 'Update saved and sent back for review.',
+        'acct.sub.update.approved.live': 'AI approved the update — the new version is live!',
+        'acct.sub.update.status.pending': 'Update in review',
+        'acct.sub.update.status.rejected': 'Update needs changes',
+        'acct.sub.update.note.label': 'Update note',
+        'acct.sub.update.editing.new': 'Updating: {name}',
+        'acct.sub.update.editing.edit': 'Editing update: {name}',
+        'submit.quota': 'Each account can upload up to 3 times per day — new apps and updates count together.'
+    });
+
+    Object.assign(DICT.zh, {
+        'acct.sub.update.action': '更新',
+        'acct.sub.update.submitted': '更新已提交审核，审核期间当前版本继续正常展示。',
+        'acct.sub.update.updated': '更新已保存并重新提交审核。',
+        'acct.sub.update.approved.live': 'AI 已通过更新，新版本已上线！',
+        'acct.sub.update.status.pending': '更新审核中',
+        'acct.sub.update.status.rejected': '更新需修改',
+        'acct.sub.update.note.label': '更新审核备注',
+        'acct.sub.update.editing.new': '正在更新：{name}',
+        'acct.sub.update.editing.edit': '正在编辑更新：{name}',
+        'submit.quota': '每个账号每天最多上传 3 次——新软件和更新合计。'
+    });
+
     // 后端返回的常见错误码 → 中文提示
     const ERROR_ZH = {
         invalid_credentials: '邮箱或密码不正确',
@@ -794,7 +820,12 @@
         bad_form: '上传格式不正确，请刷新页面再试',
         pending_limit: '你有 3 条提交还在等审核，请等审核完再提交新的',
         submission_not_found: '找不到这条提交',
-        approved_locked: '已上架的软件需要联系站长才能下架'
+        approved_locked: '已上架的软件需要联系站长才能下架',
+        upload_limit: '今天已经上传 3 次了（新软件和更新合计），明天再来吧。',
+        update_pending: '这个软件已经有一条更新在审核中，请等审核结果。',
+        not_published: '只有已上架的软件才能发起更新',
+        update_locked: '这条更新已经通过审核，不能再修改或删除',
+        update_not_found: '找不到这条更新'
     };
 
     function getLang() {
