@@ -1,6 +1,14 @@
 import { SELF } from "cloudflare:test";
 import { expect, it } from "vite-plus/test";
-import { combineVerdict, heuristicScore, parseSizeBytes, parseVerdict } from "../src/ai.ts";
+import {
+	combineVerdict,
+	heuristicScore,
+	parseSizeBytes,
+	parseVerdict,
+	versionsMatch,
+	namesMatch,
+} from "../src/ai.ts";
+import { inspectPackage } from "../src/inspect.ts";
 
 const BASE = "https://example.com";
 const ADMIN_TOKEN = "test-admin-token";
@@ -1427,6 +1435,233 @@ it("blends AI verdicts with lightweight and functional heuristics", () => {
 	expect(parsed?.lightweight).toBe(90);
 	expect(parsed?.functional).toBe(84);
 	expect(parseVerdict("not json")).toBeNull();
+});
+
+function storedZip(files: Array<{ name: string; data: Uint8Array }>): Uint8Array {
+	const enc = new TextEncoder();
+	const parts: Uint8Array[] = [];
+	const central: Uint8Array[] = [];
+	let offset = 0;
+	for (const file of files) {
+		const nameBytes = enc.encode(file.name);
+		const local = new Uint8Array(30 + nameBytes.length);
+		const lv = new DataView(local.buffer);
+		lv.setUint32(0, 0x04034b50, true);
+		lv.setUint16(4, 20, true);
+		lv.setUint32(18, file.data.length, true);
+		lv.setUint32(22, file.data.length, true);
+		lv.setUint16(26, nameBytes.length, true);
+		local.set(nameBytes, 30);
+		const cd = new Uint8Array(46 + nameBytes.length);
+		const cv = new DataView(cd.buffer);
+		cv.setUint32(0, 0x02014b50, true);
+		cv.setUint16(4, 20, true);
+		cv.setUint16(6, 20, true);
+		cv.setUint32(20, file.data.length, true);
+		cv.setUint32(24, file.data.length, true);
+		cv.setUint16(28, nameBytes.length, true);
+		cv.setUint32(42, offset, true);
+		cd.set(nameBytes, 46);
+		central.push(cd);
+		parts.push(local, file.data);
+		offset += local.length + file.data.length;
+	}
+	const cdSize = central.reduce((sum, c) => sum + c.length, 0);
+	const eocd = new Uint8Array(22);
+	const ev = new DataView(eocd.buffer);
+	ev.setUint32(0, 0x06054b50, true);
+	ev.setUint16(8, files.length, true);
+	ev.setUint16(10, files.length, true);
+	ev.setUint32(12, cdSize, true);
+	ev.setUint32(16, offset, true);
+	const all = new Uint8Array(offset + cdSize + 22);
+	let pos = 0;
+	for (const part of [...parts, ...central, eocd]) {
+		all.set(part, pos);
+		pos += part.length;
+	}
+	return all;
+}
+
+const INFO_PLIST_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+	<key>CFBundleName</key><string>Menu Clock</string>
+	<key>CFBundleIdentifier</key><string>com.example.menuclock</string>
+	<key>CFBundleShortVersionString</key><string>1.2.0</string>
+	<key>CFBundleExecutable</key><string>MenuClock</string>
+</dict></plist>`;
+
+it("inspects uploaded packages for app bundles, metadata and suspicious contents", async () => {
+	const enc = new TextEncoder();
+	const appZip = storedZip([
+		{ name: "MenuClock.app/Contents/Info.plist", data: enc.encode(INFO_PLIST_XML) },
+		{
+			name: "MenuClock.app/Contents/MacOS/MenuClock",
+			data: new Uint8Array([0xcf, 0xfa, 0xed, 0xfe]),
+		},
+		{ name: "MenuClock.app/Contents/Resources/icon.icns", data: new Uint8Array([1, 2, 3]) },
+	]);
+	const app = await inspectPackage(appZip, "zip");
+	expect(app.format).toBe("zip");
+	expect(app.valid).toBe(true);
+	expect(app.fileCount).toBe(3);
+	expect(app.bundleName).toBe("Menu Clock");
+	expect(app.bundleVersion).toBe("1.2.0");
+	expect(app.bundleId).toBe("com.example.menuclock");
+	expect(app.flags).toEqual([]);
+
+	const docsOnly = await inspectPackage(
+		storedZip([{ name: "readme.txt", data: enc.encode("just a text file") }]),
+		"zip",
+	);
+	expect(docsOnly.valid).toBe(true);
+	expect(docsOnly.flags).toContain("no_executable");
+	expect(docsOnly.flags).toContain("no_app_bundle");
+
+	const empty = await inspectPackage(storedZip([]), "zip");
+	expect(empty.valid).toBe(true);
+	expect(empty.flags).toContain("empty_archive");
+
+	const dmg = new Uint8Array(1024);
+	dmg.set(enc.encode("koly"), 1024 - 512);
+	const dmgInfo = await inspectPackage(dmg, "dmg");
+	expect(dmgInfo.format).toBe("dmg");
+	expect(dmgInfo.valid).toBe(true);
+	expect(dmgInfo.flags).toEqual([]);
+
+	const broken = await inspectPackage(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]), "zip");
+	expect(broken.valid).toBe(false);
+	expect(broken.flags).toContain("invalid_package");
+
+	const pkg = new Uint8Array(28);
+	pkg.set(enc.encode("xar!"), 0);
+	const pkgInfo = await inspectPackage(pkg, "pkg");
+	expect(pkgInfo.format).toBe("pkg");
+	expect(pkgInfo.valid).toBe(true);
+});
+
+it("flags package contents that do not match the submitted name or version", () => {
+	expect(versionsMatch("1.0.0", "1.0")).toBe(true);
+	expect(versionsMatch("v2.1.2", "2.1.2")).toBe(true);
+	expect(versionsMatch("1.0.0", "2.3.0")).toBe(false);
+	expect(versionsMatch("1.0.0", "")).toBe(true);
+	expect(namesMatch("Menu Bar Clock", "Menu Clock")).toBe(false);
+	expect(namesMatch("Menu Clock", "MenuClock")).toBe(true);
+	expect(namesMatch("Focus Notes", "Focus Notes Pro")).toBe(true);
+
+	const input = {
+		name: "Menu Bar Clock",
+		tagline: "A tiny analog clock for your macOS menu bar",
+		category: "Utilities",
+		version: "1.0.0",
+		description:
+			"Menu Bar Clock puts a clean, minimal analog clock right in your macOS menu bar. Lightweight, no Dock icon, and follows your system appearance.",
+		size: "3.2 MB",
+		minMacos: "macOS 13+",
+		download: "uploaded package menu-clock.zip",
+	};
+	const strong = {
+		decision: "approve" as const,
+		score: 92,
+		lightweight: 90,
+		functional: 88,
+		reason: "Useful lightweight utility",
+	};
+
+	const matchingInfo = JSON.stringify({
+		format: "zip",
+		valid: true,
+		bundleName: "Menu Bar Clock",
+		bundleVersion: "1.0",
+		flags: [],
+	});
+	const matching = heuristicScore({ ...input, packageInfo: matchingInfo });
+	expect(matching.mismatch).toBe(false);
+	expect(combineVerdict(strong, { ...input, packageInfo: matchingInfo }).decision).toBe("approve");
+
+	// Different version / name inside the package -> never auto-approved.
+	const mismatchInfo = JSON.stringify({
+		format: "zip",
+		valid: true,
+		bundleName: "Other Thing",
+		bundleVersion: "3.4.5",
+		flags: [],
+	});
+	const mismatch = heuristicScore({ ...input, packageInfo: mismatchInfo });
+	expect(mismatch.mismatch).toBe(true);
+	const mismatchCombined = combineVerdict(strong, { ...input, packageInfo: mismatchInfo });
+	expect(mismatchCombined.decision).toBe("review");
+	expect(mismatchCombined.reason).toContain("mismatch");
+
+	// Documents-only archive or broken package -> automatic reject.
+	const docs = combineVerdict(strong, {
+		...input,
+		packageInfo: JSON.stringify({ format: "zip", valid: true, flags: ["no_executable"] }),
+	});
+	expect(docs.decision).toBe("reject");
+	const brokenPkg = combineVerdict(strong, {
+		...input,
+		packageInfo: JSON.stringify({ format: "zip", valid: false, flags: ["invalid_package"] }),
+	});
+	expect(brokenPkg.decision).toBe("reject");
+});
+
+it("records package inspection results on submissions", async () => {
+	const reg = await postJson(
+		"/v1/auth/register",
+		{ name: "Pack", email: "pack@example.com", password: "packpassword123" },
+		{ "cf-connecting-ip": "203.0.113.160" },
+	);
+	expect(reg.status).toBe(201);
+	const token = ((await reg.json()) as AuthResponse).token;
+	const enc = new TextEncoder();
+	const zip = storedZip([
+		{ name: "Clock.app/Contents/Info.plist", data: enc.encode(INFO_PLIST_XML) },
+		{ name: "Clock.app/Contents/MacOS/Clock", data: new Uint8Array([0xcf, 0xfa, 0xed, 0xfe]) },
+	]);
+	const form = submissionForm({
+		name: "Menu Clock",
+		version: "9.9.9",
+		package: new File([zip], "menu-clock.zip", { type: "application/zip" }),
+		icon: "",
+		screenshots: [],
+	});
+	const created = await SELF.fetch(`${BASE}/v1/submissions`, {
+		method: "POST",
+		headers: { authorization: `Bearer ${token}`, "cf-connecting-ip": "203.0.113.160" },
+		body: form,
+	});
+	expect(created.status).toBe(201);
+	const body = (await created.json()) as {
+		submission: {
+			id: number;
+			packageInfo: {
+				format: string;
+				valid: boolean;
+				fileCount: number;
+				bundleName: string;
+				bundleVersion: string;
+				flags: string[];
+			};
+		};
+	};
+	const info = body.submission.packageInfo;
+	expect(info.format).toBe("zip");
+	expect(info.valid).toBe(true);
+	expect(info.fileCount).toBe(2);
+	expect(info.bundleName).toBe("Menu Clock");
+	expect(info.bundleVersion).toBe("1.2.0");
+	expect(info.flags).toEqual([]);
+
+	const admin = await SELF.fetch(`${BASE}/v1/admin/submissions?status=all`, {
+		headers: adminHeaders(),
+	});
+	const adminBody = (await admin.json()) as {
+		submissions: { id: number; packageInfo: { bundleVersion: string } | null }[];
+	};
+	const row = adminBody.submissions.find((item) => item.id === body.submission.id);
+	expect(row?.packageInfo?.bundleVersion).toBe("1.2.0");
 });
 
 async function errorCode(response: Response): Promise<string> {

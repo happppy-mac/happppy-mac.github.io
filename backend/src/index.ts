@@ -96,6 +96,7 @@ import {
 	sendEmail,
 } from "./mail.ts";
 import { aiAutoApprove, reviewSubmission } from "./ai.ts";
+import { inspectPackage } from "./inspect.ts";
 import type { SubmissionRow, SubmissionStatus } from "./db.ts";
 
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -1441,7 +1442,20 @@ function serializeSubmission(row: SubmissionRow, origin: string) {
 		file: uploadedFileUrl(origin, row.file_key) ?? row.download_url ?? null,
 		downloadUrl: row.download_url,
 		fileName: row.file_name,
+		packageInfo: parsePackageInfoJson(row.package_info),
 	};
+}
+
+function parsePackageInfoJson(raw: string): Record<string, unknown> | null {
+	if (!raw) return null;
+	try {
+		const parsed: unknown = JSON.parse(raw);
+		return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+			? (parsed as Record<string, unknown>)
+			: null;
+	} catch {
+		return null;
+	}
 }
 
 async function communityApps(request: Request): Promise<Response> {
@@ -1528,6 +1542,8 @@ type StoredFiles = {
 	fileKey: string | null;
 	fileName: string | null;
 	size: string;
+	/** JSON summary of the newly uploaded package; null when resubmitting without a new package. */
+	packageInfo: string | null;
 };
 
 /**
@@ -1543,6 +1559,7 @@ async function storeSubmissionFiles(
 	let fileKey = existing?.file_key ?? null;
 	let fileName = existing?.file_name ?? null;
 	let size = existing?.size ?? "";
+	let packageInfo: string | null = null;
 	let screenshotKeys = existing ? parseScreenshotKeys(existing.screenshot_keys) : [];
 	const staleKeys: string[] = [];
 	const stamp = Date.now().toString(36);
@@ -1615,12 +1632,13 @@ async function storeSubmissionFiles(
 		fileKey = key;
 		fileName = safeName;
 		size = formatFileSize(pkg.size);
+		packageInfo = JSON.stringify(await inspectPackage(pkg.bytes, ext));
 	}
 
 	if (staleKeys.length > 0) {
 		await Promise.all(staleKeys.map((key) => env.UPLOADS.delete(key).catch(() => undefined)));
 	}
-	return { iconKey, screenshotKeys, fileKey, fileName, size };
+	return { iconKey, screenshotKeys, fileKey, fileName, size, packageInfo };
 }
 
 /** Run the Workers AI pre-moderation and apply its verdict to the row. */
@@ -1634,6 +1652,7 @@ async function runAiModeration(row: SubmissionRow): Promise<SubmissionRow> {
 		size: row.size,
 		minMacos: row.min_macos,
 		download: row.file_name ? `uploaded package ${row.file_name}` : (row.download_url ?? ""),
+		packageInfo: row.package_info,
 	});
 	if (!verdict) return row;
 
@@ -1727,6 +1746,7 @@ async function createSubmission(request: Request, ctx: ExecutionContext): Promis
 			fileKey: stored.fileKey,
 			fileName: stored.fileName,
 			size: stored.size,
+			packageInfo: stored.packageInfo ?? "",
 		});
 		row = (await findSubmissionById(created.id)) ?? created;
 	} catch (error) {
@@ -1778,6 +1798,16 @@ async function resubmitSubmission(
 		fileKey: stored.fileKey,
 		fileName: stored.fileName,
 	});
+	if (stored.packageInfo !== null) {
+		await updateSubmissionFiles(existing.id, {
+			iconKey: stored.iconKey,
+			screenshotKeys: JSON.stringify(stored.screenshotKeys),
+			fileKey: stored.fileKey,
+			fileName: stored.fileName,
+			size: stored.size,
+			packageInfo: stored.packageInfo,
+		});
+	}
 	let row = (await findSubmissionById(existing.id)) ?? existing;
 	row = await runAiModeration(row);
 	notifySubmission(ctx, row, auth.user.email);

@@ -849,6 +849,7 @@ export type SubmissionRow = {
 	ai_decision: string | null;
 	ai_score: number | null;
 	ai_reason: string | null;
+	package_info: string;
 	created_at: string;
 	updated_at: string;
 	reviewed_at: string | null;
@@ -857,7 +858,7 @@ export type SubmissionRow = {
 export type SubmissionWithUser = SubmissionRow & { user_email: string; user_name: string };
 
 const SUBMISSION_COLUMNS =
-	"id, slug, user_id, name, tagline, category, version, size, min_macos, description, icon_key, screenshot_keys, file_key, file_name, download_url, status, admin_note, ai_decision, ai_score, ai_reason, created_at, updated_at, reviewed_at";
+	"id, slug, user_id, name, tagline, category, version, size, min_macos, description, icon_key, screenshot_keys, file_key, file_name, download_url, status, admin_note, ai_decision, ai_score, ai_reason, package_info, created_at, updated_at, reviewed_at";
 
 export type SubmissionInput = {
 	slug: string;
@@ -985,11 +986,12 @@ export async function updateSubmissionFiles(
 		fileKey: string | null;
 		fileName: string | null;
 		size: string;
+		packageInfo: string;
 	},
 ): Promise<void> {
 	await env.DB.prepare(
 		`UPDATE submissions
-		    SET icon_key = ?, screenshot_keys = ?, file_key = ?, file_name = ?, size = ?, updated_at = ?
+		    SET icon_key = ?, screenshot_keys = ?, file_key = ?, file_name = ?, size = ?, package_info = ?, updated_at = ?
 		  WHERE id = ?`,
 	)
 		.bind(
@@ -998,6 +1000,7 @@ export async function updateSubmissionFiles(
 			files.fileKey,
 			files.fileName,
 			files.size,
+			files.packageInfo,
 			new Date().toISOString(),
 			id,
 		)
@@ -1062,7 +1065,7 @@ export async function listSubmissionsForAdmin(
 ): Promise<SubmissionWithUser[]> {
 	const base = `SELECT s.id, s.slug, s.user_id, s.name, s.tagline, s.category, s.version, s.size, s.min_macos,
 	                     s.description, s.icon_key, s.screenshot_keys, s.file_key, s.file_name, s.download_url,
-	                     s.status, s.admin_note, s.ai_decision, s.ai_score, s.ai_reason,
+	                     s.status, s.admin_note, s.ai_decision, s.ai_score, s.ai_reason, s.package_info,
 	                     s.created_at, s.updated_at, s.reviewed_at,
 	                     u.email AS user_email, u.name AS user_name
 	                FROM submissions s

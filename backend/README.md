@@ -253,3 +253,20 @@ backend/
 | `DELETE` | `/v1/admin/submissions/:id`                                     | 管理员：彻底删除提交及其上传文件                                                                                                                                                      |
 
 `/v1/admin/overview` 额外返回 `submissions: { pending, total }`。通过审核的社区软件 slug 会自动加入下载统计、周榜和评价接口的允许列表。
+
+## 补充（0006）：安装包内容检查（防止简介和安装包不一致）
+
+新增迁移：`migrations/0006_package_info.sql`（`submissions` 增加 `package_info TEXT`，保存检查结果 JSON）。
+
+上传安装包时后端会在 Worker 里直接读取文件内容（不执行），结果随提交保存并把摘要传给 AI 预审：
+
+- **ZIP**（支持压缩条目和 ZIP64）：解析中央目录列出文件名、文件数、解压后总大小；自动发现 `.app/Contents/Info.plist`，解析 XML 或二进制 plist，读出 `CFBundleName / CFBundleDisplayName / CFBundleShortVersionString / CFBundleIdentifier / CFBundleExecutable`
+- **DMG**：校验末尾 512 字节的 UDIF `koly` 签名
+- **PKG**：校验 `xar!` 头，并尝试解压 TOC 列出内部条目
+- **标记（flags）**：`invalid_package`（损坏 / 格式不符）、`empty_archive`（空压缩包）、`zip_bomb`（解压后超过 250 MB 或压缩比异常）、`no_executable`（只有文档没有可执行内容）、`no_app_bundle`（没有 `.app` 包）
+- **审核规则**：
+  - `invalid_package / empty_archive / zip_bomb / no_executable` → 直接拒绝
+  - 安装包里的名字或版本号和提交信息对不上 → 轻量/功能评分扣分，并且即使模型建议通过也强制转人工复核（原因里写明 mismatch）
+  - `no_app_bundle` → 扣分但不直接拒绝（命令行工具可能没有 .app 包）
+  - `packageInfo` 也会原样传给 AI，提示与简介矛盾时拒绝或转复核
+- 管理后台的提交卡片新增「安装包检查」一行，显示格式、文件数、包内名称/版本/Bundle ID、标记和文件列表

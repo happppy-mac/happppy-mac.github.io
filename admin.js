@@ -251,6 +251,23 @@
             const note = sub.adminNote
                 ? '<p class="submission-admin-note"><strong>审核备注：</strong>' + esc(sub.adminNote) + '</p>'
                 : '';
+            let pkgHtml = '';
+            const pkg = sub.packageInfo;
+            if (pkg && typeof pkg === 'object') {
+                const flags = Array.isArray(pkg.flags) ? pkg.flags : [];
+                const bits = [];
+                if (pkg.format) bits.push(String(pkg.format).toUpperCase());
+                if (pkg.valid === false) bits.push('文件损坏或格式不对');
+                if (typeof pkg.fileCount === 'number' && pkg.fileCount) bits.push(pkg.fileCount + ' 个文件');
+                if (pkg.bundleName) bits.push('包内名称：' + pkg.bundleName);
+                if (pkg.bundleVersion) bits.push('包内版本：' + pkg.bundleVersion);
+                if (pkg.bundleId) bits.push('Bundle ID：' + pkg.bundleId);
+                if (flags.length) bits.push('标记：' + flags.join(', '));
+                const warn = pkg.valid === false || flags.length > 0;
+                pkgHtml = '<p class="submission-admin-pkg' + (warn ? ' is-warn' : '') + '"><strong>安装包检查：</strong>' + esc(bits.join(' · ') || '无信息') +
+                    (Array.isArray(pkg.files) && pkg.files.length ? '<span class="submission-admin-files">' + esc(pkg.files.slice(0, 8).join(', ')) + (pkg.files.length > 8 ? ' …' : '') + '</span>' : '') +
+                '</p>';
+            }
             const actions = [];
             if (status !== 'approved') actions.push('<button type="button" class="admin-btn admin-btn-primary admin-btn-sm" data-sub-action="approve" data-sub-id="' + esc(sub.id) + '">通过并上架</button>');
             if (status !== 'rejected') actions.push('<button type="button" class="admin-btn admin-btn-sm" data-sub-action="reject" data-sub-id="' + esc(sub.id) + '">拒绝</button>');
@@ -267,7 +284,7 @@
                 '</div>' +
                 '<p class="submission-admin-tagline">' + esc(sub.tagline) + '</p>' +
                 '<p class="submission-admin-desc">' + esc(sub.description) + '</p>' +
-                aiHtml + note + shots +
+                aiHtml + pkgHtml + note + shots +
                 '<div class="submission-admin-actions">' + links.concat(actions).join('') + '</div>' +
             '</article>';
         }).join('');

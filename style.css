@@ -6003,3 +6003,43 @@ details.changelog-entry[open] > summary.changelog-head::after {
         color: #8cc4ff;
     }
 }
+
+.submission-admin-pkg {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #424245;
+    background: rgba(15, 23, 42, 0.035);
+    word-break: break-word;
+}
+
+.submission-admin-pkg.is-warn {
+    background: rgba(255, 149, 0, 0.12);
+    color: #8a4b00;
+}
+
+.submission-admin-files {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: #86868b;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+    .submission-admin-pkg {
+        background: rgba(255, 255, 255, 0.05);
+        color: #b4b9c6;
+    }
+
+    .submission-admin-pkg.is-warn {
+        background: rgba(255, 159, 10, 0.14);
+        color: #ffd08a;
+    }
+
+    .submission-admin-files {
+        color: #8a90a0;
+    }
+}

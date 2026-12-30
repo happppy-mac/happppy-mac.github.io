@@ -67,6 +67,8 @@ backend/              后端 API（Cloudflare Worker + D1），部署和接口�
 2. 站长在 `admin.html` 的「软件提交（AI 预审）」面板里查看 AI 结论，一键「通过并上架」或「拒绝并写备注」。
 3. 通过的软件会出现在 Software 列表、下载统计和 Top Charts 里，也会出现在 `submit.html` 的「My submissions」。
 
+上传安装包后后端会**实际检查包里的内容**（不执行）：ZIP 会列出文件并从 `.app` 里的 Info.plist 读出软件名和版本号，DMG / PKG 校验格式；和简介对不上、只有文档没有可执行文件、空包或异常压缩包都会被拒绝或强制人工复核。
+
 ## 后端（可选）
 
 `backend/` 是 Cloudflare Worker，提供联系表单收件和下载次数统计。部署步骤见 [backend/README.md](backend/README.md)；
