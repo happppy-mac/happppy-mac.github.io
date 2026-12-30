@@ -300,14 +300,14 @@ backend/
 - 更新文件存 `updates/<updateId>/...`，与提交文件一样：待审核 / 被拒只有管理员能读，通过后公开
 - 同一软件同时只能有一条待审核更新（`409 update_pending`）；已通过的更新记录锁定（`403 update_locked`）
 
-| 方法 | 路径 | 说明 |
-| --- | --- | --- |
-| `POST` | `/v1/submissions/:id/update` | 登录用户为自己已上架的软件发起更新（multipart，字段同提交；未上传的文件沿用当前版本） |
-| `POST` | `/v1/updates/:id/resubmit` | 修改并重新提交被拒 / 待审核的更新 |
-| `DELETE` | `/v1/updates/:id` | 删除自己的待审核 / 被拒更新 |
-| `GET` | `/v1/admin/updates?status=all\|pending\|approved\|rejected` | 管理员：更新列表（含当前版本 → 新版本、提交者、AI 结论） |
-| `POST` | `/v1/admin/updates/:id/approve` | 通过更新：替换线上内容、清理旧文件 |
-| `POST` | `/v1/admin/updates/:id/reject` | 拒绝更新，`{note}` 显示给提交者 |
-| `DELETE` | `/v1/admin/updates/:id` | 管理员删除更新记录（已通过的只删记录，不删线上文件） |
+| 方法     | 路径                                                        | 说明                                                                                  |
+| -------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `POST`   | `/v1/submissions/:id/update`                                | 登录用户为自己已上架的软件发起更新（multipart，字段同提交；未上传的文件沿用当前版本） |
+| `POST`   | `/v1/updates/:id/resubmit`                                  | 修改并重新提交被拒 / 待审核的更新                                                     |
+| `DELETE` | `/v1/updates/:id`                                           | 删除自己的待审核 / 被拒更新                                                           |
+| `GET`    | `/v1/admin/updates?status=all\|pending\|approved\|rejected` | 管理员：更新列表（含当前版本 → 新版本、提交者、AI 结论）                              |
+| `POST`   | `/v1/admin/updates/:id/approve`                             | 通过更新：替换线上内容、清理旧文件                                                    |
+| `POST`   | `/v1/admin/updates/:id/reject`                              | 拒绝更新，`{note}` 显示给提交者                                                       |
+| `DELETE` | `/v1/admin/updates/:id`                                     | 管理员删除更新记录（已通过的只删记录，不删线上文件）                                  |
 
 `GET /v1/submissions/mine` 现在返回 `{ submissions, updates }`；`/v1/admin/overview` 的 `submissions` 新增 `pendingUpdates`。
