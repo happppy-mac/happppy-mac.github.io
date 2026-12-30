@@ -103,6 +103,42 @@
         banner.textContent = '';
     }
 
+    // ---------- 受保护的上传文件：带管理员令牌读取后转成本地 blob 地址 ----------
+    const adminBlobCache = {};
+    function resetAdminBlobs() {
+        Object.keys(adminBlobCache).forEach(function (url) {
+            try { URL.revokeObjectURL(adminBlobCache[url]); } catch (e) {}
+            delete adminBlobCache[url];
+        });
+    }
+    function adminFileBlob(url) {
+        if (adminBlobCache[url]) return Promise.resolve(adminBlobCache[url]);
+        return fetch(url, { headers: { 'x-admin-token': session ? session.token : '' } }).then(function (res) {
+            if (!res.ok) {
+                const error = new Error('文件读取失败（HTTP ' + res.status + '）');
+                error.status = res.status;
+                throw error;
+            }
+            return res.blob();
+        }).then(function (blob) {
+            const objectUrl = URL.createObjectURL(blob);
+            adminBlobCache[url] = objectUrl;
+            return objectUrl;
+        });
+    }
+    function hydrateAdminFiles(root) {
+        root.querySelectorAll('img[data-auth-src]').forEach(function (img) {
+            const url = img.getAttribute('data-auth-src');
+            adminFileBlob(url).then(function (objectUrl) {
+                img.src = objectUrl;
+                img.classList.remove('is-loading');
+            }).catch(function () {
+                img.classList.remove('is-loading');
+                img.classList.add('is-broken');
+            });
+        });
+    }
+
     // ---------- 接口请求 ----------
     function apiFetch(path, options) {
         options = options || {};
@@ -140,6 +176,7 @@
     // ---------- 视图切换 ----------
     function showLogin(message) {
         session = null;
+        resetAdminBlobs();
         stopAutoRefresh();
         dashView.hidden = true;
         loginView.hidden = false;
@@ -229,7 +266,7 @@
             const statusText = { pending: '待审核', approved: '已通过', rejected: '已拒绝' }[status] || status;
             const initial = String(sub.name || '?').trim().charAt(0).toUpperCase() || '?';
             const icon = sub.icon
-                ? '<img class="submission-admin-icon" src="' + esc(sub.icon) + '" alt="" loading="lazy">'
+                ? '<img class="submission-admin-icon is-loading" data-auth-src="' + esc(sub.icon) + '" alt="">'
                 : '<span class="submission-admin-icon submission-admin-icon-placeholder">' + esc(initial) + '</span>';
             const meta = [sub.version ? 'v' + sub.version : '', sub.category || '', sub.size || '', sub.minMacos || ''].filter(Boolean).join(' · ');
             let aiHtml = '<p class="submission-admin-ai">AI 预审：未运行（等待人工审核）</p>';
@@ -240,12 +277,15 @@
                     (sub.aiReason ? ' — ' + esc(sub.aiReason) : '') + '</p>';
             }
             const links = [];
-            if (sub.file) links.push('<a class="admin-btn admin-btn-sm" href="' + esc(sub.file) + '" target="_blank" rel="noopener">下载安装包</a>');
+            if (sub.file) {
+                const fileName = sub.fileName || ('app' + (String(sub.file).match(/\.[a-z0-9]+$/i) || [''])[0]);
+                links.push('<button type="button" class="admin-btn admin-btn-sm" data-sub-file="' + esc(sub.file) + '" data-sub-file-name="' + esc(fileName) + '">下载安装包</button>');
+            }
             if (sub.downloadUrl && sub.downloadUrl !== sub.file) links.push('<a class="admin-btn admin-btn-sm" href="' + esc(sub.downloadUrl) + '" target="_blank" rel="noopener noreferrer">下载链接</a>');
             if (status === 'approved') links.push('<a class="admin-btn admin-btn-sm" href="app.html?slug=' + encodeURIComponent(sub.slug) + '" target="_blank" rel="noopener">查看页面</a>');
             const shots = Array.isArray(sub.screenshots) && sub.screenshots.length
                 ? '<div class="submission-admin-shots">' + sub.screenshots.map(function (url) {
-                    return '<a href="' + esc(url) + '" target="_blank" rel="noopener"><img src="' + esc(url) + '" alt="" loading="lazy"></a>';
+                    return '<button type="button" class="submission-admin-shot" data-sub-shot="' + esc(url) + '" title="查看截图"><img class="is-loading" data-auth-src="' + esc(url) + '" alt=""></button>';
                 }).join('') + '</div>'
                 : '';
             const note = sub.adminNote
@@ -288,6 +328,7 @@
                 '<div class="submission-admin-actions">' + links.concat(actions).join('') + '</div>' +
             '</article>';
         }).join('');
+        hydrateAdminFiles(submissionAdminList);
     }
 
     function renderOverview(overview) {
@@ -585,8 +626,33 @@
 
     if (submissionAdminList) {
         submissionAdminList.addEventListener('click', function (event) {
-            const btn = event.target && event.target.closest ? event.target.closest('button[data-sub-action]') : null;
-            if (!btn || !session) return;
+            if (!session || !event.target || !event.target.closest) return;
+            const fileBtn = event.target.closest('button[data-sub-file]');
+            if (fileBtn) {
+                const url = fileBtn.getAttribute('data-sub-file');
+                const name = fileBtn.getAttribute('data-sub-file-name') || 'download.bin';
+                fileBtn.disabled = true;
+                adminFileBlob(url).then(function (objectUrl) {
+                    const link = document.createElement('a');
+                    link.href = objectUrl;
+                    link.download = name;
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                }).catch(handleError).then(function () {
+                    fileBtn.disabled = false;
+                });
+                return;
+            }
+            const shotBtn = event.target.closest('button[data-sub-shot]');
+            if (shotBtn) {
+                adminFileBlob(shotBtn.getAttribute('data-sub-shot')).then(function (objectUrl) {
+                    window.open(objectUrl, '_blank', 'noopener');
+                }).catch(handleError);
+                return;
+            }
+            const btn = event.target.closest('button[data-sub-action]');
+            if (!btn) return;
             const id = btn.getAttribute('data-sub-id');
             const action = btn.getAttribute('data-sub-action');
             if (action === 'approve') {

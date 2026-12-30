@@ -80,7 +80,15 @@ function decodeUtf8(bytes: Uint8Array): string {
 	}
 }
 
-async function inflate(bytes: Uint8Array, format: string): Promise<Uint8Array | null> {
+/**
+ * Inflate with a hard output limit: stops reading as soon as the stream would
+ * exceed `maxBytes`, so a tiny compressed "bomb" cannot exhaust Worker memory.
+ */
+async function inflateLimited(
+	bytes: Uint8Array,
+	format: string,
+	maxBytes: number,
+): Promise<Uint8Array | null> {
 	try {
 		const source = new ReadableStream<Uint8Array>({
 			start(controller) {
@@ -89,8 +97,31 @@ async function inflate(bytes: Uint8Array, format: string): Promise<Uint8Array | 
 			},
 		});
 		const stream = source.pipeThrough(new DecompressionStream(format as unknown as "deflate"));
-		const buffer = await new Response(stream).arrayBuffer();
-		return new Uint8Array(buffer);
+		const reader = stream.getReader();
+		const chunks: Uint8Array[] = [];
+		let total = 0;
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			if (!value || value.length === 0) continue;
+			total += value.length;
+			if (total > maxBytes) {
+				try {
+					await reader.cancel();
+				} catch {
+					// ignore cancel errors
+				}
+				return null;
+			}
+			chunks.push(value);
+		}
+		const out = new Uint8Array(total);
+		let offset = 0;
+		for (const chunk of chunks) {
+			out.set(chunk, offset);
+			offset += chunk.length;
+		}
+		return out;
 	} catch {
 		return null;
 	}
@@ -191,10 +222,8 @@ async function readZipEntry(
 		return data.length > maxBytes ? data.subarray(0, maxBytes) : data;
 	}
 	if (entry.method === 8) {
-		if (entry.compSize > 1024 * 1024) return null;
-		const inflated = await inflate(data, "deflate-raw");
-		if (!inflated) return null;
-		return inflated.length > maxBytes ? inflated.subarray(0, maxBytes) : inflated;
+		if (entry.compSize > 256 * 1024) return null;
+		return await inflateLimited(data, "deflate-raw", maxBytes);
 	}
 	return null;
 }
@@ -405,7 +434,7 @@ async function inspectPkg(bytes: Uint8Array): Promise<{ valid: boolean; files: s
 		return { valid: true, files: [] };
 	}
 	const tocBytes = bytes.subarray(headerSize, headerSize + tocCompressed);
-	const inflated = await inflate(tocBytes, "deflate");
+	const inflated = await inflateLimited(tocBytes, "deflate", 2 * 1024 * 1024);
 	if (!inflated) return { valid: true, files: [] };
 	const xml = decodeUtf8(inflated);
 	const files: string[] = [];

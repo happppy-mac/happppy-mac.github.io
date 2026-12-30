@@ -1112,9 +1112,10 @@ it("lets signed-in users submit an app, serves uploaded files and lists it after
 			slug: string;
 			status: string;
 			size: string;
-			icon: string;
+			icon: string | null;
 			screenshots: string[];
-			file: string;
+			file: string | null;
+			hasFile: boolean;
 			aiDecision: string | null;
 		};
 	};
@@ -1123,18 +1124,61 @@ it("lets signed-in users submit an app, serves uploaded files and lists it after
 	expect(sub.slug).toBe("focus-notes");
 	expect(sub.size).toBe("12 B");
 	expect(sub.aiDecision).toBeNull();
-	expect(sub.icon).toContain("/v1/files/submissions/");
-	expect(sub.screenshots).toHaveLength(1);
+	// Files of a pending submission are private: no URLs are exposed to the submitter.
+	expect(sub.icon).toBeNull();
+	expect(sub.screenshots).toEqual([]);
+	expect(sub.file).toBeNull();
+	expect(sub.hasFile).toBe(true);
 
-	// Uploaded files are served with safe headers.
-	const iconRes = await SELF.fetch(sub.icon);
+	// The admin can see the file URLs and fetch them with the admin token.
+	const pendingQueue = (await (
+		await SELF.fetch(`${BASE}/v1/admin/submissions?status=pending`, { headers: adminHeaders() })
+	).json()) as {
+		submissions: { id: number; icon: string; screenshots: string[]; file: string }[];
+	};
+	const adminRow = pendingQueue.submissions.find((item) => item.id === sub.id);
+	expect(adminRow?.icon).toContain("/v1/files/submissions/");
+	expect(adminRow?.screenshots).toHaveLength(1);
+	expect(adminRow?.file).toContain(".zip");
+	const privateIcon = adminRow?.icon ?? "";
+	const privateFile = adminRow?.file ?? "";
+
+	// Pending files are not publicly readable (404), even with the URL.
+	expect((await SELF.fetch(privateIcon)).status).toBe(404);
+	expect(
+		(
+			await SELF.fetch(privateIcon, {
+				headers: { "x-admin-token": "wrong", "cf-connecting-ip": "203.0.113.142" },
+			})
+		).status,
+	).toBe(404);
+	// Malformed keys are rejected.
+	expect((await SELF.fetch(`${BASE}/v1/files/submissions/1/..%2Fsecret`)).status).toBe(404);
+
+	// With the admin token they are served with safe headers and no-store caching.
+	const iconRes = await SELF.fetch(privateIcon, { headers: adminHeaders() });
 	expect(iconRes.status).toBe(200);
 	expect(iconRes.headers.get("content-type")).toBe("image/png");
 	expect(iconRes.headers.get("x-content-type-options")).toBe("nosniff");
-	const pkgRes = await SELF.fetch(sub.file);
+	expect(iconRes.headers.get("cache-control")).toBe("private, no-store");
+	const pkgRes = await SELF.fetch(privateFile, { headers: adminHeaders() });
 	expect(pkgRes.status).toBe(200);
 	expect(pkgRes.headers.get("content-disposition")).toContain("attachment");
-	expect(new URL(sub.file).pathname).toContain(".zip");
+	expect(new URL(privateFile).pathname).toContain(".zip");
+
+	// Plain HTTP download links are rejected; only https is accepted.
+	const httpLink = submissionForm({
+		download_url: "http://example.com/app.zip",
+		icon: "",
+		screenshots: [],
+	});
+	const httpLinkRes = await SELF.fetch(`${BASE}/v1/submissions`, {
+		method: "POST",
+		headers: { authorization: `Bearer ${token}`, "cf-connecting-ip": "203.0.113.140" },
+		body: httpLink,
+	});
+	expect(httpLinkRes.status).toBe(400);
+	expect(await errorCode(httpLinkRes)).toBe("download_url_invalid");
 
 	// Pending submissions are private: not in the public list and not a known app yet.
 	const communityBefore = (await (await SELF.fetch(`${BASE}/v1/apps/community`)).json()) as {
@@ -1153,7 +1197,13 @@ it("lets signed-in users submit an app, serves uploaded files and lists it after
 	);
 
 	// Admin queue requires the admin token.
-	expect((await SELF.fetch(`${BASE}/v1/admin/submissions`)).status).toBe(401);
+	expect(
+		(
+			await SELF.fetch(`${BASE}/v1/admin/submissions`, {
+				headers: { "cf-connecting-ip": "203.0.113.143" },
+			})
+		).status,
+	).toBe(401);
 	const queue = await SELF.fetch(`${BASE}/v1/admin/submissions?status=pending`, {
 		headers: adminHeaders(),
 	});
@@ -1182,6 +1232,12 @@ it("lets signed-in users submit an app, serves uploaded files and lists it after
 	expect(listed?.name).toBe("Focus Notes");
 	expect(listed?.community).toBe(true);
 	expect(listed?.icon).toContain("/v1/files/");
+
+	// Once approved, the icon becomes public with cache + nosniff headers.
+	const publicIcon = await SELF.fetch(listed?.icon ?? "");
+	expect(publicIcon.status).toBe(200);
+	expect(publicIcon.headers.get("x-content-type-options")).toBe("nosniff");
+	expect(publicIcon.headers.get("cache-control")).toBe("public, max-age=3600");
 
 	const dl = await postJson(
 		"/v1/apps/focus-notes/download",
@@ -1288,12 +1344,24 @@ it("lets users resubmit after rejection and delete their own pending submissions
 	});
 	expect(resubmitted.status).toBe(200);
 	const resubmittedBody = (await resubmitted.json()) as {
-		submission: { status: string; adminNote: string; file: string; slug: string };
+		submission: {
+			id: number;
+			status: string;
+			adminNote: string;
+			file: string | null;
+			hasFile: boolean;
+			slug: string;
+		};
 	};
 	expect(resubmittedBody.submission.status).toBe("pending");
 	expect(resubmittedBody.submission.adminNote).toBe("");
 	expect(resubmittedBody.submission.slug).toBe("menu-clock");
-	expect(resubmittedBody.submission.file).toContain(".zip");
+	expect(resubmittedBody.submission.hasFile).toBe(true);
+	expect(resubmittedBody.submission.file).toBeNull();
+	const adminAfterResubmit = (await (
+		await SELF.fetch(`${BASE}/v1/admin/submissions?status=pending`, { headers: adminHeaders() })
+	).json()) as { submissions: { id: number; file: string }[] };
+	expect(adminAfterResubmit.submissions.find((item) => item.id === sub.id)?.file).toContain(".zip");
 
 	// Submit again with the same name -> slug stays unique.
 	const second = await SELF.fetch(`${BASE}/v1/submissions`, {

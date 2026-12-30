@@ -358,8 +358,13 @@
                 if (pkg.size > MAX_PACKAGE) { setStatus(submissionStatus, t('acct.sub.pkg.big'), 'error'); return; }
                 if (!/\.(zip|dmg|pkg)$/i.test(pkg.name || '')) { setStatus(submissionStatus, t('acct.sub.pkg.type'), 'error'); return; }
             }
+            if (downloadUrl && !/^https:\/\//i.test(downloadUrl)) {
+                setStatus(submissionStatus, t('acct.sub.url.https'), 'error');
+                subDownloadUrl.focus();
+                return;
+            }
             const editingRow = editingId ? submissionsCache.filter(function (item) { return item.id === editingId; })[0] : null;
-            const hasExistingFile = editingRow && (editingRow.file || editingRow.downloadUrl);
+            const hasExistingFile = editingRow && (editingRow.file || editingRow.downloadUrl || editingRow.hasFile);
             if (!pkg && !downloadUrl && !hasExistingFile) {
                 setStatus(submissionStatus, t('acct.sub.required.files'), 'error');
                 return;

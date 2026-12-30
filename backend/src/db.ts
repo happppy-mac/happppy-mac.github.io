@@ -907,6 +907,17 @@ export async function listApprovedSubmissions(): Promise<SubmissionRow[]> {
 	return result.results ?? [];
 }
 
+export async function findSubmissionByFileKey(
+	key: string,
+): Promise<{ id: number; status: SubmissionStatus } | null> {
+	const row = await env.DB.prepare(
+		"SELECT id, status FROM submissions WHERE icon_key = ? OR file_key = ? OR screenshot_keys LIKE ? LIMIT 1",
+	)
+		.bind(key, key, `%${key}%`)
+		.first<{ id: number; status: SubmissionStatus }>();
+	return row ? { id: row.id, status: row.status } : null;
+}
+
 export async function approvedSubmissionSlugs(): Promise<string[]> {
 	const result = await env.DB.prepare(
 		"SELECT slug FROM submissions WHERE status = 'approved'",

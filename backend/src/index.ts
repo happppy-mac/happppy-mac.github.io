@@ -40,6 +40,7 @@ import {
 	downloadsSince,
 	ensureDevSchema,
 	findEmailToken,
+	findSubmissionByFileKey,
 	findSubmissionById,
 	findSubmissionBySlug,
 	findUserByEmail,
@@ -99,6 +100,15 @@ import { aiAutoApprove, reviewSubmission } from "./ai.ts";
 import { inspectPackage } from "./inspect.ts";
 import type { SubmissionRow, SubmissionStatus } from "./db.ts";
 
+const SECURITY_HEADERS: Record<string, string> = {
+	"x-content-type-options": "nosniff",
+	"x-frame-options": "DENY",
+	"referrer-policy": "no-referrer",
+	"permissions-policy": "camera=(), microphone=(), geolocation=()",
+	"strict-transport-security": "max-age=31536000; includeSubDomains",
+	"cross-origin-resource-policy": "cross-origin",
+};
+
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const LOCAL_ORIGIN_PATTERN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
@@ -133,7 +143,10 @@ export default {
 				throw new ApiError(403, "origin_not_allowed", "This origin is not allowed to call the API");
 			}
 
-			return withHeaders(await route(request, method, path, ctx), cors);
+			return withHeaders(await route(request, method, path, ctx), {
+				...SECURITY_HEADERS,
+				...cors,
+			});
 		} catch (error) {
 			const response =
 				error instanceof ApiError
@@ -145,7 +158,7 @@ export default {
 							}),
 						),
 						fail(500, "internal_error", "Internal server error"));
-			return withHeaders(response, cors);
+			return withHeaders(response, { ...SECURITY_HEADERS, ...cors });
 		}
 	},
 };
@@ -181,7 +194,7 @@ async function route(
 	}
 	const fileMatch = path.match(/^\/v1\/files\/(.+)$/);
 	if (method === "GET" && fileMatch) {
-		return await serveFile(decodeURIComponent(fileMatch[1]));
+		return await serveFile(request, decodeURIComponent(fileMatch[1]));
 	}
 
 	// Community app submissions (user center)
@@ -1369,11 +1382,10 @@ function parseSubmissionFields(form: FormData): SubmissionFields {
 	if (rawUrl) {
 		try {
 			const parsed = new URL(rawUrl);
-			if (parsed.protocol !== "https:" && parsed.protocol !== "http:")
-				throw new Error("bad protocol");
+			if (parsed.protocol !== "https:") throw new Error("bad protocol");
 			downloadUrl = parsed.toString().slice(0, 500);
 		} catch {
-			throw new ApiError(400, "download_url_invalid", "Download link must be a valid http(s) URL");
+			throw new ApiError(400, "download_url_invalid", "Download link must start with https://");
 		}
 	}
 	return {
@@ -1416,7 +1428,13 @@ async function deleteSubmissionFiles(row: SubmissionRow): Promise<void> {
 	await Promise.all(keys.map((key) => env.UPLOADS.delete(key).catch(() => undefined)));
 }
 
-function serializeSubmission(row: SubmissionRow, origin: string) {
+function serializeSubmission(row: SubmissionRow, origin: string, opts: { admin?: boolean } = {}) {
+	const isPublic = row.status === "approved" || !!opts.admin;
+	const iconUrl = isPublic ? uploadedFileUrl(origin, row.icon_key) : null;
+	const shotUrls = isPublic
+		? parseScreenshotKeys(row.screenshot_keys).map((key) => uploadedFileUrl(origin, key))
+		: [];
+	const fileUrl = isPublic ? uploadedFileUrl(origin, row.file_key) : null;
 	return {
 		id: row.id,
 		slug: row.slug,
@@ -1435,11 +1453,10 @@ function serializeSubmission(row: SubmissionRow, origin: string) {
 		createdAt: row.created_at,
 		updatedAt: row.updated_at,
 		reviewedAt: row.reviewed_at,
-		icon: uploadedFileUrl(origin, row.icon_key),
-		screenshots: parseScreenshotKeys(row.screenshot_keys).map((key) =>
-			uploadedFileUrl(origin, key),
-		),
-		file: uploadedFileUrl(origin, row.file_key) ?? row.download_url ?? null,
+		icon: iconUrl,
+		screenshots: shotUrls,
+		file: fileUrl ?? row.download_url ?? null,
+		hasFile: !!row.file_key,
 		downloadUrl: row.download_url,
 		fileName: row.file_name,
 		packageInfo: parsePackageInfoJson(row.package_info),
@@ -1484,11 +1501,38 @@ async function communityApps(request: Request): Promise<Response> {
 	return json({ apps });
 }
 
-async function serveFile(rawKey: string): Promise<Response> {
+const FILE_KEY_PATTERN = /^submissions\/\d+\/[a-z0-9]+-(icon|shot-\d+|package\.(zip|dmg|pkg))$/;
+
+async function serveFile(request: Request, rawKey: string): Promise<Response> {
 	const key = rawKey.trim();
-	if (!key.startsWith("submissions/") || key.includes("..") || key.length > 200) {
+	if (!FILE_KEY_PATTERN.test(key)) {
 		throw new ApiError(404, "file_not_found", "File not found");
 	}
+	const ipHash = await sha256Hex(`mqa-file:${clientIp(request)}`);
+	const quota = await consumeRateLimit("file-ip", ipHash, 600, 60 * 60 * 1000);
+	if (!quota.allowed) {
+		throw new ApiError(429, "rate_limited", "Too many requests. Please try again later.");
+	}
+
+	// Only files of approved apps are public. Pending / rejected uploads are
+	// visible to the admin only (authenticated with the admin token).
+	const owner = await findSubmissionByFileKey(key);
+	if (!owner) {
+		throw new ApiError(404, "file_not_found", "File not found");
+	}
+	let adminView = false;
+	if (owner.status !== "approved" && request.headers.get("x-admin-token")) {
+		try {
+			await requireAdmin(request);
+			adminView = true;
+		} catch {
+			adminView = false;
+		}
+	}
+	if (owner.status !== "approved" && !adminView) {
+		throw new ApiError(404, "file_not_found", "File not found");
+	}
+
 	const object = await env.UPLOADS.getWithMetadata<{ contentType?: string; fileName?: string }>(
 		key,
 		{
@@ -1501,15 +1545,13 @@ async function serveFile(rawKey: string): Promise<Response> {
 	const contentType = object.metadata?.contentType || "application/octet-stream";
 	const headers = new Headers({
 		"content-type": contentType,
-		"cache-control": "public, max-age=86400",
+		"cache-control": adminView ? "private, no-store" : "public, max-age=3600",
 		"x-content-type-options": "nosniff",
 		"content-security-policy": "default-src 'none'; sandbox",
 	});
 	if (contentType === "application/octet-stream") {
-		headers.set(
-			"content-disposition",
-			`attachment; filename="${object.metadata?.fileName || "download.bin"}"`,
-		);
+		const fileName = (object.metadata?.fileName || "download.bin").replace(/["\\\r\n]/g, "_");
+		headers.set("content-disposition", `attachment; filename="${fileName}"`);
 	}
 	return new Response(object.value, { status: 200, headers });
 }
@@ -1716,6 +1758,15 @@ async function createSubmission(request: Request, ctx: ExecutionContext): Promis
 			"Too many submissions today. Please try again tomorrow.",
 		);
 	}
+	const submitIpHash = await sha256Hex(`mqa-submit:${clientIp(request)}`);
+	const ipQuota = await consumeRateLimit("submit-ip", submitIpHash, 30, 24 * 60 * 60 * 1000);
+	if (!ipQuota.allowed) {
+		throw new ApiError(
+			429,
+			"rate_limited",
+			"Too many submissions from this network. Please try again tomorrow.",
+		);
+	}
 	if ((await countPendingSubmissionsByUser(auth.user.id)) >= 3) {
 		throw new ApiError(
 			429,
@@ -1845,7 +1896,7 @@ async function adminListSubmissions(request: Request): Promise<Response> {
 	const rows = await listSubmissionsForAdmin(status, limit, offset);
 	return json({
 		submissions: rows.map((row) => ({
-			...serializeSubmission(row, origin),
+			...serializeSubmission(row, origin, { admin: true }),
 			userEmail: row.user_email,
 			userName: row.user_name,
 		})),

@@ -270,3 +270,13 @@ backend/
   - `no_app_bundle` → 扣分但不直接拒绝（命令行工具可能没有 .app 包）
   - `packageInfo` 也会原样传给 AI，提示与简介矛盾时拒绝或转复核
 - 管理后台的提交卡片新增「安装包检查」一行，显示格式、文件数、包内名称/版本/Bundle ID、标记和文件列表
+
+## 安全加固
+
+- 所有 API 响应统一附带安全头：`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer`、`Permissions-Policy`、`Strict-Transport-Security`、`Cross-Origin-Resource-Policy: cross-origin`
+- 上传文件访问控制：只有**已通过**软件的图标 / 截图 / 安装包可以公开读取（缓存 1 小时）；待审核、已拒绝的提交文件只有带管理员令牌的请求能读，其他一律 404（不暴露是否存在）。文件 key 用严格正则校验，`GET /v1/files/...` 按 IP 限流（600 次/小时）
+- 提交表单里的下载链接只允许 `https://`
+- `POST /v1/submissions` 同时按用户（10 次/天）和按 IP（30 次/天）限流，每人最多 3 条待审核
+- 安装包检查使用带上限的流式解压（单个 plist / 目录最多 128 KB–2 MB），防止压缩炸弹耗尽 Worker 内存
+- 管理后台查看待审核文件时，由前端带 `x-admin-token` 读取为本地 blob 再显示，不把私有文件暴露成公开链接
+- 网站所有页面加入 `Content-Security-Policy` meta（只允许本站脚本/样式/字体、本站与 API 的连接、本站/API/blob 图片，禁用 object / frame）
