@@ -2190,7 +2190,39 @@ async function runAiModerationForUpdate(row: SubmissionUpdateRow): Promise<Submi
 		aiReason: verdict.reason,
 		reviewedAt,
 	});
-	return (await findUpdateById(row.id)) ?? row;
+	const updated = (await findUpdateById(row.id)) ?? row;
+	if (status === "approved") {
+		// Auto-approved update: push it live right away, same as an admin approval.
+		await applyApprovedUpdate(updated);
+	}
+	return updated;
+}
+
+/**
+ * Switch a submission to an approved update's content and delete files that are
+ * no longer referenced (old submission files + files of superseded updates).
+ */
+async function applyApprovedUpdate(row: SubmissionUpdateRow): Promise<void> {
+	const submission = await findSubmissionById(row.submission_id);
+	if (!submission) return;
+	const oldKeys = new Set<string>();
+	if (submission.icon_key) oldKeys.add(submission.icon_key);
+	if (submission.file_key) oldKeys.add(submission.file_key);
+	for (const key of parseScreenshotKeys(submission.screenshot_keys)) oldKeys.add(key);
+	const history = await listUpdatesForAdmin("approved", 100, 0);
+	for (const item of history) {
+		if (item.submission_id !== submission.id) continue;
+		if (item.icon_key) oldKeys.add(item.icon_key);
+		if (item.file_key) oldKeys.add(item.file_key);
+		for (const key of parseScreenshotKeys(item.screenshot_keys)) oldKeys.add(key);
+	}
+	await applyUpdateToSubmission(row, row.reviewed_at ?? new Date().toISOString());
+	const newKeys = new Set<string>();
+	if (row.icon_key) newKeys.add(row.icon_key);
+	if (row.file_key) newKeys.add(row.file_key);
+	for (const key of parseScreenshotKeys(row.screenshot_keys)) newKeys.add(key);
+	const stale = [...oldKeys].filter((key) => !newKeys.has(key));
+	await Promise.all(stale.map((key) => env.UPLOADS.delete(key).catch(() => undefined)));
 }
 
 function notifyUpdateOwner(
@@ -2403,20 +2435,7 @@ async function adminApproveUpdate(id: number): Promise<Response> {
 	if (row.status !== "approved") {
 		const submission = await findSubmissionById(row.submission_id);
 		if (!submission) throw new ApiError(404, "submission_not_found", "Submission not found");
-		const oldKeys = new Set<string>();
-		if (submission.icon_key) oldKeys.add(submission.icon_key);
-		if (submission.file_key) oldKeys.add(submission.file_key);
-		for (const key of parseScreenshotKeys(submission.screenshot_keys)) oldKeys.add(key);
-		// Older approved updates may still hold files that the new version no longer uses.
-		const history = await listUpdatesForAdmin("approved", 100, 0);
-		for (const item of history) {
-			if (item.submission_id === submission.id) {
-				for (const key of parseScreenshotKeys(item.screenshot_keys)) oldKeys.add(key);
-				if (item.icon_key) oldKeys.add(item.icon_key);
-				if (item.file_key) oldKeys.add(item.file_key);
-			}
-		}
-		await applyUpdateToSubmission(row, now);
+		await applyApprovedUpdate({ ...row, reviewed_at: now });
 		await setUpdateReview({
 			id,
 			status: "approved",
@@ -2426,12 +2445,6 @@ async function adminApproveUpdate(id: number): Promise<Response> {
 			aiReason: row.ai_reason,
 			reviewedAt: now,
 		});
-		const newKeys = new Set<string>();
-		if (row.icon_key) newKeys.add(row.icon_key);
-		if (row.file_key) newKeys.add(row.file_key);
-		for (const key of parseScreenshotKeys(row.screenshot_keys)) newKeys.add(key);
-		const stale = [...oldKeys].filter((key) => !newKeys.has(key));
-		await Promise.all(stale.map((key) => env.UPLOADS.delete(key).catch(() => undefined)));
 	}
 	const updated = (await findUpdateById(id)) ?? row;
 	audit("update.approved", { id: updated.id, submissionId: updated.submission_id });
@@ -2479,9 +2492,20 @@ async function adminRejectUpdate(request: Request, id: number): Promise<Response
 async function adminDeleteUpdate(id: number): Promise<Response> {
 	const row = await findUpdateById(id);
 	if (!row) throw new ApiError(404, "update_not_found", "Update not found");
-	// Approved updates may still own the live file keys of the submission: only drop the record.
+	// Approved updates may still own the live file keys of the submission: keep those,
+	// delete only files that the live submission no longer references.
 	if (row.status !== "approved") {
 		await deleteUpdateOwnFiles(row);
+	} else {
+		const submission = await findSubmissionById(row.submission_id);
+		const liveKeys = new Set<string>();
+		if (submission) {
+			if (submission.icon_key) liveKeys.add(submission.icon_key);
+			if (submission.file_key) liveKeys.add(submission.file_key);
+			for (const key of parseScreenshotKeys(submission.screenshot_keys)) liveKeys.add(key);
+		}
+		const orphaned = updateOwnedKeys(row).filter((key) => !liveKeys.has(key));
+		await Promise.all(orphaned.map((key) => env.UPLOADS.delete(key).catch(() => undefined)));
 	}
 	await deleteUpdateRow(row.id);
 	audit("update.deletedByAdmin", { id: row.id, status: row.status });
