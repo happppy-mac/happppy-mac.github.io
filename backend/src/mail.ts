@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { connect } from "cloudflare:sockets";
 
 /** Placeholder value stored in unconfigured secret slots so deploys succeed. */
 export function isPlaceholderSecret(value: string | undefined): boolean {
@@ -19,12 +20,19 @@ function resendKey(): string {
  * MAIL_PROVIDER=auto (default): Brevo when BREVO_API_KEY is set, otherwise Resend.
  * MAIL_PROVIDER=brevo / resend forces one provider.
  */
-function mailProvider(): "brevo" | "resend" | null {
+function smtpPass(): string {
+	return (env.SMTP_PASS ?? "").trim();
+}
+
+function mailProvider(): "smtp" | "brevo" | "resend" | null {
 	const preferred = (env.MAIL_PROVIDER ?? "auto").trim().toLowerCase();
+	const hasSmtp = !isPlaceholderSecret(smtpPass());
 	const hasBrevo = !isPlaceholderSecret(brevoKey());
 	const hasResend = !isPlaceholderSecret(resendKey());
+	if (preferred === "smtp") return hasSmtp ? "smtp" : null;
 	if (preferred === "brevo") return hasBrevo ? "brevo" : null;
 	if (preferred === "resend") return hasResend ? "resend" : null;
+	if (hasSmtp) return "smtp";
 	if (hasBrevo) return "brevo";
 	return hasResend ? "resend" : null;
 }
@@ -128,6 +136,163 @@ async function sendViaBrevo(apiKey: string, input: MailInput): Promise<boolean> 
 	}
 }
 
+// ---------- SMTP (e.g. iCloud Mail smtp.mail.me.com:465 with an app-specific password) ----------
+
+function encodeHeaderWord(value: string): string {
+	if (/^[\x20-\x7e]*$/.test(value)) return value;
+	const bytes = new TextEncoder().encode(value);
+	let binary = "";
+	for (const byte of bytes) binary += String.fromCharCode(byte);
+	return `=?UTF-8?B?${btoa(binary)}?=`;
+}
+
+function base64Lines(text: string, width = 76): string[] {
+	const bytes = new TextEncoder().encode(text);
+	let binary = "";
+	for (const byte of bytes) binary += String.fromCharCode(byte);
+	const encoded = btoa(binary);
+	const lines: string[] = [];
+	for (let i = 0; i < encoded.length; i += width) lines.push(encoded.slice(i, i + width));
+	return lines.length ? lines : [""];
+}
+
+/** Build a plain-text RFC 5322 message (exported for tests). */
+export function buildSmtpMessage(input: {
+	fromName: string;
+	fromEmail: string;
+	to: string;
+	subject: string;
+	text: string;
+}): string {
+	const domain = input.fromEmail.split("@")[1] || "localhost";
+	const messageId = `<${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 10)}@${domain}>`;
+	const headers = [
+		`From: ${encodeHeaderWord(input.fromName)} <${input.fromEmail}>`,
+		`To: <${input.to}>`,
+		`Subject: ${encodeHeaderWord(input.subject)}`,
+		`Date: ${new Date().toUTCString()}`,
+		`Message-ID: ${messageId}`,
+		"MIME-Version: 1.0",
+		"Content-Type: text/plain; charset=utf-8",
+		"Content-Transfer-Encoding: base64",
+	];
+	const body = base64Lines(input.text);
+	const raw = [...headers, "", ...body].join("\r\n");
+	// Dot-stuffing for SMTP DATA.
+	return raw
+		.split("\r\n")
+		.map((line) => (line.startsWith(".") ? `.${line}` : line))
+		.join("\r\n");
+}
+
+function base64Utf8(value: string): string {
+	const bytes = new TextEncoder().encode(value);
+	let binary = "";
+	for (const byte of bytes) binary += String.fromCharCode(byte);
+	return btoa(binary);
+}
+
+async function sendViaSmtp(input: MailInput): Promise<boolean> {
+	const host = (env.SMTP_HOST ?? "").trim() || "smtp.mail.me.com";
+	const port = Number.parseInt(env.SMTP_PORT ?? "", 10) || 465;
+	const from = parseFrom(mailFrom());
+	const fallbackUser = from.email.endsWith("@resend.dev") ? "" : from.email;
+	const user = (env.SMTP_USER ?? "").trim() || fallbackUser;
+	const pass = smtpPass();
+	const fromEmail = from.email.endsWith("@resend.dev") && user ? user : from.email;
+	if (!user) {
+		console.error(JSON.stringify({ message: "smtp send failed", reason: "smtp_user_missing" }));
+		return false;
+	}
+
+	let socket: ReturnType<typeof connect> | null = null;
+	try {
+		socket = connect(
+			{ hostname: host, port },
+			{ secureTransport: port === 465 ? "on" : "starttls", allowHalfOpen: false },
+		);
+		const writer = socket.writable.getWriter();
+		const reader = socket.readable.getReader();
+		const decoder = new TextDecoder();
+
+		const readResponse = async (): Promise<{ code: number; text: string }> => {
+			let buffer = "";
+			for (;;) {
+				const { value, done } = await reader.read();
+				if (done) break;
+				buffer += decoder.decode(value, { stream: true });
+				const lines = buffer.split("\r\n");
+				// Keep the incomplete last line in the buffer.
+				for (let i = 0; i < lines.length - 1; i += 1) {
+					const line = lines[i];
+					if (/^\d{3} /.test(line)) {
+						return { code: Number(line.slice(0, 3)), text: line };
+					}
+				}
+				buffer = lines[lines.length - 1] ?? "";
+			}
+			return { code: 0, text: buffer };
+		};
+		const send = async (command: string): Promise<void> => {
+			await writer.write(new TextEncoder().encode(`${command}\r\n`));
+		};
+		const expect = async (expected: number[], step: string): Promise<void> => {
+			const res = await readResponse();
+			if (!expected.includes(res.code)) {
+				throw new Error(`${step}: unexpected SMTP reply ${res.code} ${res.text.slice(0, 80)}`);
+			}
+		};
+
+		await expect([220], "greeting");
+		await send("EHLO mqa-maclite.workers.dev");
+		await expect([250], "EHLO");
+		await send("AUTH LOGIN");
+		await expect([334], "AUTH LOGIN");
+		await send(base64Utf8(user));
+		await expect([334], "username");
+		await send(base64Utf8(pass));
+		await expect([235], "password");
+		await send(`MAIL FROM:<${fromEmail}>`);
+		await expect([250], "MAIL FROM");
+		await send(`RCPT TO:<${input.to}>`);
+		await expect([250, 251], "RCPT TO");
+		await send("DATA");
+		await expect([354], "DATA");
+		const message = buildSmtpMessage({
+			fromName: from.name,
+			fromEmail,
+			to: input.to,
+			subject: input.subject,
+			text: input.text,
+		});
+		await writer.write(new TextEncoder().encode(`${message}\r\n.\r\n`));
+		await expect([250], "message body");
+		await send("QUIT").catch(() => undefined);
+		try {
+			await writer.close();
+		} catch {
+			// ignore
+		}
+		return true;
+	} catch (error) {
+		console.error(
+			JSON.stringify({
+				message: "smtp send failed",
+				error: error instanceof Error ? error.message : String(error),
+			}),
+		);
+		return false;
+	} finally {
+		if (socket) {
+			try {
+				await socket.close().catch(() => undefined);
+			} catch {
+				// ignore
+			}
+		}
+	}
+}
+
 function devLog(input: MailInput): boolean {
 	if (env.LOCAL_DEV === "true") {
 		console.log(
@@ -149,6 +314,7 @@ function devLog(input: MailInput): boolean {
  */
 export async function sendEmail(input: MailInput): Promise<boolean> {
 	const provider = mailProvider();
+	if (provider === "smtp") return await sendViaSmtp(input);
 	if (provider === "brevo") return await sendViaBrevo(brevoKey(), input);
 	if (provider === "resend") return await sendViaResend(resendKey(), input);
 	return devLog(input);
@@ -182,6 +348,17 @@ export async function sendBroadcast(
 			return { sent: recipients.length, failed: 0 };
 		}
 		throw new Error("email_not_configured");
+	}
+
+	if (provider === "smtp") {
+		let sent = 0;
+		let failed = 0;
+		for (const to of recipients) {
+			const ok = await sendViaSmtp({ to, subject, text });
+			if (ok) sent += 1;
+			else failed += 1;
+		}
+		return { sent, failed };
 	}
 
 	if (provider === "brevo") {

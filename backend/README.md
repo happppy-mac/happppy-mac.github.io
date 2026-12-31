@@ -349,3 +349,11 @@ backend/
 - Brevo 没有批量接口，群发通知会并发 5 封逐个发送；Resend 仍走 50 封一批的 batch 接口
 - 启用 Brevo 的步骤：注册 Brevo 免费账号 → Senders, Domains & Dedicated IPs → Senders 添加并发件邮箱 → 点邮件里的确认链接 → SMTP & API → API Keys 生成密钥 → 设为 Worker secret `BREVO_API_KEY`，把 `MAIL_FROM` 改成该发件邮箱后重新部署
 - 用 iCloud / Gmail 等公共邮箱当发件人送达率不稳定（DMARC 对不上），长期仍建议绑定自己的域名（Resend 或 Brevo 都支持）
+
+## 邮件：SMTP 直连（iCloud 邮箱等，无需域名/Brevo）
+
+- `mail.ts` 新增 SMTP 发信（用 `cloudflare:sockets` 直连，465 隐式 TLS / 587 STARTTLS，AUTH LOGIN，UTF-8 标题与 base64 正文、点号转义）
+- 选择顺序：`MAIL_PROVIDER` 显式指定 smtp/brevo/resend；`auto` 时 `SMTP_PASS` → `BREVO_API_KEY` → `RESEND_API_KEY`
+- 所需的 Worker 变量：`SMTP_HOST`（默认 `smtp.mail.me.com`）、`SMTP_PORT`（默认 465）、`SMTP_USER`（邮箱地址）、`SMTP_PASS`（密钥，iCloud「App 专用密码」），发件人 `MAIL_FROM` 设为同一邮箱
+- iCloud 邮箱：Apple ID 开启双重认证 → appleid.apple.com「App 专用密码」生成一串 xxxx-xxxx-xxxx-xxxx → 填入 `SMTP_PASS`
+- 测试 `buildSmtpMessage` 的 UTF-8 主题编码、base64 换行与点号转义（32 个测试通过）

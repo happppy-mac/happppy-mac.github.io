@@ -41,6 +41,11 @@ export default defineConfig(({ mode }) => {
 				// Email provider: "auto" (Brevo if BREVO_API_KEY set, else Resend), "brevo" or "resend"
 				MAIL_PROVIDER: bindings.text("auto"),
 				BREVO_API_KEY: bindings.secret(),
+				// SMTP sending with an existing mailbox (e.g. iCloud Mail + app-specific password)
+				SMTP_HOST: bindings.text("smtp.mail.me.com"),
+				SMTP_PORT: bindings.text("465"),
+				SMTP_USER: bindings.text(""),
+				SMTP_PASS: bindings.secret(),
 				MAIL_FROM: bindings.text("MQA MacLite <onboarding@resend.dev>"),
 				// GitHub OAuth app (Settings -> Developer settings -> OAuth Apps)
 				GITHUB_CLIENT_ID: bindings.text("Ov23likIWTZX2v8j2B1n"),

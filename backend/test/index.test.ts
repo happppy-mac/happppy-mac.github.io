@@ -10,6 +10,7 @@ import {
 	namesMatch,
 } from "../src/ai.ts";
 import { inspectPackage } from "../src/inspect.ts";
+import { buildSmtpMessage } from "../src/mail.ts";
 
 const BASE = "https://example.com";
 const ADMIN_TOKEN = "test-admin-token";
@@ -2083,6 +2084,39 @@ it("accepts GitHub Releases links up to 1 GB and rejects other hosts", async () 
 		}),
 	});
 	expect(allowed.status).toBe(201);
+});
+
+it("builds valid plain-text SMTP messages with UTF-8 headers and base64 body", () => {
+	const msg = buildSmtpMessage({
+		fromName: "MQA MacLite",
+		fromEmail: "maxtt.q@icloud.com",
+		to: "user@example.com",
+		subject: "验证你的邮箱 · Verify your email",
+		text: "Hello!\n.leading dot line\n再见",
+	});
+	expect(msg).toContain("From: MQA MacLite <maxtt.q@icloud.com>");
+	expect(msg).toContain("To: <user@example.com>");
+	// Non-ASCII subject is RFC 2047 base64 encoded.
+	expect(msg).toMatch(/Subject: =\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=/);
+	expect(msg).toContain("Content-Type: text/plain; charset=utf-8");
+	expect(msg).toContain("Content-Transfer-Encoding: base64");
+	// Body is base64 (so the literal dot line is not present) and lines are <= 76 chars.
+	const body = msg.split("\r\n\r\n")[1] || "";
+	const lines = body.split("\r\n");
+	expect(lines.every((line) => line.length <= 76)).toBe(true);
+	const binary = atob(lines.join(""));
+	const decoded = new TextDecoder().decode(Uint8Array.from(binary, (ch) => ch.charCodeAt(0)));
+	expect(decoded).toBe("Hello!\n.leading dot line\n再见");
+
+	// Plain ASCII subject stays readable.
+	const plain = buildSmtpMessage({
+		fromName: "MQA",
+		fromEmail: "a@b.com",
+		to: "c@d.com",
+		subject: "Plain subject",
+		text: "hi",
+	});
+	expect(plain).toContain("Subject: Plain subject");
 });
 
 async function errorCode(response: Response): Promise<string> {
