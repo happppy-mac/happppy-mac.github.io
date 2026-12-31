@@ -67,6 +67,8 @@ backend/              后端 API（Cloudflare Worker + D1），部署和接口�
 2. 站长在 `admin.html` 的「软件提交（AI 预审）」面板里查看 AI 结论，一键「通过并上架」或「拒绝并写备注」。
 3. 通过的软件会出现在 Software 列表、下载统计和 Top Charts 里，也会出现在 `submit.html` 的「My submissions」。
 
+安装包 ≤ 24 MB 直接上传；更大的（最大 1 GB）放到 GitHub Releases 后把直链填到「GitHub Releases download link」，后端用 HTTP Range 远程读取包内信息做预检，这类提交一律进人工审核。
+
 已上架的软件可以点 **Update** 自助发布新版本：新版本先进入审核，期间旧版本继续在线；每个账号每天最多上传 **5 次**（新软件、修改、更新合计）。
 
 安全方面：待审核 / 被拒绝的提交文件只有站长后台能看到（其他人访问一律 404），已上架的软件文件才会公开；下载链接只接受 https；上传和文件读取都有限流，页面加了 CSP，安装包检查使用限量的流式解压防止压缩炸弹。

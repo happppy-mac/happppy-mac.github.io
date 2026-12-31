@@ -109,7 +109,7 @@ import {
 } from "./mail.ts";
 import { aiAutoApprove, moderateImages, reviewSubmission } from "./ai.ts";
 import type { ImageInput } from "./ai.ts";
-import { inspectPackage } from "./inspect.ts";
+import { inspectPackage, inspectRemotePackage, isAllowedDownloadHost } from "./inspect.ts";
 import type { SubmissionRow, SubmissionStatus, SubmissionUpdateRow } from "./db.ts";
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -1442,13 +1442,23 @@ function parseSubmissionFields(form: FormData): SubmissionFields {
 	}
 	let downloadUrl: string | null = null;
 	if (rawUrl) {
+		let parsed: URL | null = null;
 		try {
-			const parsed = new URL(rawUrl);
-			if (parsed.protocol !== "https:") throw new Error("bad protocol");
-			downloadUrl = parsed.toString().slice(0, 500);
+			parsed = new URL(rawUrl);
 		} catch {
+			parsed = null;
+		}
+		if (!parsed || parsed.protocol !== "https:") {
 			throw new ApiError(400, "download_url_invalid", "Download link must start with https://");
 		}
+		if (!isAllowedDownloadHost(parsed.hostname)) {
+			throw new ApiError(
+				400,
+				"download_host_not_allowed",
+				"Download links must be GitHub Releases links (github.com)",
+			);
+		}
+		downloadUrl = parsed.toString().slice(0, 500);
 	}
 	return {
 		name,
@@ -1842,6 +1852,27 @@ function imageForceReviewReason(
 	return undefined;
 }
 
+const EXTERNAL_LINK_REVIEW_REASON = "external download link — please confirm manually";
+
+function buildForceReviewReason(...parts: Array<string | undefined>): string | undefined {
+	const list = parts.filter((part): part is string => !!part);
+	return list.length ? list.join("; ") : undefined;
+}
+
+/**
+ * External packages (GitHub Releases, up to 1 GB) are inspected remotely with small
+ * HTTP Range requests instead of being uploaded to KV.
+ */
+async function inspectExternalLink(url: string): Promise<{ packageInfo: string; size: string }> {
+	if (env.LOCAL_DEV === "true") {
+		// Local dev / tests have no outbound network: accept the link without remote inspection.
+		return { packageInfo: JSON.stringify({ format: "link", valid: true, flags: [] }), size: "" };
+	}
+	const result = await inspectRemotePackage(url);
+	if (!result.ok) throw new ApiError(400, result.code, result.message);
+	return { packageInfo: JSON.stringify(result.packageInfo), size: formatFileSize(result.size) };
+}
+
 const UPLOADS_PER_DAY = 5;
 const PENDING_SUBMISSIONS_LIMIT = 5;
 const IP_UPLOADS_PER_DAY = 30;
@@ -1917,6 +1948,7 @@ async function createSubmission(request: Request, ctx: ExecutionContext): Promis
 
 	let row: SubmissionRow;
 	const images: ImageInput[] = [];
+	let externalLink = false;
 	try {
 		const stored = await storeSubmissionFiles(
 			form,
@@ -1925,13 +1957,21 @@ async function createSubmission(request: Request, ctx: ExecutionContext): Promis
 			true,
 			images,
 		);
+		let packageInfo = stored.packageInfo ?? "";
+		let size = stored.size;
+		if (!stored.fileKey && fields.downloadUrl) {
+			const remote = await inspectExternalLink(fields.downloadUrl);
+			packageInfo = remote.packageInfo;
+			size = remote.size;
+			externalLink = true;
+		}
 		await updateSubmissionFiles(created.id, {
 			iconKey: stored.iconKey,
 			screenshotKeys: JSON.stringify(stored.screenshotKeys),
 			fileKey: stored.fileKey,
 			fileName: stored.fileName,
-			size: stored.size,
-			packageInfo: stored.packageInfo ?? "",
+			size,
+			packageInfo,
 		});
 		row = (await findSubmissionById(created.id)) ?? created;
 	} catch (error) {
@@ -1948,7 +1988,13 @@ async function createSubmission(request: Request, ctx: ExecutionContext): Promis
 		throw new ApiError(400, "image_rejected", IMAGE_REJECTED_MESSAGE);
 	}
 
-	row = await runAiModeration(row, imageForceReviewReason(imageVerdict, images.length));
+	row = await runAiModeration(
+		row,
+		buildForceReviewReason(
+			imageForceReviewReason(imageVerdict, images.length),
+			externalLink ? EXTERNAL_LINK_REVIEW_REASON : undefined,
+		),
+	);
 	audit("submission.created", {
 		id: row.id,
 		slug: row.slug,
@@ -1996,6 +2042,7 @@ async function resubmitSubmission(
 	const form = await readUploadForm(request);
 	const fields = parseSubmissionFields(form);
 	const images: ImageInput[] = [];
+	let externalLink = false;
 	const stored = await storeSubmissionFiles(
 		form,
 		`submissions/${existing.id}`,
@@ -2010,22 +2057,30 @@ async function resubmitSubmission(
 			"Please upload a package or paste a download link",
 		);
 	}
+	let packageInfo = stored.packageInfo ?? "";
+	let size = stored.size;
+	if (!stored.fileKey && fields.downloadUrl) {
+		const remote = await inspectExternalLink(fields.downloadUrl);
+		packageInfo = remote.packageInfo;
+		size = remote.size;
+		externalLink = true;
+	}
 	await updateSubmissionContent(existing.id, {
 		...fields,
-		size: stored.size,
+		size,
 		iconKey: stored.iconKey,
 		screenshotKeys: JSON.stringify(stored.screenshotKeys),
 		fileKey: stored.fileKey,
 		fileName: stored.fileName,
 	});
-	if (stored.packageInfo !== null) {
+	if (stored.packageInfo !== null || externalLink) {
 		await updateSubmissionFiles(existing.id, {
 			iconKey: stored.iconKey,
 			screenshotKeys: JSON.stringify(stored.screenshotKeys),
 			fileKey: stored.fileKey,
 			fileName: stored.fileName,
-			size: stored.size,
-			packageInfo: stored.packageInfo,
+			size,
+			packageInfo,
 		});
 	}
 	let row = (await findSubmissionById(existing.id)) ?? existing;
@@ -2036,7 +2091,13 @@ async function resubmitSubmission(
 		audit("submission.imageRejected", { userId: auth.user.id });
 		throw new ApiError(400, "image_rejected", IMAGE_REJECTED_MESSAGE);
 	}
-	row = await runAiModeration(row, imageForceReviewReason(imageVerdict, images.length));
+	row = await runAiModeration(
+		row,
+		buildForceReviewReason(
+			imageForceReviewReason(imageVerdict, images.length),
+			externalLink ? EXTERNAL_LINK_REVIEW_REASON : undefined,
+		),
+	);
 	audit("submission.resubmitted", {
 		id: row.id,
 		userId: auth.user.id,
@@ -2358,6 +2419,7 @@ async function createUpdate(
 
 	let updateRow: SubmissionUpdateRow;
 	const images: ImageInput[] = [];
+	let externalLink = false;
 	try {
 		const stored = await storeSubmissionFiles(
 			form,
@@ -2373,14 +2435,26 @@ async function createUpdate(
 				"Please upload a package or paste a download link",
 			);
 		}
-		const packageInfo = stored.packageInfo ?? submission.package_info;
+		let packageInfo = stored.packageInfo ?? submission.package_info;
+		let size = stored.size;
+		let fileKey = stored.fileKey;
+		let fileName = stored.fileName;
+		if (stored.packageInfo === null && fields.downloadUrl) {
+			// No new package uploaded: the update switches to the external download link.
+			const remote = await inspectExternalLink(fields.downloadUrl);
+			packageInfo = remote.packageInfo;
+			size = remote.size;
+			fileKey = null;
+			fileName = null;
+			externalLink = true;
+		}
 		await updateSubmissionUpdateContent(created.id, {
 			...fields,
-			size: stored.size,
+			size,
 			iconKey: stored.iconKey,
 			screenshotKeys: JSON.stringify(stored.screenshotKeys),
-			fileKey: stored.fileKey,
-			fileName: stored.fileName,
+			fileKey,
+			fileName,
 			packageInfo,
 		});
 		updateRow = (await findUpdateById(created.id)) ?? created;
@@ -2400,7 +2474,10 @@ async function createUpdate(
 
 	updateRow = await runAiModerationForUpdate(
 		updateRow,
-		imageForceReviewReason(imageVerdict, images.length),
+		buildForceReviewReason(
+			imageForceReviewReason(imageVerdict, images.length),
+			externalLink ? EXTERNAL_LINK_REVIEW_REASON : undefined,
+		),
 	);
 	audit("update.created", {
 		id: updateRow.id,
@@ -2432,6 +2509,7 @@ async function resubmitUpdate(
 	await consumeUploadQuota(request, auth.user.id);
 
 	const images: ImageInput[] = [];
+	let externalLink = false;
 	const stored = await storeSubmissionFiles(form, `updates/${existing.id}`, existing, true, images);
 	if (!stored.fileKey && !fields.downloadUrl) {
 		throw new ApiError(
@@ -2440,14 +2518,25 @@ async function resubmitUpdate(
 			"Please upload a package or paste a download link",
 		);
 	}
-	const packageInfo = stored.packageInfo ?? existing.package_info;
+	let packageInfo = stored.packageInfo ?? existing.package_info;
+	let size = stored.size;
+	let fileKey = stored.fileKey;
+	let fileName = stored.fileName;
+	if (stored.packageInfo === null && fields.downloadUrl) {
+		const remote = await inspectExternalLink(fields.downloadUrl);
+		packageInfo = remote.packageInfo;
+		size = remote.size;
+		fileKey = null;
+		fileName = null;
+		externalLink = true;
+	}
 	await updateSubmissionUpdateContent(existing.id, {
 		...fields,
-		size: stored.size,
+		size,
 		iconKey: stored.iconKey,
 		screenshotKeys: JSON.stringify(stored.screenshotKeys),
-		fileKey: stored.fileKey,
-		fileName: stored.fileName,
+		fileKey,
+		fileName,
 		packageInfo,
 	});
 	let updated = (await findUpdateById(existing.id)) ?? existing;
@@ -2460,7 +2549,10 @@ async function resubmitUpdate(
 	}
 	updated = await runAiModerationForUpdate(
 		updated,
-		imageForceReviewReason(imageVerdict, images.length),
+		buildForceReviewReason(
+			imageForceReviewReason(imageVerdict, images.length),
+			externalLink ? EXTERNAL_LINK_REVIEW_REASON : undefined,
+		),
 	);
 	audit("update.resubmitted", {
 		id: updated.id,

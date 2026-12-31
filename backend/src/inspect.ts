@@ -544,3 +544,397 @@ export async function inspectPackage(bytes: Uint8Array, ext: string): Promise<Pa
 	base.flags.push("invalid_package");
 	return base;
 }
+
+// ---------- Remote inspection for external download links (Option B: GitHub Releases) ----------
+
+/** Packages hosted outside Workers KV may be up to 1 GB. */
+export const MAX_REMOTE_PACKAGE_BYTES = 1024 * 1024 * 1024;
+const REMOTE_MAX_BYTES_READ = 2 * 1024 * 1024;
+const REMOTE_TIMEOUT_MS = 8000;
+const REMOTE_MAX_REDIRECTS = 5;
+
+/** Only trusted code-hosting/CDN hosts are accepted for external download links. */
+export function isAllowedDownloadHost(hostname: string): boolean {
+	const host = String(hostname || "").toLowerCase();
+	return (
+		host === "github.com" ||
+		host === "www.github.com" ||
+		host === "objects.githubusercontent.com" ||
+		host === "release-assets.githubusercontent.com" ||
+		host === "raw.githubusercontent.com"
+	);
+}
+
+export type RemoteInspectionResult =
+	| { ok: true; packageInfo: PackageInspection; size: number; finalUrl: string }
+	| { ok: false; code: string; message: string };
+
+function remoteFail(code: string, message: string): RemoteInspectionResult {
+	return { ok: false, code, message };
+}
+
+type RemoteTarget = { url: string; res: Response } | { error: RemoteInspectionResult };
+
+async function remoteRequest(
+	url: string,
+	init: { method: "HEAD" | "GET"; headers?: Record<string, string> },
+): Promise<RemoteTarget> {
+	let current = url;
+	for (let hop = 0; hop <= REMOTE_MAX_REDIRECTS; hop += 1) {
+		let parsed: URL;
+		try {
+			parsed = new URL(current);
+		} catch {
+			return { error: remoteFail("download_link_invalid", "Download link is not a valid URL") };
+		}
+		if (parsed.protocol !== "https:" || !isAllowedDownloadHost(parsed.hostname)) {
+			return {
+				error: remoteFail(
+					"download_host_not_allowed",
+					"Download links must be GitHub Releases links (github.com)",
+				),
+			};
+		}
+		let res: Response;
+		try {
+			res = await fetch(parsed.toString(), {
+				method: init.method,
+				headers: init.headers,
+				redirect: "manual",
+				signal: AbortSignal.timeout(REMOTE_TIMEOUT_MS),
+			});
+		} catch {
+			return {
+				error: remoteFail(
+					"download_link_unreachable",
+					"Could not reach the download link. Make sure it is a direct https file link.",
+				),
+			};
+		}
+		if (res.status >= 300 && res.status < 400) {
+			const location = res.headers.get("location");
+			res.body?.cancel().catch(() => undefined);
+			if (!location) {
+				return {
+					error: remoteFail("download_link_unreachable", "Download link redirect is broken"),
+				};
+			}
+			try {
+				current = new URL(location, parsed).toString();
+			} catch {
+				return { error: remoteFail("download_link_invalid", "Download link redirect is invalid") };
+			}
+			continue;
+		}
+		return { url: parsed.toString(), res };
+	}
+	return {
+		error: remoteFail("download_link_unreachable", "Too many redirects on the download link"),
+	};
+}
+
+async function remoteRange(url: string, start: number, end: number): Promise<Uint8Array | null> {
+	if (end < start || end - start + 1 > REMOTE_MAX_BYTES_READ) return null;
+	const target = await remoteRequest(url, {
+		method: "GET",
+		headers: { range: `bytes=${start}-${end}` },
+	});
+	if ("error" in target) return null;
+	const res = target.res;
+	if (res.status !== 206 && res.status !== 200) {
+		res.body?.cancel().catch(() => undefined);
+		return null;
+	}
+	try {
+		const buffer = await res.arrayBuffer();
+		if (buffer.byteLength > REMOTE_MAX_BYTES_READ) return null;
+		return new Uint8Array(buffer);
+	} catch {
+		return null;
+	}
+}
+
+function remoteExt(url: string, contentType: string): "zip" | "dmg" | "pkg" | null {
+	let pathname = "";
+	try {
+		pathname = new URL(url).pathname.toLowerCase();
+	} catch {
+		// ignore
+	}
+	if (pathname.endsWith(".zip")) return "zip";
+	if (pathname.endsWith(".dmg")) return "dmg";
+	if (pathname.endsWith(".pkg")) return "pkg";
+	if (contentType.includes("zip")) return "zip";
+	if (contentType.includes("x-apple-diskimage")) return "dmg";
+	if (contentType.includes("x-xar") || contentType.includes("x-newton-compatible-pkg"))
+		return "pkg";
+	return null;
+}
+
+/** Parse a ZIP central directory held in its own buffer (offsets inside entries stay absolute). */
+function parseCentralDirectory(cd: Uint8Array): ZipEntry[] {
+	const entries: ZipEntry[] = [];
+	let pos = 0;
+	const len = cd.length;
+	for (let i = 0; i < MAX_ENTRIES && pos + 46 <= len; i += 1) {
+		if (u32(cd, pos) !== 0x02014b50) break;
+		const method = u16(cd, pos + 10);
+		const compSize = u32(cd, pos + 20);
+		const uncompSize = u32(cd, pos + 24);
+		const nameLen = u16(cd, pos + 28);
+		const extraLen = u16(cd, pos + 30);
+		const commentLen = u16(cd, pos + 32);
+		const localOffset = u32(cd, pos + 42);
+		if (pos + 46 + nameLen > len) break;
+		const name = decodeUtf8(cd.subarray(pos + 46, pos + 46 + nameLen));
+		entries.push({ name, method, compSize, uncompSize, localOffset });
+		pos += 46 + nameLen + extraLen + commentLen;
+	}
+	return entries;
+}
+
+async function inspectRemoteZip(url: string, size: number): Promise<PackageInspection> {
+	const base: PackageInspection = {
+		format: "zip",
+		valid: false,
+		fileCount: 0,
+		files: [],
+		totalUncompressedBytes: 0,
+		bundleName: "",
+		bundleVersion: "",
+		bundleId: "",
+		executable: "",
+		flags: [],
+	};
+	const tailLen = Math.min(size, 65557);
+	const tail = await remoteRange(url, size - tailLen, size - 1);
+	if (!tail) {
+		base.flags.push("invalid_package");
+		return base;
+	}
+	let eocd = -1;
+	for (let i = tail.length - 22; i >= 0; i -= 1) {
+		if (tail[i] === 0x50 && tail[i + 1] === 0x4b && tail[i + 2] === 0x05 && tail[i + 3] === 0x06) {
+			eocd = i;
+			break;
+		}
+	}
+	if (eocd === -1) {
+		base.flags.push("invalid_package");
+		return base;
+	}
+	const total = u16(tail, eocd + 10);
+	const cdSize = u32(tail, eocd + 12);
+	const cdOffset = u32(tail, eocd + 16);
+	if (
+		total === 0xffff ||
+		cdSize === 0xffffffff ||
+		cdOffset === 0xffffffff ||
+		cdSize > 1024 * 1024
+	) {
+		// ZIP64 or unusually large directory: accept as valid, skip deep inspection.
+		base.valid = true;
+		return base;
+	}
+	const cd =
+		cdSize > 0 ? await remoteRange(url, cdOffset, cdOffset + cdSize - 1) : new Uint8Array(0);
+	if (!cd) {
+		base.flags.push("invalid_package");
+		return base;
+	}
+	const entries = parseCentralDirectory(cd);
+	base.valid = entries.length > 0 || total === 0;
+	if (!base.valid) {
+		base.flags.push("invalid_package");
+		return base;
+	}
+	base.fileCount = entries.length;
+	base.files = entries.slice(0, MAX_LISTED_FILES).map((entry) => entry.name);
+	let uncompressed = 0;
+	for (const entry of entries) uncompressed += entry.uncompSize;
+	base.totalUncompressedBytes = uncompressed;
+	if (entries.length === 0) base.flags.push("empty_archive");
+	if (
+		uncompressed > MAX_TOTAL_UNCOMPRESSED ||
+		(size > 0 && uncompressed > 50 * 1024 * 1024 && uncompressed / size > MAX_ZIP_RATIO)
+	) {
+		base.flags.push("zip_bomb");
+	}
+	const hasBundle = entries.some((entry) => /\.app\//i.test(entry.name));
+	const hasExecutable = entries.some((entry) => {
+		if (/\.app\//i.test(entry.name)) return true;
+		if (/\/(MacOS|bin)\//.test(entry.name)) return true;
+		const baseName = entry.name.split("/").pop() || "";
+		if (/\.(command|sh|scpt|workflow|app|dmg|pkg)$/i.test(baseName)) return true;
+		return baseName.length > 0 && !/\.[a-z0-9]{1,8}$/i.test(baseName);
+	});
+	if (entries.length > 0 && !hasExecutable) base.flags.push("no_executable");
+
+	const plistEntry =
+		entries.find(
+			(entry) =>
+				/(^|\/)(Contents\/)?Info\.plist$/i.test(entry.name) &&
+				!/\/_CodeSignature\//.test(entry.name),
+		) || entries.find((entry) => /Info\.plist$/i.test(entry.name));
+	if (plistEntry && plistEntry.compSize <= 256 * 1024) {
+		const header = await remoteRange(url, plistEntry.localOffset, plistEntry.localOffset + 511);
+		if (header && header.length >= 30 && u32(header, 0) === 0x04034b50) {
+			const nameLen = u16(header, 26);
+			const extraLen = u16(header, 28);
+			const dataStart = plistEntry.localOffset + 30 + nameLen + extraLen;
+			const raw = await remoteRange(url, dataStart, dataStart + plistEntry.compSize - 1);
+			if (raw) {
+				let content: Uint8Array | null = null;
+				if (plistEntry.method === 0) content = raw.subarray(0, MAX_PLIST_BYTES);
+				else if (plistEntry.method === 8)
+					content = await inflateLimited(raw, "deflate-raw", MAX_PLIST_BYTES);
+				if (content) {
+					const info = extractPlistInfo(content);
+					base.bundleName = info.name;
+					base.bundleVersion = info.version;
+					base.bundleId = info.bundleId;
+					base.executable = info.executable;
+				}
+			}
+		}
+	}
+	if (!hasBundle && !plistEntry) base.flags.push("no_app_bundle");
+	return base;
+}
+
+async function inspectRemoteDmg(url: string, size: number): Promise<PackageInspection> {
+	const base: PackageInspection = {
+		format: "dmg",
+		valid: false,
+		fileCount: 0,
+		files: [],
+		totalUncompressedBytes: 0,
+		bundleName: "",
+		bundleVersion: "",
+		bundleId: "",
+		executable: "",
+		flags: [],
+	};
+	if (size < 512) {
+		base.flags.push("invalid_package");
+		return base;
+	}
+	const tail = await remoteRange(url, size - 512, size - 1);
+	base.valid = !!tail && looksLikeDmg(tail);
+	if (!base.valid) base.flags.push("invalid_package");
+	return base;
+}
+
+async function inspectRemotePkg(url: string): Promise<PackageInspection> {
+	const base: PackageInspection = {
+		format: "pkg",
+		valid: false,
+		fileCount: 0,
+		files: [],
+		totalUncompressedBytes: 0,
+		bundleName: "",
+		bundleVersion: "",
+		bundleId: "",
+		executable: "",
+		flags: [],
+	};
+	const head = await remoteRange(url, 0, 65535);
+	if (
+		!head ||
+		head.length < 28 ||
+		head[0] !== 0x78 ||
+		head[1] !== 0x61 ||
+		head[2] !== 0x72 ||
+		head[3] !== 0x21
+	) {
+		base.flags.push("invalid_package");
+		return base;
+	}
+	base.valid = true;
+	const headerSize = be16(head, 4);
+	const tocCompressed = be64(head, 8);
+	if (tocCompressed > 0 && headerSize + tocCompressed <= head.length) {
+		const tocBytes = head.subarray(headerSize, headerSize + tocCompressed);
+		const inflated = await inflateLimited(tocBytes, "deflate", 2 * 1024 * 1024);
+		if (inflated) {
+			const xml = decodeUtf8(inflated);
+			for (const match of xml.matchAll(/<name>([^<]{1,200})<\/name>/g)) {
+				base.files.push(decodeXmlEntities(match[1]));
+				if (base.files.length >= MAX_LISTED_FILES) break;
+			}
+			base.fileCount = base.files.length;
+		}
+	}
+	return base;
+}
+
+/**
+ * Inspect a package hosted at an external https URL using small Range requests
+ * (HEAD + a few KB/MB reads). Never downloads the whole file and never executes it.
+ */
+export async function inspectRemotePackage(url: string): Promise<RemoteInspectionResult> {
+	let headTarget: RemoteTarget;
+	try {
+		const parsed = new URL(url);
+		if (parsed.protocol !== "https:" || !isAllowedDownloadHost(parsed.hostname)) {
+			return remoteFail(
+				"download_host_not_allowed",
+				"Download links must be GitHub Releases links (github.com)",
+			);
+		}
+		headTarget = await remoteRequest(parsed.toString(), { method: "HEAD" });
+	} catch {
+		return remoteFail("download_link_invalid", "Download link is not a valid URL");
+	}
+	if ("error" in headTarget) return headTarget.error;
+	const head = headTarget.res;
+	if (head.status !== 200 && head.status !== 206) {
+		head.body?.cancel().catch(() => undefined);
+		return remoteFail(
+			"download_link_unreachable",
+			"Download link returned an error. Make sure the file exists and the link is public.",
+		);
+	}
+	const contentType = (head.headers.get("content-type") ?? "").toLowerCase();
+	let size = Number(head.headers.get("content-length") ?? "");
+	const finalUrl = headTarget.url;
+	head.body?.cancel().catch(() => undefined);
+
+	if (contentType.includes("text/html")) {
+		return remoteFail(
+			"download_not_a_file",
+			"This link is a web page, not a direct file. Paste the direct download URL (e.g. from GitHub Releases).",
+		);
+	}
+	const ext = remoteExt(finalUrl, contentType);
+	if (!ext) {
+		return remoteFail(
+			"download_file_type",
+			"Download link must point directly to a .zip, .dmg or .pkg file",
+		);
+	}
+	if (!Number.isFinite(size) || size <= 0) {
+		// Fall back to a 1-byte range request to read the total size.
+		const target = await remoteRequest(finalUrl, {
+			method: "GET",
+			headers: { range: "bytes=0-0" },
+		});
+		if ("error" in target) return target.error;
+		const res = target.res;
+		const fromRange = /bytes\s+0-0\/(\d+)/i.exec(res.headers.get("content-range") ?? "");
+		size = fromRange ? Number(fromRange[1]) : Number(res.headers.get("content-length") ?? "");
+		res.body?.cancel().catch(() => undefined);
+	}
+	if (!Number.isFinite(size) || size <= 0) {
+		return remoteFail("download_link_unreachable", "Could not determine the file size of the link");
+	}
+	if (size > MAX_REMOTE_PACKAGE_BYTES) {
+		return remoteFail("download_too_large", "Package must be 1 GB or smaller");
+	}
+
+	let packageInfo: PackageInspection;
+	if (ext === "zip") packageInfo = await inspectRemoteZip(finalUrl, size);
+	else if (ext === "dmg") packageInfo = await inspectRemoteDmg(finalUrl, size);
+	else packageInfo = await inspectRemotePkg(finalUrl);
+	return { ok: true, packageInfo, size, finalUrl };
+}

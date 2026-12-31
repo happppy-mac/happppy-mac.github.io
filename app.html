@@ -62,7 +62,7 @@
     <!-- 引入 JS -->
     <script src="script.js?v=2"></script>
     <script src="site-content.js?v=5"></script>
-    <script src="i18n.js?v=16"></script>
+    <script src="i18n.js?v=17"></script>
     <script>
         (function () {
             const root = document.getElementById('app-root');
@@ -134,7 +134,7 @@
 
                 const getBlock = app.file
                     ? '<div class="app-get">' +
-                        '<a href="' + esc(MQA.resolveUrl(app.file)) + '" class="app-btn get-btn-large" data-download-slug="' + esc(app.slug) + '" download>' + esc(t('common.get')) + '</a>' +
+                        '<a href="' + esc(MQA.resolveUrl(app.file)) + '" class="app-btn get-btn-large" data-download-slug="' + esc(app.slug) + '"' + (/^https?:/i.test(app.file) ? ' target="_blank" rel="noopener noreferrer"' : ' download') + '>' + esc(t('common.get')) + '</a>' +
                         (metaParts.length ? '<p class="app-get-meta">' + esc(metaParts.join(' · ')) + '</p>' : '') +
                       '</div>'
                     : '';

@@ -320,3 +320,17 @@ backend/
   - 判定 `unsafe` → 立即删除该提交 / 更新和已上传文件，返回 `400 image_rejected`，图片不会出现在后台
   - 审核不可用（模型失败 / 超时）→ 不会自动上架，强制转人工，理由里注明 `images could not be auto-verified`
 - 管理后台的截图缩略图默认高斯模糊 + 「点击查看」遮罩，点一下才揭开、再点才打开大图，避免无意中看到不当画面
+
+## 补充：大文件外部链接（方案 B）+ 远程预检
+
+- 直接上传安装包仍走 Workers KV，上限 24 MB；**更大的安装包（最大 1 GB）放到 GitHub Releases**，在提交页「GitHub Releases download link」填直链
+- 下载链接只允许 `https://github.com`、`www.github.com`、`objects.githubusercontent.com`、`release-assets.githubusercontent.com`、`raw.githubusercontent.com`（其他域名返回 `400 download_host_not_allowed`），大幅降低外链指向不良网站的风险
+- 远程预检（`src/inspect.ts` 的 `inspectRemotePackage`）：后端只发 HEAD + 几个 HTTP Range 请求（每次最多 2 MB、超时 8 秒、最多 5 次重定向且每一跳都校验白名单域名），不下载整个文件：
+  - HEAD 拿文件大小（> 1 GB 拒绝 `download_too_large`）、判断是否网页（`download_not_a_file`）、检查扩展名/类型（`download_file_type`）
+  - ZIP：读文件末尾 64 KB 找中央目录 → 列文件、查压缩炸弹/空包/无程序 → 再按需读取 `Info.plist` 得到包内名称、版本、Bundle ID
+  - DMG：读末尾 512 字节校验 `koly`；PKG：读文件头 64 KB 校验 `xar!` 并尝试解压目录
+  - 失败/返回网页/域名不符会直接报错，让用户修正链接
+- 外部链接提交（包括更新切到外链）**一律强制人工审核**（AI 或启发式想通过也会被降级为 review，理由 `external download link — please confirm manually`），因为文件不在我们手里、无法做图片/内容审核
+- 更新时如果只填下载链接而没传新安装包，会把该软件从「我们托管的安装包」切换为外部链接（通过后旧 KV 文件会被清理）
+- 已上架软件列表中外部链接的 GET 按钮会在新标签页打开 GitHub 下载
+- 本地开发/测试（`LOCAL_DEV=true`）跳过远程网络检查，记为占位 `packageInfo: {format:"link"}`

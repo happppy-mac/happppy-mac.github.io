@@ -1053,7 +1053,7 @@ it("lets signed-in users submit an app, serves uploaded files and lists it after
 	// Validation errors.
 	const badDesc = submissionForm({
 		description: "too short",
-		download_url: "https://example.com/a.zip",
+		download_url: "https://github.com/mqa-test/apps/releases/download/v1/a.zip",
 	});
 	badDesc.delete("icon");
 	badDesc.delete("screenshots");
@@ -1069,7 +1069,7 @@ it("lets signed-in users submit an app, serves uploaded files and lists it after
 		icon: new File([new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9])], "icon.png", {
 			type: "image/png",
 		}),
-		download_url: "https://example.com/a.zip",
+		download_url: "https://github.com/mqa-test/apps/releases/download/v1/a.zip",
 	});
 	badIcon.delete("screenshots");
 	const badIconRes = await SELF.fetch(`${BASE}/v1/submissions`, {
@@ -1265,7 +1265,7 @@ it("lets signed-in users submit an app, serves uploaded files and lists it after
 		method: "POST",
 		headers: { authorization: `Bearer ${token}`, "cf-connecting-ip": "203.0.113.140" },
 		body: submissionForm({
-			download_url: "https://example.com/newer.zip",
+			download_url: "https://github.com/mqa-test/apps/releases/download/v1/newer.zip",
 			icon: "",
 			screenshots: [],
 		}),
@@ -1310,7 +1310,7 @@ it("lets users resubmit after rejection and delete their own pending submissions
 		headers: authHeaders,
 		body: submissionForm({
 			name: "Menu Clock",
-			download_url: "https://example.com/menu-clock.zip",
+			download_url: "https://github.com/mqa-test/apps/releases/download/v1/menu-clock.zip",
 			icon: "",
 			screenshots: [],
 		}),
@@ -1383,7 +1383,7 @@ it("lets users resubmit after rejection and delete their own pending submissions
 		headers: authHeaders,
 		body: submissionForm({
 			name: "Menu Clock",
-			download_url: "https://example.com/menu-clock-2.zip",
+			download_url: "https://github.com/mqa-test/apps/releases/download/v1/menu-clock-2.zip",
 			icon: "",
 			screenshots: [],
 		}),
@@ -1400,7 +1400,7 @@ it("lets users resubmit after rejection and delete their own pending submissions
 		headers: authHeaders,
 		body: submissionForm({
 			name: "Menu Clock Three",
-			download_url: "https://example.com/menu-clock-3.zip",
+			download_url: "https://github.com/mqa-test/apps/releases/download/v1/menu-clock-3.zip",
 			icon: "",
 			screenshots: [],
 		}),
@@ -1411,7 +1411,7 @@ it("lets users resubmit after rejection and delete their own pending submissions
 		headers: authHeaders,
 		body: submissionForm({
 			name: "Menu Clock Four",
-			download_url: "https://example.com/menu-clock-4.zip",
+			download_url: "https://github.com/mqa-test/apps/releases/download/v1/menu-clock-4.zip",
 			icon: "",
 			screenshots: [],
 		}),
@@ -1422,7 +1422,7 @@ it("lets users resubmit after rejection and delete their own pending submissions
 		headers: authHeaders,
 		body: submissionForm({
 			name: "Menu Clock Five",
-			download_url: "https://example.com/menu-clock-5.zip",
+			download_url: "https://github.com/mqa-test/apps/releases/download/v1/menu-clock-5.zip",
 			icon: "",
 			screenshots: [],
 		}),
@@ -1792,7 +1792,7 @@ it("lets owners stage updates for published apps within the shared daily upload 
 		body: submissionForm({
 			name: "Menu Clock",
 			version: "1.0.0",
-			download_url: "https://example.com/v1.zip",
+			download_url: "https://github.com/mqa-test/apps/releases/download/v1/v1.zip",
 		}),
 	});
 	expect(created.status).toBe(201);
@@ -1810,7 +1810,7 @@ it("lets owners stage updates for published apps within the shared daily upload 
 		body: submissionForm({
 			name: "Menu Clock",
 			version: "2.0.0",
-			download_url: "https://example.com/v2.zip",
+			download_url: "https://github.com/mqa-test/apps/releases/download/v1/v2.zip",
 			icon: "",
 			screenshots: [],
 		}),
@@ -1830,7 +1830,7 @@ it("lets owners stage updates for published apps within the shared daily upload 
 	expect(update.submissionId).toBe(sub.id);
 	expect(update.status).toBe("pending");
 	expect(update.version).toBe("2.0.0");
-	expect(update.file).toBe("https://example.com/v2.zip");
+	expect(update.file).toBe("https://github.com/mqa-test/apps/releases/download/v1/v2.zip");
 
 	// The live version stays unchanged while the update waits for review.
 	const communityWhilePending = (await (await SELF.fetch(`${BASE}/v1/apps/community`)).json()) as {
@@ -1845,7 +1845,7 @@ it("lets owners stage updates for published apps within the shared daily upload 
 		body: submissionForm({
 			name: "Menu Clock",
 			version: "2.1.0",
-			download_url: "https://example.com/v2-1.zip",
+			download_url: "https://github.com/mqa-test/apps/releases/download/v1/v2-1.zip",
 			icon: "",
 			screenshots: [],
 		}),
@@ -1890,7 +1890,7 @@ it("lets owners stage updates for published apps within the shared daily upload 
 		body: submissionForm({
 			name: "Menu Clock",
 			version: "9.9.9",
-			download_url: "https://example.com/v9.zip",
+			download_url: "https://github.com/mqa-test/apps/releases/download/v1/v9.zip",
 			icon: "",
 			screenshots: [],
 		}),
@@ -1905,7 +1905,7 @@ it("lets owners stage updates for published apps within the shared daily upload 
 		body: submissionForm({
 			name: "Menu Clock",
 			version: "3.0.0",
-			download_url: "https://example.com/v3.zip",
+			download_url: "https://github.com/mqa-test/apps/releases/download/v1/v3.zip",
 			icon: "",
 			screenshots: [],
 		}),
@@ -1938,7 +1938,7 @@ it("lets owners stage updates for published apps within the shared daily upload 
 			body: submissionForm({
 				name: "Menu Clock",
 				version,
-				download_url: `https://example.com/v${version}.zip`,
+				download_url: `https://github.com/mqa-test/apps/releases/download/v1/v${version}.zip`,
 				icon: "",
 				screenshots: [],
 			}),
@@ -1958,7 +1958,7 @@ it("lets owners stage updates for published apps within the shared daily upload 
 		body: submissionForm({
 			name: "Menu Clock",
 			version: "6.0.0",
-			download_url: "https://example.com/v6.zip",
+			download_url: "https://github.com/mqa-test/apps/releases/download/v1/v6.zip",
 			icon: "",
 			screenshots: [],
 		}),
@@ -2001,6 +2001,74 @@ it("rejects adult content in text and reports image moderation unavailable witho
 		mime: "image/png",
 	});
 	expect(verdict).toBe("unavailable");
+});
+
+it("accepts GitHub Releases links up to 1 GB and rejects other hosts", async () => {
+	const reg = await postJson(
+		"/v1/auth/register",
+		{ name: "Linky", email: "linky@example.com", password: "linkypassword123" },
+		{ "cf-connecting-ip": "203.0.113.170" },
+	);
+	expect(reg.status).toBe(201);
+	const token = ((await reg.json()) as AuthResponse).token;
+	const authHeaders = { authorization: `Bearer ${token}`, "cf-connecting-ip": "203.0.113.170" };
+
+	// Only GitHub hosts are allowed for download links.
+	const badHost = await SELF.fetch(`${BASE}/v1/submissions`, {
+		method: "POST",
+		headers: authHeaders,
+		body: submissionForm({
+			name: "Link App",
+			download_url: "https://example.org/files/app.zip",
+			icon: "",
+			screenshots: [],
+		}),
+	});
+	expect(badHost.status).toBe(400);
+	expect(await errorCode(badHost)).toBe("download_host_not_allowed");
+
+	// A GitHub Releases link without an uploaded package becomes an external-link submission.
+	const linked = await SELF.fetch(`${BASE}/v1/submissions`, {
+		method: "POST",
+		headers: authHeaders,
+		body: submissionForm({
+			name: "Big App",
+			version: "1.0.0",
+			download_url: "https://github.com/mqa-test/apps/releases/download/v1/BigApp-1.0.0.dmg",
+			icon: "",
+			screenshots: [],
+		}),
+	});
+	expect(linked.status).toBe(201);
+	const sub = (
+		(await linked.json()) as {
+			submission: {
+				id: number;
+				status: string;
+				hasFile: boolean;
+				packageInfo: { format: string; valid: boolean } | null;
+			};
+		}
+	).submission;
+	expect(sub.status).toBe("pending");
+	expect(sub.hasFile).toBe(false);
+	// Local dev / tests skip the network inspection and record a placeholder.
+	expect(sub.packageInfo?.format).toBe("link");
+	expect(sub.packageInfo?.valid).toBe(true);
+
+	// Raw GitHub CDN hosts are accepted too.
+	const allowed = await SELF.fetch(`${BASE}/v1/submissions`, {
+		method: "POST",
+		headers: authHeaders,
+		body: submissionForm({
+			name: "Big App Two",
+			version: "1.0.0",
+			download_url: "https://objects.githubusercontent.com/apps/BigAppTwo.zip",
+			icon: "",
+			screenshots: [],
+		}),
+	});
+	expect(allowed.status).toBe(201);
 });
 
 async function errorCode(response: Response): Promise<string> {

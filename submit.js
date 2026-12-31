@@ -426,6 +426,19 @@
                 subDownloadUrl.focus();
                 return;
             }
+            if (downloadUrl) {
+                let host = '';
+                try { host = new URL(downloadUrl).hostname.toLowerCase(); } catch (e) { host = ''; }
+                const allowedHost = host === 'github.com' || host === 'www.github.com' ||
+                    host === 'objects.githubusercontent.com' ||
+                    host === 'release-assets.githubusercontent.com' ||
+                    host === 'raw.githubusercontent.com';
+                if (!allowedHost) {
+                    setStatus(submissionStatus, t('acct.sub.url.host'), 'error');
+                    subDownloadUrl.focus();
+                    return;
+                }
+            }
             let editingRow = null;
             if (editingMode === 'submission' && editingId) {
                 editingRow = submissionsCache.filter(function (item) { return item.id === editingId; })[0] || null;

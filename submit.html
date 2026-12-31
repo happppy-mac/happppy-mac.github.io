@@ -170,13 +170,14 @@
                             <input type="file" id="sub-package" name="package" accept=".zip,.dmg,.pkg" class="visually-hidden-file">
                             <div class="upload-drop upload-drop-package" id="sub-package-drop" role="button" tabindex="0">
                                 <span class="upload-drop-text" id="sub-package-name" data-i18n="acct.sub.package.drop">Drop the package here or click to choose</span>
-                                <span class="upload-drop-hint" data-i18n="acct.sub.package.hint">ZIP, DMG or PKG · up to 24 MB</span>
+                                <span class="upload-drop-hint" data-i18n="acct.sub.package.hint">ZIP, DMG or PKG · up to 24 MB upload · or use a GitHub Releases link below (up to 1 GB)</span>
                             </div>
                         </div>
 
                         <div class="form-field">
-                            <label for="sub-download-url"><span data-i18n="acct.sub.download">Or a download link</span> <span class="form-optional" data-i18n="acct.sub.optional">optional</span></label>
-                            <input id="sub-download-url" name="download_url" type="url" maxlength="500" placeholder="https://…" data-i18n-placeholder="acct.sub.download.ph">
+                            <label for="sub-download-url"><span data-i18n="acct.sub.download">Or a GitHub Releases download link</span> <span class="form-optional" data-i18n="acct.sub.optional">optional</span></label>
+                            <input id="sub-download-url" name="download_url" type="url" maxlength="500" placeholder="https://github.com/…/releases/download/…" data-i18n-placeholder="acct.sub.download.ph">
+                            <p class="settings-note settings-note-tight" data-i18n="acct.sub.link.hint">Packages over 24 MB (up to 1 GB): upload to GitHub Releases and paste the direct link here.</p>
                         </div>
 
                         <p class="settings-note settings-note-tight" id="sub-keep-files" hidden data-i18n="acct.sub.keep.files">Leave a file empty to keep the current one when updating.</p>
@@ -202,7 +203,7 @@
     <!-- 引入 JS -->
     <script src="script.js?v=2"></script>
     <script src="site-content.js?v=5"></script>
-    <script src="i18n.js?v=16"></script>
-    <script src="submit.js?v=4"></script>
+    <script src="i18n.js?v=17"></script>
+    <script src="submit.js?v=5"></script>
 </body>
 </html>
