@@ -1310,7 +1310,7 @@ async function githubCallback(request: Request): Promise<Response> {
 
 // ---------- Community app submissions + uploaded files ----------
 
-const MAX_ICON_BYTES = 1.5 * 1024 * 1024;
+const MAX_ICON_BYTES = 2 * 1024 * 1024;
 const MAX_SCREENSHOT_BYTES = 4 * 1024 * 1024;
 const MAX_SCREENSHOTS = 5;
 const MAX_PACKAGE_BYTES = 24 * 1024 * 1024;
@@ -1687,11 +1687,11 @@ async function storeSubmissionFiles(
 	const staleKeys: string[] = [];
 	const stamp = Date.now().toString(36);
 
-	// Icon: PNG / JPEG / WebP, max 1.5 MB
+	// Icon: PNG / JPEG / WebP, max 2 MB
 	const iconFile = await formFile(form, "icon");
 	if (iconFile) {
 		if (iconFile.size > MAX_ICON_BYTES) {
-			throw new ApiError(413, "icon_too_large", "Icon must be 1.5 MB or smaller");
+			throw new ApiError(413, "icon_too_large", "Icon must be 2 MB or smaller");
 		}
 		const mime = sniffImage(iconFile.bytes);
 		if (!mime) throw new ApiError(400, "icon_invalid", "Icon must be a PNG, JPEG or WebP image");

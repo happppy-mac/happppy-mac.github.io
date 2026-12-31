@@ -33,7 +33,7 @@
     const subSubmit = document.getElementById('sub-submit');
     const subCancelEdit = document.getElementById('sub-cancel-edit');
 
-    const MAX_ICON = 1.5 * 1024 * 1024;
+    const MAX_ICON = 2 * 1024 * 1024;
     const MAX_SHOT = 4 * 1024 * 1024;
     const MAX_PACKAGE = 24 * 1024 * 1024;
     const IMAGE_TYPE = /^image\/(png|jpeg|webp)$/;
