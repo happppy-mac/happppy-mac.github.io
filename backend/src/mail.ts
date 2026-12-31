@@ -206,6 +206,7 @@ async function sendViaSmtp(input: MailInput): Promise<boolean> {
 	}
 
 	let socket: ReturnType<typeof connect> | null = null;
+	let step = "connect";
 	try {
 		socket = connect(
 			{ hostname: host, port },
@@ -213,33 +214,41 @@ async function sendViaSmtp(input: MailInput): Promise<boolean> {
 		);
 		const writer = socket.writable.getWriter();
 		const reader = socket.readable.getReader();
+		const encoder = new TextEncoder();
 		const decoder = new TextDecoder();
 
-		const readResponse = async (): Promise<{ code: number; text: string }> => {
-			let buffer = "";
+		let buffer = "";
+		const pendingLines: string[] = [];
+		const nextLine = async (): Promise<string> => {
 			for (;;) {
+				if (pendingLines.length > 0) return pendingLines.shift() as string;
 				const { value, done } = await reader.read();
-				if (done) break;
+				if (done) throw new Error("connection closed by server");
 				buffer += decoder.decode(value, { stream: true });
-				const lines = buffer.split("\r\n");
-				// Keep the incomplete last line in the buffer.
-				for (let i = 0; i < lines.length - 1; i += 1) {
-					const line = lines[i];
-					if (/^\d{3} /.test(line)) {
-						return { code: Number(line.slice(0, 3)), text: line };
-					}
+				let index = buffer.indexOf("\r\n");
+				while (index !== -1) {
+					pendingLines.push(buffer.slice(0, index));
+					buffer = buffer.slice(index + 2);
+					index = buffer.indexOf("\r\n");
 				}
-				buffer = lines[lines.length - 1] ?? "";
 			}
-			return { code: 0, text: buffer };
+		};
+		const readResponse = async (): Promise<{ code: number; text: string }> => {
+			let line = await nextLine();
+			while (line.length > 0 && /^\d{3}-/.test(line)) {
+				line = await nextLine();
+			}
+			const code = Number(line.slice(0, 3));
+			return { code: Number.isFinite(code) ? code : 0, text: line };
 		};
 		const send = async (command: string): Promise<void> => {
-			await writer.write(new TextEncoder().encode(`${command}\r\n`));
+			await writer.write(encoder.encode(`${command}\r\n`));
 		};
-		const expect = async (expected: number[], step: string): Promise<void> => {
+		const expect = async (expected: number[], label: string): Promise<void> => {
+			step = label;
 			const res = await readResponse();
 			if (!expected.includes(res.code)) {
-				throw new Error(`${step}: unexpected SMTP reply ${res.code} ${res.text.slice(0, 80)}`);
+				throw new Error(`${label}: unexpected SMTP reply ${res.code} ${res.text.slice(0, 80)}`);
 			}
 		};
 
@@ -265,30 +274,29 @@ async function sendViaSmtp(input: MailInput): Promise<boolean> {
 			subject: input.subject,
 			text: input.text,
 		});
-		await writer.write(new TextEncoder().encode(`${message}\r\n.\r\n`));
-		await expect([250], "message body");
-		await send("QUIT").catch(() => undefined);
+		step = "message body";
+		await writer.write(encoder.encode(`${message}\r\n.\r\n`));
+		await expect([250], "message accepted");
+		step = "quit";
 		try {
-			await writer.close();
+			await send("QUIT");
+			await readResponse();
 		} catch {
-			// ignore
+			// The message was already accepted; ignore close errors.
 		}
 		return true;
 	} catch (error) {
 		console.error(
 			JSON.stringify({
 				message: "smtp send failed",
+				step,
 				error: error instanceof Error ? error.message : String(error),
 			}),
 		);
 		return false;
 	} finally {
 		if (socket) {
-			try {
-				await socket.close().catch(() => undefined);
-			} catch {
-				// ignore
-			}
+			socket.close().catch(() => undefined);
 		}
 	}
 }
