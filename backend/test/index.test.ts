@@ -1605,6 +1605,20 @@ it("inspects uploaded packages for app bundles, metadata and suspicious contents
 	expect(app.bundleId).toBe("com.example.menuclock");
 	expect(app.flags).toEqual([]);
 
+	// Embedded frameworks listed first must not shadow the app's own Info.plist.
+	const frameworkPlist = INFO_PLIST_XML.replace("Menu Clock", "Sparkle").replace("1.2.0", "2.10.1");
+	const withFramework = storedZip([
+		{
+			name: "Clock.app/Contents/Frameworks/Sparkle.framework/Resources/Info.plist",
+			data: enc.encode(frameworkPlist),
+		},
+		{ name: "Clock.app/Contents/Info.plist", data: enc.encode(INFO_PLIST_XML) },
+		{ name: "Clock.app/Contents/MacOS/Clock", data: new Uint8Array([0xcf, 0xfa, 0xed, 0xfe]) },
+	]);
+	const picked = await inspectPackage(withFramework, "zip");
+	expect(picked.bundleName).toBe("Menu Clock");
+	expect(picked.bundleVersion).toBe("1.2.0");
+
 	const docsOnly = await inspectPackage(
 		storedZip([{ name: "readme.txt", data: enc.encode("just a text file") }]),
 		"zip",

@@ -360,6 +360,30 @@ function readBinaryPlist(bytes: Uint8Array): Record<string, unknown> | null {
 		: null;
 }
 
+type NamedEntry = { name: string };
+
+/**
+ * Pick the main app bundle's Info.plist: skip frameworks/plugins/helpers/macOS metadata
+ * and prefer the shallowest path so embedded frameworks (e.g. Sparkle) are not mistaken
+ * for the app itself.
+ */
+function pickMainInfoPlist<T extends NamedEntry>(entries: T[]): T | null {
+	const skip =
+		/__MACOSX|\/Frameworks\/|\/PlugIns\/|\/XPCServices\/|\/Helpers\/|\/_CodeSignature\//i;
+	const candidates = entries.filter(
+		(entry) => /(^|\/)Info\.plist$/i.test(entry.name) && !skip.test(entry.name),
+	);
+	if (candidates.length === 0) return null;
+	candidates.sort((a, b) => {
+		const da = (a.name.match(/\//g) || []).length;
+		const db = (b.name.match(/\//g) || []).length;
+		const appA = /\.app\/Contents\/Info\.plist$/i.test(a.name) ? 0 : 1;
+		const appB = /\.app\/Contents\/Info\.plist$/i.test(b.name) ? 0 : 1;
+		return appA - appB || da - db;
+	});
+	return candidates[0];
+}
+
 function extractPlistInfo(content: Uint8Array): {
 	name: string;
 	version: string;
@@ -521,12 +545,7 @@ export async function inspectPackage(bytes: Uint8Array, ext: string): Promise<Pa
 		});
 		if (entries.length > 0 && !hasExecutable) base.flags.push("no_executable");
 
-		const plistEntry =
-			entries.find(
-				(entry) =>
-					/(^|\/)(Contents\/)?Info\.plist$/i.test(entry.name) &&
-					!/\/_CodeSignature\//.test(entry.name),
-			) || entries.find((entry) => /Info\.plist$/i.test(entry.name));
+		const plistEntry = pickMainInfoPlist(entries);
 		if (plistEntry) {
 			const raw = await readZipEntry(bytes, plistEntry, MAX_PLIST_BYTES);
 			if (raw) {
@@ -770,12 +789,7 @@ async function inspectRemoteZip(url: string, size: number): Promise<PackageInspe
 	});
 	if (entries.length > 0 && !hasExecutable) base.flags.push("no_executable");
 
-	const plistEntry =
-		entries.find(
-			(entry) =>
-				/(^|\/)(Contents\/)?Info\.plist$/i.test(entry.name) &&
-				!/\/_CodeSignature\//.test(entry.name),
-		) || entries.find((entry) => /Info\.plist$/i.test(entry.name));
+	const plistEntry = pickMainInfoPlist(entries);
 	if (plistEntry && plistEntry.compSize <= 256 * 1024) {
 		const header = await remoteRange(url, plistEntry.localOffset, plistEntry.localOffset + 511);
 		if (header && header.length >= 30 && u32(header, 0) === 0x04034b50) {
