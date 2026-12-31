@@ -44,9 +44,9 @@ export default defineConfig(({ mode }) => {
 				// SMTP sending with an existing mailbox (e.g. iCloud Mail + app-specific password)
 				SMTP_HOST: bindings.text("smtp.mail.me.com"),
 				SMTP_PORT: bindings.text("465"),
-				SMTP_USER: bindings.text(""),
+				SMTP_USER: bindings.text("maxtt.q@icloud.com"),
 				SMTP_PASS: bindings.secret(),
-				MAIL_FROM: bindings.text("MQA MacLite <onboarding@resend.dev>"),
+				MAIL_FROM: bindings.text("MQA MacLite <maxtt.q@icloud.com>"),
 				// GitHub OAuth app (Settings -> Developer settings -> OAuth Apps)
 				GITHUB_CLIENT_ID: bindings.text("Ov23likIWTZX2v8j2B1n"),
 				GITHUB_CLIENT_SECRET: bindings.secret(),
