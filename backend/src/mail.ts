@@ -358,16 +358,6 @@ export async function sendBroadcast(
 	const provider = mailProvider();
 
 	if (!provider) {
-		if (env.LOCAL_DEV === "true") {
-			console.log(
-				JSON.stringify({
-					message: "dev broadcast (not sent)",
-					recipients: recipients.length,
-					subject,
-				}),
-			);
-			return { sent: recipients.length, failed: 0 };
-		}
 		throw new Error("email_not_configured");
 	}
 
