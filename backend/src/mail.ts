@@ -6,9 +6,32 @@ export function isPlaceholderSecret(value: string | undefined): boolean {
 	return !trimmed || trimmed === "disabled";
 }
 
-/** True when a Resend API key is configured on the Worker. */
+function brevoKey(): string {
+	return (env.BREVO_API_KEY ?? "").trim();
+}
+
+function resendKey(): string {
+	return (env.RESEND_API_KEY ?? "").trim();
+}
+
+/**
+ * Which email provider to use.
+ * MAIL_PROVIDER=auto (default): Brevo when BREVO_API_KEY is set, otherwise Resend.
+ * MAIL_PROVIDER=brevo / resend forces one provider.
+ */
+function mailProvider(): "brevo" | "resend" | null {
+	const preferred = (env.MAIL_PROVIDER ?? "auto").trim().toLowerCase();
+	const hasBrevo = !isPlaceholderSecret(brevoKey());
+	const hasResend = !isPlaceholderSecret(resendKey());
+	if (preferred === "brevo") return hasBrevo ? "brevo" : null;
+	if (preferred === "resend") return hasResend ? "resend" : null;
+	if (hasBrevo) return "brevo";
+	return hasResend ? "resend" : null;
+}
+
+/** True when an email provider (Brevo or Resend) is configured on the Worker. */
 export function emailConfigured(): boolean {
-	return !isPlaceholderSecret(env.RESEND_API_KEY);
+	return mailProvider() !== null;
 }
 
 export type MailInput = {
@@ -17,29 +40,25 @@ export type MailInput = {
 	text: string;
 };
 
-/**
- * Send a plain-text email through Resend (https://resend.com).
- * Without RESEND_API_KEY nothing is sent: in local dev it is logged instead.
- */
-export async function sendEmail(input: MailInput): Promise<boolean> {
-	const apiKey = (env.RESEND_API_KEY ?? "").trim();
-	if (isPlaceholderSecret(apiKey)) {
-		if (env.LOCAL_DEV === "true") {
-			console.log(
-				JSON.stringify({
-					message: "dev email (not actually sent)",
-					to: input.to,
-					subject: input.subject,
-					text: input.text,
-				}),
-			);
-			return true;
-		}
-		return false;
-	}
+const DEFAULT_FROM = "MQA MacLite <onboarding@resend.dev>";
 
+function mailFrom(): string {
+	return (env.MAIL_FROM ?? "").trim() || DEFAULT_FROM;
+}
+
+function parseFrom(from: string): { name: string; email: string } {
+	const match = from.match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
+	if (match) {
+		return {
+			name: match[1].replace(/^"|"$/g, "").trim() || "MQA MacLite",
+			email: match[2].trim(),
+		};
+	}
+	return { name: "MQA MacLite", email: from.trim() };
+}
+
+async function sendViaResend(apiKey: string, input: MailInput): Promise<boolean> {
 	try {
-		const from = (env.MAIL_FROM ?? "").trim() || "MQA MacLite <onboarding@resend.dev>";
 		const response = await fetch("https://api.resend.com/emails", {
 			method: "POST",
 			headers: {
@@ -47,7 +66,7 @@ export async function sendEmail(input: MailInput): Promise<boolean> {
 				"content-type": "application/json",
 			},
 			body: JSON.stringify({
-				from,
+				from: mailFrom(),
 				to: [input.to],
 				subject: input.subject,
 				text: input.text,
@@ -69,6 +88,72 @@ export async function sendEmail(input: MailInput): Promise<boolean> {
 	}
 }
 
+async function sendViaBrevo(apiKey: string, input: MailInput): Promise<boolean> {
+	try {
+		const sender = parseFrom(mailFrom());
+		const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+			method: "POST",
+			headers: {
+				"api-key": apiKey,
+				accept: "application/json",
+				"content-type": "application/json",
+			},
+			body: JSON.stringify({
+				sender,
+				to: [{ email: input.to }],
+				subject: input.subject,
+				textContent: input.text,
+			}),
+		});
+		if (!response.ok) {
+			const detail = await response.text().catch(() => "");
+			console.error(
+				JSON.stringify({
+					message: "brevo send failed",
+					status: response.status,
+					detail: detail.slice(0, 300),
+				}),
+			);
+			return false;
+		}
+		return true;
+	} catch (error) {
+		console.error(
+			JSON.stringify({
+				message: "brevo request error",
+				error: error instanceof Error ? error.message : String(error),
+			}),
+		);
+		return false;
+	}
+}
+
+function devLog(input: MailInput): boolean {
+	if (env.LOCAL_DEV === "true") {
+		console.log(
+			JSON.stringify({
+				message: "dev email (not actually sent)",
+				to: input.to,
+				subject: input.subject,
+				text: input.text,
+			}),
+		);
+		return true;
+	}
+	return false;
+}
+
+/**
+ * Send a plain-text email through Brevo or Resend (see mailProvider()).
+ * Without any provider configured nothing is sent: in local dev it is logged instead.
+ */
+export async function sendEmail(input: MailInput): Promise<boolean> {
+	const provider = mailProvider();
+	if (provider === "brevo") return await sendViaBrevo(brevoKey(), input);
+	if (provider === "resend") return await sendViaResend(resendKey(), input);
+	return devLog(input);
+}
+
 /** Notify the site owner (NOTIFY_EMAIL). Silently skipped if email is not configured. */
 export async function notifyOwner(subject: string, text: string): Promise<void> {
 	const to = (env.NOTIFY_EMAIL ?? "").trim();
@@ -76,17 +161,16 @@ export async function notifyOwner(subject: string, text: string): Promise<void> 
 	await sendEmail({ to, subject, text });
 }
 
-/** Send one announcement email to many recipients in batches of 50 (Resend batch API). */
+/** Send one announcement email to many recipients. */
 export async function sendBroadcast(
 	recipients: string[],
 	subject: string,
 	text: string,
 ): Promise<{ sent: number; failed: number }> {
 	if (recipients.length === 0) return { sent: 0, failed: 0 };
-	const apiKey = (env.RESEND_API_KEY ?? "").trim();
-	const from = (env.MAIL_FROM ?? "").trim() || "MQA MacLite <onboarding@resend.dev>";
+	const provider = mailProvider();
 
-	if (isPlaceholderSecret(apiKey)) {
+	if (!provider) {
 		if (env.LOCAL_DEV === "true") {
 			console.log(
 				JSON.stringify({
@@ -100,6 +184,26 @@ export async function sendBroadcast(
 		throw new Error("email_not_configured");
 	}
 
+	if (provider === "brevo") {
+		// Brevo has no batch endpoint: send one by one with small concurrency.
+		let sent = 0;
+		let failed = 0;
+		const chunkSize = 5;
+		for (let index = 0; index < recipients.length; index += chunkSize) {
+			const chunk = recipients.slice(index, index + chunkSize);
+			const results = await Promise.all(
+				chunk.map((to) => sendViaBrevo(brevoKey(), { to, subject, text })),
+			);
+			for (const ok of results) {
+				if (ok) sent += 1;
+				else failed += 1;
+			}
+		}
+		return { sent, failed };
+	}
+
+	const apiKey = resendKey();
+	const from = mailFrom();
 	let sent = 0;
 	let failed = 0;
 	for (let index = 0; index < recipients.length; index += 50) {

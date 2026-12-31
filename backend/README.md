@@ -341,3 +341,11 @@ backend/
 - 后端 `POST /v1/auth/register` 需要 `turnstileToken` 字段，服务端调用 `https://challenges.cloudflare.com/turnstile/v0/siteverify` 校验后才继续注册；错误码：`captcha_required`（没带 token）、`captcha_invalid`（校验不过）、`captcha_unavailable`（siteverify 不可达）、`captcha_not_configured`（生产没设密钥）
 - Worker secret：`TURNSTILE_SECRET_KEY`（本地 `.dev.vars` 用 Cloudflare 的 always-pass 测试密钥；本地 localhost 页面自动用测试 site key 渲染）
 - `LOCAL_DEV=true` 且没带 token 时跳过校验（测试用）；线上生产始终校验
+
+## 邮件服务商：Brevo 与 Resend 二选一 / 并存
+
+- `MAIL_PROVIDER` 默认 `auto`：设置了 `BREVO_API_KEY` 就优先用 Brevo（`POST https://api.brevo.com/v3/smtp/email`），否则用 Resend；也可以显式设成 `brevo` 或 `resend`
+- 发件人统一用 `MAIL_FROM`（格式 `名称 <邮箱>`）；用 Brevo 时要保证这个邮箱是 Brevo 后台「Senders」里已验证过的发件地址
+- Brevo 没有批量接口，群发通知会并发 5 封逐个发送；Resend 仍走 50 封一批的 batch 接口
+- 启用 Brevo 的步骤：注册 Brevo 免费账号 → Senders, Domains & Dedicated IPs → Senders 添加并发件邮箱 → 点邮件里的确认链接 → SMTP & API → API Keys 生成密钥 → 设为 Worker secret `BREVO_API_KEY`，把 `MAIL_FROM` 改成该发件邮箱后重新部署
+- 用 iCloud / Gmail 等公共邮箱当发件人送达率不稳定（DMARC 对不上），长期仍建议绑定自己的域名（Resend 或 Brevo 都支持）

@@ -38,6 +38,9 @@ export default defineConfig(({ mode }) => {
 				NOTIFY_EMAIL: bindings.text("maxtt.q@icloud.com"),
 				// Resend (https://resend.com) for password reset / verification emails
 				RESEND_API_KEY: bindings.secret(),
+				// Email provider: "auto" (Brevo if BREVO_API_KEY set, else Resend), "brevo" or "resend"
+				MAIL_PROVIDER: bindings.text("auto"),
+				BREVO_API_KEY: bindings.secret(),
 				MAIL_FROM: bindings.text("MQA MacLite <onboarding@resend.dev>"),
 				// GitHub OAuth app (Settings -> Developer settings -> OAuth Apps)
 				GITHUB_CLIENT_ID: bindings.text("Ov23likIWTZX2v8j2B1n"),
