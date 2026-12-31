@@ -61,6 +61,48 @@
     const saveNameBtn = nameForm ? nameForm.querySelector('.form-submit') : null;
     let savedName = '';
 
+    // 注册人机验证（Cloudflare Turnstile）
+    const turnstileContainer = document.getElementById('register-turnstile');
+    let turnstileWidgetId = null;
+
+    function turnstileSiteKey() {
+        const host = window.location.hostname;
+        const isLocal = host === 'localhost' || host === '127.0.0.1';
+        // Cloudflare's always-pass test key for local development; real widget key in production.
+        return isLocal ? '1x00000000000000000000AA' : '0x4AAAAAAHLLpxyctB01E7XB';
+    }
+
+    function renderTurnstile() {
+        if (!turnstileContainer || !window.turnstile || turnstileWidgetId !== null) return;
+        try {
+            turnstileWidgetId = window.turnstile.render(turnstileContainer, {
+                sitekey: turnstileSiteKey(),
+                theme: 'auto'
+            });
+        } catch (e) {
+            turnstileWidgetId = null;
+        }
+    }
+
+    function turnstileToken() {
+        if (window.turnstile && turnstileWidgetId !== null) {
+            try { return window.turnstile.getResponse(turnstileWidgetId) || ''; } catch (e) {}
+        }
+        const input = registerForm ? registerForm.querySelector('input[name="cf-turnstile-response"]') : null;
+        return input ? input.value : '';
+    }
+
+    function resetTurnstile() {
+        if (window.turnstile && turnstileWidgetId !== null) {
+            try { window.turnstile.reset(turnstileWidgetId); } catch (e) {}
+        }
+    }
+
+    window.onTurnstileLoad = function () {
+        if (!authView || !authView.hidden) renderTurnstile();
+        else renderTurnstile();
+    };
+
 
     function formatDate(value) {
         const date = new Date(value);
@@ -91,6 +133,7 @@
         if (name === 'register') {
             authTitle.textContent = t('acct.register.title');
             authSubtitle.textContent = t('acct.register.subtitle');
+            renderTurnstile();
         } else {
             authTitle.textContent = t('acct.welcome.title');
             authSubtitle.textContent = t('acct.welcome.subtitle');
@@ -209,18 +252,27 @@
             registerForm.reportValidity();
             return;
         }
+        const token = turnstileToken();
+        if (!token) {
+            setStatus(registerStatus, t('acct.captcha.wait'), 'error');
+            renderTurnstile();
+            return;
+        }
         const payload = {
             name: registerForm.elements.name.value.trim(),
             email: registerForm.elements.email.value.trim(),
-            password: registerForm.elements.password.value
+            password: registerForm.elements.password.value,
+            turnstileToken: token
         };
         setBusy(registerForm, true, t('acct.tab.register'));
         setStatus(registerStatus, '', '');
         MQA.register(payload).then(function (user) {
             registerForm.reset();
+            resetTurnstile();
             showProfile(user);
         }).catch(function (error) {
             setStatus(registerStatus, describeError(error), 'error');
+            resetTurnstile();
         }).then(function () {
             setBusy(registerForm, false, t('acct.tab.register'));
         });

@@ -334,3 +334,10 @@ backend/
 - 更新时如果只填下载链接而没传新安装包，会把该软件从「我们托管的安装包」切换为外部链接（通过后旧 KV 文件会被清理）
 - 已上架软件列表中外部链接的 GET 按钮会在新标签页打开 GitHub 下载
 - 本地开发/测试（`LOCAL_DEV=true`）跳过远程网络检查，记为占位 `packageInfo: {format:"link"}`
+
+## 人机验证（Cloudflare Turnstile，注册用）
+
+- 已在 Cloudflare 账户创建 Turnstile 组件「MQA MacLite」（域名 `happppy-mac.github.io`，managed 模式），前端 site key 写在 `account.html` 的 `#register-turnstile` 上
+- 后端 `POST /v1/auth/register` 需要 `turnstileToken` 字段，服务端调用 `https://challenges.cloudflare.com/turnstile/v0/siteverify` 校验后才继续注册；错误码：`captcha_required`（没带 token）、`captcha_invalid`（校验不过）、`captcha_unavailable`（siteverify 不可达）、`captcha_not_configured`（生产没设密钥）
+- Worker secret：`TURNSTILE_SECRET_KEY`（本地 `.dev.vars` 用 Cloudflare 的 always-pass 测试密钥；本地 localhost 页面自动用测试 site key 渲染）
+- `LOCAL_DEV=true` 且没带 token 时跳过校验（测试用）；线上生产始终校验

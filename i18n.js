@@ -816,6 +816,14 @@
         'submit.side.tip': '发布更新时，当前版本会在审核期间继续在线。'
     });
 
+    Object.assign(DICT.en, {
+        'acct.captcha.wait': 'Please complete the human verification first.'
+    });
+
+    Object.assign(DICT.zh, {
+        'acct.captcha.wait': '请先完成人机验证。'
+    });
+
     // 后端返回的常见错误码 → 中文提示
     const ERROR_ZH = {
         invalid_credentials: '邮箱或密码不正确',
@@ -861,7 +869,11 @@
         download_not_a_file: '这个链接是网页，不是直接的文件下载地址，请粘贴直链',
         download_link_unreachable: '打不开这个下载链接，请确认文件存在并且是公开的直链',
         download_too_large: '安装包不能超过 1 GB',
-        download_file_type: '下载链接必须直接指向 .zip、.dmg 或 .pkg 文件'
+        download_file_type: '下载链接必须直接指向 .zip、.dmg 或 .pkg 文件',
+        captcha_required: '请先完成人机验证',
+        captcha_invalid: '人机验证失败，请再试一次',
+        captcha_unavailable: '验证服务暂时不可用，请稍后再试',
+        captcha_not_configured: '人机验证还没配置好，请稍后再试'
     };
 
     function getLang() {

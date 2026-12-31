@@ -6804,3 +6804,14 @@ details.changelog-entry[open] > summary.changelog-head::after {
         border-color: rgba(255, 255, 255, 0.09);
     }
 }
+
+.captcha-box {
+    display: flex;
+    justify-content: center;
+    min-height: 66px;
+    margin: 2px 0 4px;
+}
+
+.register-turnstile {
+    max-width: 100%;
+}

@@ -594,6 +594,49 @@ async function issueUserSession(userId: number): Promise<{ token: string; expire
 	return { token, expiresAt };
 }
 
+/** Verify a Cloudflare Turnstile token (human verification on sign-up). */
+async function verifyTurnstile(request: Request, token: string): Promise<void> {
+	// Local dev / tests may call the API without the widget.
+	if (env.LOCAL_DEV === "true" && !token) return;
+	const secret = (env.TURNSTILE_SECRET_KEY ?? "").trim();
+	if (!secret || isPlaceholderSecret(secret)) {
+		if (env.LOCAL_DEV === "true") return;
+		throw new ApiError(
+			503,
+			"captcha_not_configured",
+			"Human verification is not configured yet. Please try again later.",
+		);
+	}
+	if (!token) {
+		throw new ApiError(400, "captcha_required", "Please complete the human verification");
+	}
+	let ok = false;
+	try {
+		const body = new URLSearchParams({
+			secret,
+			response: token.slice(0, 2048),
+			remoteip: clientIp(request),
+		});
+		const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+			method: "POST",
+			headers: { "content-type": "application/x-www-form-urlencoded" },
+			body: body.toString(),
+			signal: AbortSignal.timeout(6000),
+		});
+		const data = (await res.json()) as { success?: boolean };
+		ok = data.success === true;
+	} catch {
+		throw new ApiError(
+			503,
+			"captcha_unavailable",
+			"Verification service is unavailable. Please try again.",
+		);
+	}
+	if (!ok) {
+		throw new ApiError(400, "captcha_invalid", "Human verification failed. Please try again.");
+	}
+}
+
 async function registerUser(request: Request, ctx: ExecutionContext): Promise<Response> {
 	const body = await readJson<unknown>(request);
 	const fields = isRecord(body) ? body : {};
@@ -614,6 +657,8 @@ async function registerUser(request: Request, ctx: ExecutionContext): Promise<Re
 	if (password.length > 128) {
 		throw new ApiError(400, "password_too_long", "Password is too long");
 	}
+
+	await verifyTurnstile(request, asString(fields.turnstileToken, 2048));
 
 	const ipHash = await sha256Hex(`mqa-register:${clientIp(request)}`);
 	const quota = await consumeRateLimit("register", ipHash, registerRateLimit(), 60 * 60 * 1000);

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="color-scheme" content="light dark">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://mqa-api.mqa-malite.workers.dev; connect-src 'self' https://mqa-api.mqa-malite.workers.dev; font-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://mqa-api.mqa-malite.workers.dev; connect-src 'self' https://mqa-api.mqa-malite.workers.dev https://challenges.cloudflare.com; font-src 'self'; media-src 'self'; object-src 'none'; frame-src https://challenges.cloudflare.com; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
     <title data-i18n="title.account">Account · MQA MacLite</title>
 
     <meta name="description" content="Sign in or create your MQA MacLite account to manage your profile, preferences and security.">
@@ -29,7 +29,7 @@
 
     <!-- 引入 CSS -->
     <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="style.css?v=44">
+    <link rel="stylesheet" href="style.css?v=45">
 </head>
 <body>
 
@@ -320,6 +320,9 @@
                         </button>
                         </div>
                     </div>
+                    <div class="captcha-box">
+                        <div id="register-turnstile" class="register-turnstile" data-sitekey="0x4AAAAAAHLLpxyctB01E7XB"></div>
+                    </div>
                     <button type="submit" class="form-submit" data-i18n="acct.tab.register">Create account</button>
                     <p class="form-status" id="register-status" role="status" aria-live="polite"></p>
                 </form>
@@ -387,7 +390,8 @@
     <!-- 引入 JS -->
     <script src="script.js?v=2"></script>
     <script src="site-content.js?v=5"></script>
-    <script src="i18n.js?v=18"></script>
-    <script src="account.js?v=12"></script>
+    <script src="i18n.js?v=19"></script>
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" async defer></script>
+    <script src="account.js?v=13"></script>
 </body>
 </html>

@@ -19,6 +19,8 @@ export default defineConfig(({ mode }) => {
 			env: {
 				DB: bindings.d1({ name: "mqa-api-db" }),
 				ADMIN_TOKEN: bindings.secret(),
+				// Cloudflare Turnstile (human verification on the sign-up form)
+				TURNSTILE_SECRET_KEY: bindings.secret(),
 				// Comma-separated list of browser origins allowed to call the API.
 				ALLOWED_ORIGINS: bindings.text("https://happppy-mac.github.io"),
 				// Comma-separated slugs of real apps (keep in sync with content/apps.json).
