@@ -321,6 +321,9 @@ function devLog(input: MailInput): boolean {
  * Without any provider configured nothing is sent: in local dev it is logged instead.
  */
 export async function sendEmail(input: MailInput): Promise<boolean> {
+	// Local dev and the test suite must NEVER send real email, even if a real
+	// provider secret happens to be present in the local environment.
+	if (env.LOCAL_DEV === "true") return devLog(input);
 	const provider = mailProvider();
 	if (provider === "smtp") return await sendViaSmtp(input);
 	if (provider === "brevo") return await sendViaBrevo(brevoKey(), input);
@@ -342,6 +345,16 @@ export async function sendBroadcast(
 	text: string,
 ): Promise<{ sent: number; failed: number }> {
 	if (recipients.length === 0) return { sent: 0, failed: 0 };
+	if (env.LOCAL_DEV === "true") {
+		console.log(
+			JSON.stringify({
+				message: "dev broadcast (not sent)",
+				recipients: recipients.length,
+				subject,
+			}),
+		);
+		return { sent: recipients.length, failed: 0 };
+	}
 	const provider = mailProvider();
 
 	if (!provider) {
