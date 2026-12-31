@@ -733,6 +733,10 @@
             }
             const shotBtn = event.target.closest('button[data-sub-shot]');
             if (shotBtn) {
+                if (!shotBtn.classList.contains('is-revealed')) {
+                    shotBtn.classList.add('is-revealed');
+                    return;
+                }
                 adminFileBlob(shotBtn.getAttribute('data-sub-shot')).then(function (objectUrl) {
                     window.open(objectUrl, '_blank', 'noopener');
                 }).catch(handleError);
@@ -802,6 +806,10 @@
         }
         const shotBtn = event.target.closest('button[data-sub-shot]');
         if (shotBtn) {
+            if (!shotBtn.classList.contains('is-revealed')) {
+                shotBtn.classList.add('is-revealed');
+                return true;
+            }
             adminFileBlob(shotBtn.getAttribute('data-sub-shot')).then(function (objectUrl) {
                 window.open(objectUrl, '_blank', 'noopener');
             }).catch(handleError);

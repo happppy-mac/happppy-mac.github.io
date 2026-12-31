@@ -3,6 +3,7 @@ import { expect, it } from "vite-plus/test";
 import {
 	combineVerdict,
 	heuristicScore,
+	moderateImage,
 	parseSizeBytes,
 	parseVerdict,
 	versionsMatch,
@@ -1964,6 +1965,42 @@ it("lets owners stage updates for published apps within the shared daily upload 
 	});
 	expect(sixth.status).toBe(429);
 	expect(await errorCode(sixth)).toBe("upload_limit");
+});
+
+it("rejects adult content in text and reports image moderation unavailable without AI", async () => {
+	const base = {
+		name: "Clock",
+		tagline: "A tiny analog clock for your macOS menu bar",
+		category: "Utilities",
+		version: "1.0.0",
+		description:
+			"Menu Bar Clock puts a clean, minimal analog clock right in your macOS menu bar. Lightweight and simple.",
+		size: "3.2 MB",
+		minMacos: "macOS 13+",
+		download: "uploaded package clock.zip",
+	};
+	expect(heuristicScore(base).spam).toBe(false);
+	expect(
+		heuristicScore({ ...base, description: `${base.description} 提供色情视频在线观看` }).spam,
+	).toBe(true);
+	expect(heuristicScore({ ...base, tagline: "Free porn videos for mac" }).spam).toBe(true);
+	expect(heuristicScore({ ...base, description: `${base.description} 黄色小说合集` }).spam).toBe(
+		true,
+	);
+	expect(
+		heuristicScore({ ...base, description: `${base.description} online casino bonus` }).spam,
+	).toBe(true);
+	// "yellow" as a colour word must stay allowed.
+	expect(
+		heuristicScore({ ...base, description: `${base.description} A yellow note widget.` }).spam,
+	).toBe(false);
+
+	// With AI disabled (tests), image moderation reports "unavailable" so callers force manual review.
+	const verdict = await moderateImage({
+		bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+		mime: "image/png",
+	});
+	expect(verdict).toBe("unavailable");
 });
 
 async function errorCode(response: Response): Promise<string> {

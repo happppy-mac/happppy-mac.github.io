@@ -311,3 +311,12 @@ backend/
 | `DELETE` | `/v1/admin/updates/:id`                                     | 管理员删除更新记录（已通过的只删记录，不删线上文件）                                  |
 
 `GET /v1/submissions/mine` 现在返回 `{ submissions, updates }`；`/v1/admin/overview` 的 `submissions` 新增 `pendingUpdates`。
+
+## 补充：防成人 / 不当内容（保护未成年站长）
+
+- AI 预审提示词明确要求：网站站长为 14 岁未成年人，任何色情、裸露、暴力或不宜公开的内容一律拒绝，涉及未成年人的性内容必须拒绝
+- 文本启发式新增中英文成人内容词表（porn / nsfw / hentai / 色情 / 黄片 / 裸聊 / 成人视频 等），命中直接拒绝；「黄色」这种颜色词不会误伤
+- 新上传的图标和截图会用 Workers AI 视觉模型（llama-4-scout → llama-3.2-11b-vision，逐个尝试、10 秒超时）先做图像审核：
+  - 判定 `unsafe` → 立即删除该提交 / 更新和已上传文件，返回 `400 image_rejected`，图片不会出现在后台
+  - 审核不可用（模型失败 / 超时）→ 不会自动上架，强制转人工，理由里注明 `images could not be auto-verified`
+- 管理后台的截图缩略图默认高斯模糊 + 「点击查看」遮罩，点一下才揭开、再点才打开大图，避免无意中看到不当画面

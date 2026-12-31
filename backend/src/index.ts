@@ -107,7 +107,8 @@ import {
 	sendBroadcast,
 	sendEmail,
 } from "./mail.ts";
-import { aiAutoApprove, reviewSubmission } from "./ai.ts";
+import { aiAutoApprove, moderateImages, reviewSubmission } from "./ai.ts";
+import type { ImageInput } from "./ai.ts";
 import { inspectPackage } from "./inspect.ts";
 import type { SubmissionRow, SubmissionStatus, SubmissionUpdateRow } from "./db.ts";
 
@@ -1677,6 +1678,7 @@ async function storeSubmissionFiles(
 	folder: string,
 	existing: ExistingFiles | null,
 	deleteStale = true,
+	imageSink?: ImageInput[],
 ): Promise<StoredFiles> {
 	let iconKey = existing?.icon_key ?? null;
 	let fileKey = existing?.file_key ?? null;
@@ -1698,6 +1700,7 @@ async function storeSubmissionFiles(
 		if (iconKey) staleKeys.push(iconKey);
 		iconKey = `${folder}/${stamp}-icon`;
 		await putUpload(iconKey, iconFile.bytes, { contentType: mime });
+		if (imageSink) imageSink.push({ bytes: iconFile.bytes, mime });
 	}
 
 	// Screenshots: up to 5, PNG / JPEG / WebP, max 4 MB each
@@ -1732,6 +1735,7 @@ async function storeSubmissionFiles(
 			const key = `${folder}/${stamp}-shot-${index}`;
 			await putUpload(key, prepared[index].bytes, { contentType: prepared[index].mime });
 			screenshotKeys.push(key);
+			if (imageSink) imageSink.push({ bytes: prepared[index].bytes, mime: prepared[index].mime });
 		}
 	} else if (existing && formText(form, "clear_screenshots", 4) === "1") {
 		staleKeys.push(...screenshotKeys);
@@ -1765,7 +1769,10 @@ async function storeSubmissionFiles(
 }
 
 /** Run the Workers AI pre-moderation and apply its verdict to the row. */
-async function runAiModeration(row: SubmissionRow): Promise<SubmissionRow> {
+async function runAiModeration(
+	row: SubmissionRow,
+	forceReviewReason?: string,
+): Promise<SubmissionRow> {
 	const verdict = await reviewSubmission({
 		name: row.name,
 		tagline: row.tagline,
@@ -1780,6 +1787,10 @@ async function runAiModeration(row: SubmissionRow): Promise<SubmissionRow> {
 		hasScreenshots: parseScreenshotKeys(row.screenshot_keys).length > 0,
 	});
 	if (!verdict) return row;
+	if (forceReviewReason && verdict.decision === "approve") {
+		verdict.decision = "review";
+		verdict.reason = [verdict.reason, forceReviewReason].filter(Boolean).join(" — ").slice(0, 240);
+	}
 
 	let status: SubmissionStatus = "pending";
 	let reviewedAt: string | null = null;
@@ -1818,6 +1829,17 @@ function notifySubmission(ctx: ExecutionContext, row: SubmissionRow, submitterEm
 			].join("\n"),
 		).catch(() => undefined),
 	);
+}
+
+const IMAGE_REJECTED_MESSAGE =
+	"Images must be appropriate for a general audience (no adult or explicit content).";
+
+function imageForceReviewReason(
+	verdict: "safe" | "unsafe" | "unavailable",
+	count: number,
+): string | undefined {
+	if (verdict === "unavailable" && count > 0) return "images could not be auto-verified";
+	return undefined;
 }
 
 const UPLOADS_PER_DAY = 5;
@@ -1894,8 +1916,15 @@ async function createSubmission(request: Request, ctx: ExecutionContext): Promis
 	});
 
 	let row: SubmissionRow;
+	const images: ImageInput[] = [];
 	try {
-		const stored = await storeSubmissionFiles(form, `submissions/${created.id}`, null);
+		const stored = await storeSubmissionFiles(
+			form,
+			`submissions/${created.id}`,
+			null,
+			true,
+			images,
+		);
 		await updateSubmissionFiles(created.id, {
 			iconKey: stored.iconKey,
 			screenshotKeys: JSON.stringify(stored.screenshotKeys),
@@ -1911,7 +1940,15 @@ async function createSubmission(request: Request, ctx: ExecutionContext): Promis
 		throw error;
 	}
 
-	row = await runAiModeration(row);
+	const imageVerdict = await moderateImages(images);
+	if (imageVerdict === "unsafe") {
+		await deleteSubmissionFiles(row);
+		await deleteSubmissionRow(row.id).catch(() => undefined);
+		audit("submission.imageRejected", { userId: auth.user.id });
+		throw new ApiError(400, "image_rejected", IMAGE_REJECTED_MESSAGE);
+	}
+
+	row = await runAiModeration(row, imageForceReviewReason(imageVerdict, images.length));
 	audit("submission.created", {
 		id: row.id,
 		slug: row.slug,
@@ -1958,7 +1995,14 @@ async function resubmitSubmission(
 	await consumeUploadQuota(request, auth.user.id);
 	const form = await readUploadForm(request);
 	const fields = parseSubmissionFields(form);
-	const stored = await storeSubmissionFiles(form, `submissions/${existing.id}`, existing);
+	const images: ImageInput[] = [];
+	const stored = await storeSubmissionFiles(
+		form,
+		`submissions/${existing.id}`,
+		existing,
+		true,
+		images,
+	);
 	if (!stored.fileKey && !fields.downloadUrl) {
 		throw new ApiError(
 			400,
@@ -1985,7 +2029,14 @@ async function resubmitSubmission(
 		});
 	}
 	let row = (await findSubmissionById(existing.id)) ?? existing;
-	row = await runAiModeration(row);
+	const imageVerdict = await moderateImages(images);
+	if (imageVerdict === "unsafe") {
+		await deleteSubmissionFiles(row);
+		await deleteSubmissionRow(row.id).catch(() => undefined);
+		audit("submission.imageRejected", { userId: auth.user.id });
+		throw new ApiError(400, "image_rejected", IMAGE_REJECTED_MESSAGE);
+	}
+	row = await runAiModeration(row, imageForceReviewReason(imageVerdict, images.length));
 	audit("submission.resubmitted", {
 		id: row.id,
 		userId: auth.user.id,
@@ -2157,7 +2208,10 @@ async function deleteUpdateOwnFiles(row: SubmissionUpdateRow): Promise<void> {
 	await Promise.all(keys.map((key) => env.UPLOADS.delete(key).catch(() => undefined)));
 }
 
-async function runAiModerationForUpdate(row: SubmissionUpdateRow): Promise<SubmissionUpdateRow> {
+async function runAiModerationForUpdate(
+	row: SubmissionUpdateRow,
+	forceReviewReason?: string,
+): Promise<SubmissionUpdateRow> {
 	const verdict = await reviewSubmission({
 		name: row.name,
 		tagline: row.tagline,
@@ -2172,6 +2226,10 @@ async function runAiModerationForUpdate(row: SubmissionUpdateRow): Promise<Submi
 		hasScreenshots: parseScreenshotKeys(row.screenshot_keys).length > 0,
 	});
 	if (!verdict) return row;
+	if (forceReviewReason && verdict.decision === "approve") {
+		verdict.decision = "review";
+		verdict.reason = [verdict.reason, forceReviewReason].filter(Boolean).join(" — ").slice(0, 240);
+	}
 
 	let status: SubmissionStatus = "pending";
 	let reviewedAt: string | null = null;
@@ -2299,8 +2357,15 @@ async function createUpdate(
 	});
 
 	let updateRow: SubmissionUpdateRow;
+	const images: ImageInput[] = [];
 	try {
-		const stored = await storeSubmissionFiles(form, `updates/${created.id}`, snapshot, false);
+		const stored = await storeSubmissionFiles(
+			form,
+			`updates/${created.id}`,
+			snapshot,
+			false,
+			images,
+		);
 		if (!stored.fileKey && !fields.downloadUrl) {
 			throw new ApiError(
 				400,
@@ -2325,7 +2390,18 @@ async function createUpdate(
 		throw error;
 	}
 
-	updateRow = await runAiModerationForUpdate(updateRow);
+	const imageVerdict = await moderateImages(images);
+	if (imageVerdict === "unsafe") {
+		await deleteUpdateOwnFiles(updateRow);
+		await deleteUpdateRow(updateRow.id).catch(() => undefined);
+		audit("update.imageRejected", { userId: auth.user.id });
+		throw new ApiError(400, "image_rejected", IMAGE_REJECTED_MESSAGE);
+	}
+
+	updateRow = await runAiModerationForUpdate(
+		updateRow,
+		imageForceReviewReason(imageVerdict, images.length),
+	);
 	audit("update.created", {
 		id: updateRow.id,
 		submissionId,
@@ -2355,7 +2431,8 @@ async function resubmitUpdate(
 	const fields = parseSubmissionFields(form);
 	await consumeUploadQuota(request, auth.user.id);
 
-	const stored = await storeSubmissionFiles(form, `updates/${existing.id}`, existing, true);
+	const images: ImageInput[] = [];
+	const stored = await storeSubmissionFiles(form, `updates/${existing.id}`, existing, true, images);
 	if (!stored.fileKey && !fields.downloadUrl) {
 		throw new ApiError(
 			400,
@@ -2374,7 +2451,17 @@ async function resubmitUpdate(
 		packageInfo,
 	});
 	let updated = (await findUpdateById(existing.id)) ?? existing;
-	updated = await runAiModerationForUpdate(updated);
+	const imageVerdict = await moderateImages(images);
+	if (imageVerdict === "unsafe") {
+		await deleteUpdateOwnFiles(updated);
+		await deleteUpdateRow(updated.id).catch(() => undefined);
+		audit("update.imageRejected", { userId: auth.user.id });
+		throw new ApiError(400, "image_rejected", IMAGE_REJECTED_MESSAGE);
+	}
+	updated = await runAiModerationForUpdate(
+		updated,
+		imageForceReviewReason(imageVerdict, images.length),
+	);
 	audit("update.resubmitted", {
 		id: updated.id,
 		userId: auth.user.id,

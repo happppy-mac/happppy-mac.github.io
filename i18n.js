@@ -825,7 +825,8 @@
         update_pending: '这个软件已经有一条更新在审核中，请等审核结果。',
         not_published: '只有已上架的软件才能发起更新',
         update_locked: '这条更新已经通过审核，不能再修改或删除',
-        update_not_found: '找不到这条更新'
+        update_not_found: '找不到这条更新',
+        image_rejected: '图片内容不合适（含成人或不当内容），已被拒绝'
     };
 
     function getLang() {

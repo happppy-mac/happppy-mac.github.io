@@ -6122,3 +6122,55 @@ details.changelog-entry[open] > summary.changelog-head::after {
         color: #6db8ff;
     }
 }
+
+.submission-admin-shot {
+    position: relative;
+    overflow: hidden;
+}
+
+.submission-admin-shot img {
+    filter: blur(14px);
+    transform: scale(1.08);
+    transition: filter 0.25s ease, transform 0.25s ease;
+}
+
+.submission-admin-shot.is-revealed img {
+    filter: none;
+    transform: none;
+}
+
+.submission-admin-shot::after {
+    content: '点击查看';
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: #ffffff;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+    background: rgba(0, 0, 0, 0.28);
+    pointer-events: none;
+}
+
+.submission-admin-shot.is-revealed::after {
+    display: none;
+}
+
+.admin-safe-note {
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #6e6e73;
+    background: rgba(0, 113, 227, 0.06);
+}
+
+@media (prefers-color-scheme: dark) {
+    .admin-safe-note {
+        color: #9aa0ae;
+        background: rgba(41, 151, 255, 0.1);
+    }
+}
