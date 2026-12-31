@@ -6684,3 +6684,123 @@ details.changelog-entry[open] > summary.changelog-head::after {
         flex: 0 0 auto;
     }
 }
+
+/* ===== 25. 提交页：更通透的玻璃卡片 + 更强的背景模糊 ===== */
+.submit-v2 .submit-card {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.48) 100%);
+    -webkit-backdrop-filter: blur(36px) saturate(180%);
+    backdrop-filter: blur(36px) saturate(180%);
+    border-color: rgba(255, 255, 255, 0.65);
+    box-shadow:
+        0 0 0 1px rgba(15, 23, 42, 0.04),
+        0 1px 2px rgba(15, 23, 42, 0.03),
+        0 28px 60px -26px rgba(15, 23, 42, 0.28);
+}
+
+.submit-v2 .submit-auth-card {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.55) 100%);
+    -webkit-backdrop-filter: blur(36px) saturate(180%);
+    backdrop-filter: blur(36px) saturate(180%);
+    border-color: rgba(255, 255, 255, 0.7);
+}
+
+.submit-v2 .submit-side-card {
+    background: rgba(255, 255, 255, 0.52);
+    border-color: rgba(255, 255, 255, 0.62);
+    -webkit-backdrop-filter: blur(32px) saturate(180%);
+    backdrop-filter: blur(32px) saturate(180%);
+}
+
+.submit-v2 .submit-side-tip {
+    background: rgba(0, 113, 227, 0.1);
+    border-color: rgba(0, 113, 227, 0.16);
+}
+
+.submit-v2 .submit-steps {
+    background: rgba(255, 255, 255, 0.38);
+    border-color: rgba(255, 255, 255, 0.55);
+    -webkit-backdrop-filter: blur(30px) saturate(170%);
+    backdrop-filter: blur(30px) saturate(170%);
+}
+
+.submit-v2 .submit-chip {
+    background: rgba(255, 255, 255, 0.48);
+    border-color: rgba(255, 255, 255, 0.6);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
+    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.04);
+}
+
+.submit-v2 .submit-chip.is-accent {
+    background: rgba(0, 113, 227, 0.1);
+    border-color: rgba(0, 113, 227, 0.2);
+}
+
+.submit-v2 .upload-drop {
+    background: rgba(245, 245, 248, 0.55);
+}
+
+.submission-row {
+    background: rgba(255, 255, 255, 0.55);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    backdrop-filter: blur(22px) saturate(160%);
+    border-color: rgba(255, 255, 255, 0.62);
+}
+
+@media (prefers-color-scheme: dark) {
+    .submit-v2 .submit-card {
+        background: linear-gradient(180deg, rgba(20, 24, 36, 0.62) 0%, rgba(16, 19, 29, 0.42) 100%);
+        -webkit-backdrop-filter: blur(34px) saturate(170%);
+        backdrop-filter: blur(34px) saturate(170%);
+        border-color: rgba(255, 255, 255, 0.12);
+        box-shadow: none;
+    }
+
+    .submit-v2 .submit-auth-card {
+        background: linear-gradient(180deg, rgba(20, 24, 36, 0.66) 0%, rgba(16, 19, 29, 0.46) 100%);
+        -webkit-backdrop-filter: blur(34px) saturate(170%);
+        backdrop-filter: blur(34px) saturate(170%);
+        border-color: rgba(255, 255, 255, 0.12);
+    }
+
+    .submit-v2 .submit-side-card {
+        background: rgba(20, 24, 36, 0.52);
+        border-color: rgba(255, 255, 255, 0.1);
+        -webkit-backdrop-filter: blur(30px) saturate(170%);
+        backdrop-filter: blur(30px) saturate(170%);
+    }
+
+    .submit-v2 .submit-side-tip {
+        background: rgba(41, 151, 255, 0.14);
+        border-color: rgba(41, 151, 255, 0.24);
+    }
+
+    .submit-v2 .submit-steps {
+        background: rgba(255, 255, 255, 0.055);
+        border-color: rgba(255, 255, 255, 0.1);
+        -webkit-backdrop-filter: blur(28px) saturate(160%);
+        backdrop-filter: blur(28px) saturate(160%);
+    }
+
+    .submit-v2 .submit-chip {
+        background: rgba(20, 24, 36, 0.5);
+        border-color: rgba(255, 255, 255, 0.12);
+        -webkit-backdrop-filter: blur(20px) saturate(160%);
+        backdrop-filter: blur(20px) saturate(160%);
+        box-shadow: none;
+    }
+
+    .submit-v2 .submit-chip.is-accent {
+        background: rgba(41, 151, 255, 0.16);
+        border-color: rgba(41, 151, 255, 0.28);
+    }
+
+    .submit-v2 .upload-drop {
+        background: rgba(255, 255, 255, 0.04);
+    }
+
+    .submission-row {
+        background: rgba(255, 255, 255, 0.05);
+        border-color: rgba(255, 255, 255, 0.09);
+    }
+}
