@@ -790,6 +790,32 @@
         'submit.quota': '每个账号每天最多上传 5 次——新软件和更新合计。'
     });
 
+    Object.assign(DICT.en, {
+        'submit.form.details': 'App details',
+        'submit.form.visuals': 'Icon & screenshots',
+        'submit.form.download': 'Download',
+        'submit.or': 'or',
+        'submit.side.title': 'Submission checklist',
+        'submit.side.1': 'Icon and at least one screenshot',
+        'submit.side.2': 'Description of at least 20 characters',
+        'submit.side.3': 'Package ≤ 24 MB, or a GitHub Releases link up to 1 GB',
+        'submit.side.4': 'Name and version inside the package match your info',
+        'submit.side.tip': 'Updates keep the current version live while the new one is reviewed.'
+    });
+
+    Object.assign(DICT.zh, {
+        'submit.form.details': '软件信息',
+        'submit.form.visuals': '图标与截图',
+        'submit.form.download': '下载方式',
+        'submit.or': '或者',
+        'submit.side.title': '提交清单',
+        'submit.side.1': '图标和至少一张截图',
+        'submit.side.2': '至少 20 个字符的软件介绍',
+        'submit.side.3': '安装包 ≤ 24 MB，或使用 GitHub Releases 链接（最大 1 GB）',
+        'submit.side.4': '包内名称和版本与填写内容一致',
+        'submit.side.tip': '发布更新时，当前版本会在审核期间继续在线。'
+    });
+
     // 后端返回的常见错误码 → 中文提示
     const ERROR_ZH = {
         invalid_credentials: '邮箱或密码不正确',

@@ -29,7 +29,7 @@
 
     <!-- 引入 CSS -->
     <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="style.css?v=42">
+    <link rel="stylesheet" href="style.css?v=43">
 </head>
 <body>
 
@@ -57,10 +57,13 @@
         </a>
     </header>
 
-    <main class="submit-container">
+    <main class="submit-container submit-v2">
 
         <!-- 未登录：提示登录 -->
         <section id="submit-auth" class="account-card submit-auth-card" hidden>
+            <div class="submit-auth-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5"/><path d="M7 10l5-5 5 5"/><path d="M5 19h14"/></svg>
+            </div>
             <span class="contact-eyebrow" data-i18n="submit.eyebrow">SUBMIT</span>
             <h1 class="account-title" data-i18n="submit.auth.title">Sign in to submit your app.</h1>
             <p class="account-subtitle" data-i18n="submit.auth.text">Use your MQA MacLite account to submit an app and track its review status.</p>
@@ -72,130 +75,190 @@
 
         <!-- 已登录：提交表单 + 我的提交 -->
         <section id="submit-app" class="submit-app" hidden>
-            <header class="submit-header">
+
+            <header class="submit-hero">
                 <span class="contact-eyebrow" data-i18n="submit.eyebrow">SUBMIT</span>
-                <h1 class="account-title" data-i18n="submit.heading">Submit your app.</h1>
-                <p class="account-subtitle" data-i18n="acct.sub.note">Upload your macOS app and our AI assistant reviews it first. Approved apps appear on the site automatically.</p>
-                <p class="submit-principle" data-i18n="submit.principle">We only showcase lightweight, genuinely useful tools — small, fast and focused. Heavy or bloated apps won't be approved.</p>
-                <p class="submit-quota" data-i18n="submit.quota">Each account can upload up to 5 times per day — new apps and updates count together.</p>
+                <h1 class="account-title submit-title" data-i18n="submit.heading">Submit your app.</h1>
+                <p class="account-subtitle submit-subtitle" data-i18n="acct.sub.note">Upload your macOS app and our AI assistant reviews it first. Approved apps appear on the site automatically.</p>
+                <div class="submit-chips">
+                    <span class="submit-chip is-accent">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+                        <span data-i18n="submit.principle">We only showcase lightweight, genuinely useful tools — small, fast and focused. Heavy or bloated apps won't be approved.</span>
+                    </span>
+                    <span class="submit-chip">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
+                        <span data-i18n="submit.quota">Each account can upload up to 5 times per day — new apps and updates count together.</span>
+                    </span>
+                </div>
             </header>
 
             <ol class="submit-steps">
                 <li class="submit-step">
                     <span class="submit-step-num" aria-hidden="true">1</span>
-                    <div>
+                    <div class="submit-step-body">
                         <p class="submit-step-title" data-i18n="submit.step1.t">Fill in the details</p>
                         <p class="submit-step-desc" data-i18n="submit.step1.d">Name, description, icon, screenshots and a package or download link.</p>
                     </div>
                 </li>
                 <li class="submit-step">
                     <span class="submit-step-num" aria-hidden="true">2</span>
-                    <div>
+                    <div class="submit-step-body">
                         <p class="submit-step-title" data-i18n="submit.step2.t">AI pre-review</p>
                         <p class="submit-step-desc" data-i18n="submit.step2.d">AI checks that your app is lightweight and genuinely useful — if so, it goes live in seconds.</p>
                     </div>
                 </li>
                 <li class="submit-step">
                     <span class="submit-step-num" aria-hidden="true">3</span>
-                    <div>
+                    <div class="submit-step-body">
                         <p class="submit-step-title" data-i18n="submit.step3.t">Go live</p>
                         <p class="submit-step-desc" data-i18n="submit.step3.d">Approved apps appear on the site, charts and download stats.</p>
                     </div>
                 </li>
             </ol>
 
-            <div class="submit-card">
-                <p class="submission-editing" id="sub-editing" hidden></p>
-                    <form id="submission-form" class="settings-block submission-form" novalidate>
-                        <div class="form-grid">
-                            <div class="form-field">
-                                <label for="sub-name" data-i18n="acct.sub.name">App name</label>
-                                <input id="sub-name" name="name" type="text" required maxlength="60" placeholder="e.g. Focus Notes" data-i18n-placeholder="acct.sub.name.ph">
-                            </div>
-                            <div class="form-field">
-                                <label for="sub-category" data-i18n="acct.sub.category">Category</label>
-                                <select id="sub-category" name="category">
-                                <option value="Productivity" data-i18n="acct.cat.Productivity">Productivity</option>
-                                <option value="Utilities" data-i18n="acct.cat.Utilities">Utilities</option>
-                                <option value="Developer" data-i18n="acct.cat.Developer">Developer</option>
-                                <option value="Design" data-i18n="acct.cat.Design">Design</option>
-                                <option value="Media" data-i18n="acct.cat.Media">Media</option>
-                                <option value="Menu Bar" data-i18n="acct.cat.Menu Bar">Menu Bar</option>
-                                <option value="Games" data-i18n="acct.cat.Games">Games</option>
-                                <option value="Other" data-i18n="acct.cat.Other">Other</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="form-field">
-                            <label for="sub-tagline" data-i18n="acct.sub.tagline">Tagline</label>
-                            <input id="sub-tagline" name="tagline" type="text" required maxlength="120" placeholder="What does it do? Keep it short." data-i18n-placeholder="acct.sub.tagline.ph">
-                        </div>
-                        <div class="form-grid form-grid-2">
-                            <div class="form-field">
-                                <label for="sub-version" data-i18n="acct.sub.version">Version</label>
-                                <input id="sub-version" name="version" type="text" maxlength="20" placeholder="1.0.0" data-i18n-placeholder="acct.sub.version.ph">
-                            </div>
-                            <div class="form-field">
-                                <label for="sub-minmacos" data-i18n="acct.sub.minmacos">Minimum macOS</label>
-                                <input id="sub-minmacos" name="min_macos" type="text" maxlength="40" placeholder="macOS 13+" data-i18n-placeholder="acct.sub.minmacos.ph">
-                            </div>
-                        </div>
-                        <div class="form-field">
-                            <label for="sub-description" data-i18n="acct.sub.description">Description</label>
-                            <textarea id="sub-description" name="description" rows="6" required minlength="20" maxlength="5000" placeholder="What makes it useful? Markdown is supported (at least 20 characters)." data-i18n-placeholder="acct.sub.description.ph"></textarea>
-                        </div>
+            <div class="submit-layout">
+                <div class="submit-main">
+                    <div class="submit-card">
+                        <p class="submission-editing" id="sub-editing" hidden></p>
+                        <form id="submission-form" class="settings-block submission-form" novalidate>
 
-                        <div class="form-field">
-                            <label for="sub-icon" data-i18n="acct.sub.icon">Icon</label>
-                            <input type="file" id="sub-icon" name="icon" accept="image/png,image/jpeg,image/webp" class="visually-hidden-file">
-                            <div class="upload-drop upload-drop-icon" id="sub-icon-drop" role="button" tabindex="0">
-                                <img id="sub-icon-preview" class="upload-icon-preview" alt="" hidden>
-                                <span class="upload-drop-text" data-i18n="acct.sub.icon.drop">Drop the icon here or click to choose</span>
-                                <span class="upload-drop-hint" data-i18n="acct.sub.icon.hint">PNG, JPEG or WebP · up to 2 MB</span>
+                            <section class="submit-section" aria-labelledby="sub-sec-details">
+                                <h2 class="submit-section-title" id="sub-sec-details" data-i18n="submit.form.details">App details</h2>
+                                <div class="form-grid">
+                                    <div class="form-field">
+                                        <label for="sub-name" data-i18n="acct.sub.name">App name</label>
+                                        <input id="sub-name" name="name" type="text" required maxlength="60" placeholder="e.g. Focus Notes" data-i18n-placeholder="acct.sub.name.ph">
+                                    </div>
+                                    <div class="form-field">
+                                        <label for="sub-category" data-i18n="acct.sub.category">Category</label>
+                                        <select id="sub-category" name="category">
+                                            <option value="Productivity" data-i18n="acct.cat.Productivity">Productivity</option>
+                                            <option value="Utilities" data-i18n="acct.cat.Utilities">Utilities</option>
+                                            <option value="Developer" data-i18n="acct.cat.Developer">Developer</option>
+                                            <option value="Design" data-i18n="acct.cat.Design">Design</option>
+                                            <option value="Media" data-i18n="acct.cat.Media">Media</option>
+                                            <option value="Menu Bar" data-i18n="acct.cat.Menu Bar">Menu Bar</option>
+                                            <option value="Games" data-i18n="acct.cat.Games">Games</option>
+                                            <option value="Other" data-i18n="acct.cat.Other">Other</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-field">
+                                    <label for="sub-tagline" data-i18n="acct.sub.tagline">Tagline</label>
+                                    <input id="sub-tagline" name="tagline" type="text" required maxlength="120" placeholder="What does it do? Keep it short." data-i18n-placeholder="acct.sub.tagline.ph">
+                                </div>
+                                <div class="form-grid form-grid-2">
+                                    <div class="form-field">
+                                        <label for="sub-version" data-i18n="acct.sub.version">Version</label>
+                                        <input id="sub-version" name="version" type="text" maxlength="20" placeholder="1.0.0" data-i18n-placeholder="acct.sub.version.ph">
+                                    </div>
+                                    <div class="form-field">
+                                        <label for="sub-minmacos" data-i18n="acct.sub.minmacos">Minimum macOS</label>
+                                        <input id="sub-minmacos" name="min_macos" type="text" maxlength="40" placeholder="macOS 13+" data-i18n-placeholder="acct.sub.minmacos.ph">
+                                    </div>
+                                </div>
+                                <div class="form-field">
+                                    <label for="sub-description" data-i18n="acct.sub.description">Description</label>
+                                    <textarea id="sub-description" name="description" rows="6" required minlength="20" maxlength="5000" placeholder="What makes it useful? Markdown is supported (at least 20 characters)." data-i18n-placeholder="acct.sub.description.ph"></textarea>
+                                </div>
+                            </section>
+
+                            <section class="submit-section" aria-labelledby="sub-sec-visuals">
+                                <h2 class="submit-section-title" id="sub-sec-visuals" data-i18n="submit.form.visuals">Icon &amp; screenshots</h2>
+                                <div class="form-field">
+                                    <label for="sub-icon" data-i18n="acct.sub.icon">Icon</label>
+                                    <input type="file" id="sub-icon" name="icon" accept="image/png,image/jpeg,image/webp" class="visually-hidden-file">
+                                    <div class="upload-drop upload-drop-icon" id="sub-icon-drop" role="button" tabindex="0">
+                                        <svg class="upload-drop-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="9" cy="9.5" r="1.6"/><path d="M4.5 17l4.6-4.2 3.4 3 2.6-2.2 4.4 3.6"/></svg>
+                                        <img id="sub-icon-preview" class="upload-icon-preview" alt="" hidden>
+                                        <span class="upload-drop-text" data-i18n="acct.sub.icon.drop">Drop the icon here or click to choose</span>
+                                        <span class="upload-drop-hint" data-i18n="acct.sub.icon.hint">PNG, JPEG or WebP · up to 2 MB</span>
+                                    </div>
+                                </div>
+
+                                <div class="form-field">
+                                    <label for="sub-screenshots" data-i18n="acct.sub.screenshots">Screenshots</label>
+                                    <input type="file" id="sub-screenshots" name="screenshots" accept="image/png,image/jpeg,image/webp" multiple class="visually-hidden-file">
+                                    <div class="upload-drop" id="sub-shots-drop" role="button" tabindex="0">
+                                        <svg class="upload-drop-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 15l4.5-4 3.5 3 3-2.5 7 5.5"/><circle cx="8.5" cy="9.5" r="1.3"/></svg>
+                                        <span class="upload-drop-text" data-i18n="acct.sub.shots.drop">Drop screenshots here or click to choose</span>
+                                        <span class="upload-drop-hint" data-i18n="acct.sub.shots.hint">Up to 5 images · 4 MB each</span>
+                                    </div>
+                                    <div class="sub-shots-preview" id="sub-shots-preview" hidden></div>
+                                </div>
+                            </section>
+
+                            <section class="submit-section" aria-labelledby="sub-sec-download">
+                                <h2 class="submit-section-title" id="sub-sec-download" data-i18n="submit.form.download">Download</h2>
+                                <div class="form-field">
+                                    <label for="sub-package" data-i18n="acct.sub.package">App package</label>
+                                    <input type="file" id="sub-package" name="package" accept=".zip,.dmg,.pkg" class="visually-hidden-file">
+                                    <div class="upload-drop upload-drop-package" id="sub-package-drop" role="button" tabindex="0">
+                                        <svg class="upload-drop-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+                                        <span class="upload-drop-text" id="sub-package-name" data-i18n="acct.sub.package.drop">Drop the package here or click to choose</span>
+                                        <span class="upload-drop-hint" data-i18n="acct.sub.package.hint">ZIP, DMG or PKG · up to 24 MB upload · or use a GitHub Releases link below (up to 1 GB)</span>
+                                    </div>
+                                </div>
+
+                                <div class="submit-or"><span data-i18n="submit.or">or</span></div>
+
+                                <div class="form-field">
+                                    <label for="sub-download-url"><span data-i18n="acct.sub.download">Or a GitHub Releases download link</span> <span class="form-optional" data-i18n="acct.sub.optional">optional</span></label>
+                                    <input id="sub-download-url" name="download_url" type="url" maxlength="500" placeholder="https://github.com/…/releases/download/…" data-i18n-placeholder="acct.sub.download.ph">
+                                    <p class="settings-note settings-note-tight" data-i18n="acct.sub.link.hint">Packages over 24 MB (up to 1 GB): upload to GitHub Releases and paste the direct link here.</p>
+                                </div>
+                            </section>
+
+                            <p class="settings-note settings-note-tight" id="sub-keep-files" hidden data-i18n="acct.sub.keep.files">Leave a file empty to keep the current one when updating.</p>
+
+                            <div class="settings-row submit-actions">
+                                <button type="submit" class="form-submit settings-submit" id="sub-submit" data-i18n="acct.sub.submit">Submit for review</button>
+                                <button type="button" class="settings-secondary-btn" id="sub-cancel-edit" hidden data-i18n="acct.sub.cancel">Cancel edit</button>
+                                <p class="form-status" id="submission-status" role="status" aria-live="polite"></p>
                             </div>
-                        </div>
+                        </form>
+                    </div>
+                </div>
 
-                        <div class="form-field">
-                            <label for="sub-screenshots" data-i18n="acct.sub.screenshots">Screenshots</label>
-                            <input type="file" id="sub-screenshots" name="screenshots" accept="image/png,image/jpeg,image/webp" multiple class="visually-hidden-file">
-                            <div class="upload-drop" id="sub-shots-drop" role="button" tabindex="0">
-                                <span class="upload-drop-text" data-i18n="acct.sub.shots.drop">Drop screenshots here or click to choose</span>
-                                <span class="upload-drop-hint" data-i18n="acct.sub.shots.hint">Up to 5 images · 4 MB each</span>
-                            </div>
-                            <div class="sub-shots-preview" id="sub-shots-preview" hidden></div>
+                <aside class="submit-side" aria-label="Submission checklist">
+                    <div class="submit-side-card">
+                        <h2 class="submit-side-title" data-i18n="submit.side.title">Submission checklist</h2>
+                        <ul class="submit-checklist">
+                            <li>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                                <span data-i18n="submit.side.1">Icon and at least one screenshot</span>
+                            </li>
+                            <li>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                                <span data-i18n="submit.side.2">Description of at least 20 characters</span>
+                            </li>
+                            <li>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                                <span data-i18n="submit.side.3">Package ≤ 24 MB, or a GitHub Releases link up to 1 GB</span>
+                            </li>
+                            <li>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                                <span data-i18n="submit.side.4">Name and version inside the package match your info</span>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="submit-side-card submit-side-tip">
+                        <div class="submit-side-tip-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/></svg>
                         </div>
-
-                        <div class="form-field">
-                            <label for="sub-package" data-i18n="acct.sub.package">App package</label>
-                            <input type="file" id="sub-package" name="package" accept=".zip,.dmg,.pkg" class="visually-hidden-file">
-                            <div class="upload-drop upload-drop-package" id="sub-package-drop" role="button" tabindex="0">
-                                <span class="upload-drop-text" id="sub-package-name" data-i18n="acct.sub.package.drop">Drop the package here or click to choose</span>
-                                <span class="upload-drop-hint" data-i18n="acct.sub.package.hint">ZIP, DMG or PKG · up to 24 MB upload · or use a GitHub Releases link below (up to 1 GB)</span>
-                            </div>
-                        </div>
-
-                        <div class="form-field">
-                            <label for="sub-download-url"><span data-i18n="acct.sub.download">Or a GitHub Releases download link</span> <span class="form-optional" data-i18n="acct.sub.optional">optional</span></label>
-                            <input id="sub-download-url" name="download_url" type="url" maxlength="500" placeholder="https://github.com/…/releases/download/…" data-i18n-placeholder="acct.sub.download.ph">
-                            <p class="settings-note settings-note-tight" data-i18n="acct.sub.link.hint">Packages over 24 MB (up to 1 GB): upload to GitHub Releases and paste the direct link here.</p>
-                        </div>
-
-                        <p class="settings-note settings-note-tight" id="sub-keep-files" hidden data-i18n="acct.sub.keep.files">Leave a file empty to keep the current one when updating.</p>
-
-                        <div class="settings-row">
-                            <button type="submit" class="form-submit settings-submit" id="sub-submit" data-i18n="acct.sub.submit">Submit for review</button>
-                            <button type="button" class="settings-secondary-btn" id="sub-cancel-edit" hidden data-i18n="acct.sub.cancel">Cancel edit</button>
-                            <p class="form-status" id="submission-status" role="status" aria-live="polite"></p>
-                        </div>
-                    </form>
+                        <p data-i18n="submit.side.tip">Updates keep the current version live while the new one is reviewed.</p>
+                    </div>
+                </aside>
             </div>
 
-<div class="submission-mine">
-                        <h2 class="settings-subheading submit-mine-title" data-i18n="acct.sub.mine.title">My submissions</h2>
-                        <div class="submission-list" id="my-submissions">
-                            <p class="admin-empty" data-i18n="acct.sub.mine.loading">Loading…</p>
-                        </div>
-                    </div>
+            <section class="submission-mine submit-mine">
+                <div class="submit-mine-head">
+                    <h2 class="settings-subheading submit-mine-title" data-i18n="acct.sub.mine.title">My submissions</h2>
+                </div>
+                <div class="submission-list" id="my-submissions">
+                    <p class="admin-empty" data-i18n="acct.sub.mine.loading">Loading…</p>
+                </div>
+            </section>
         </section>
 
     </main>
@@ -203,7 +266,7 @@
     <!-- 引入 JS -->
     <script src="script.js?v=2"></script>
     <script src="site-content.js?v=5"></script>
-    <script src="i18n.js?v=17"></script>
+    <script src="i18n.js?v=18"></script>
     <script src="submit.js?v=5"></script>
 </body>
 </html>
