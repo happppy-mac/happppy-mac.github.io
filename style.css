@@ -6815,3 +6815,31 @@ details.changelog-entry[open] > summary.changelog-head::after {
 .register-turnstile {
     max-width: 100%;
 }
+
+.register-code-note {
+    margin: 0 0 8px;
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: #424245;
+}
+
+#register-code {
+    letter-spacing: 0.35em;
+    font-size: 20px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.register-code-actions {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+}
+
+@media (prefers-color-scheme: dark) {
+    .register-code-note {
+        color: #c7cbd6;
+    }
+}

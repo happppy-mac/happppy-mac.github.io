@@ -10,7 +10,7 @@ import {
 	readJson,
 	withHeaders,
 } from "./http.ts";
-import { randomToken, requireAdmin, requireUser, sha256Hex } from "./auth.ts";
+import { randomToken, requireAdmin, requireUser, sha256Hex, timingSafeEqual } from "./auth.ts";
 import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from "./passwords.ts";
 import {
 	addSubscriber,
@@ -32,6 +32,7 @@ import {
 	deleteExpiredUserSessions,
 	deleteMessage,
 	deleteOtherUserSessions,
+	deletePendingRegistration,
 	deleteReviewById,
 	deleteSubmissionRow,
 	deleteUpdateRow,
@@ -42,6 +43,7 @@ import {
 	downloadsSince,
 	ensureDevSchema,
 	findEmailToken,
+	findPendingRegistration,
 	findPendingUpdateForSubmission,
 	findSubmissionByFileKey,
 	findSubmissionById,
@@ -56,6 +58,7 @@ import {
 	getRateCount,
 	incrementDownload,
 	incrementDownloadDaily,
+	incrementPendingRegistrationAttempts,
 	insertMessage,
 	insertSubmission,
 	insertSubmissionUpdate,
@@ -95,6 +98,7 @@ import {
 	updateSubmissionUpdateContent,
 	updateUserName,
 	updateUserPassword,
+	upsertPendingRegistration,
 	upsertReview,
 	userCount,
 	visitSourcesSince,
@@ -275,8 +279,11 @@ async function route(
 	}
 
 	// Accounts
-	if (method === "POST" && path === "/v1/auth/register") {
-		return await registerUser(request, ctx);
+	if (method === "POST" && path === "/v1/auth/register/start") {
+		return await registerStart(request);
+	}
+	if (method === "POST" && path === "/v1/auth/register/verify") {
+		return await registerVerify(request);
 	}
 	if (method === "POST" && path === "/v1/auth/forgot") {
 		return await forgotPassword(request);
@@ -637,7 +644,34 @@ async function verifyTurnstile(request: Request, token: string): Promise<void> {
 	}
 }
 
-async function registerUser(request: Request, ctx: ExecutionContext): Promise<Response> {
+const SIGNUP_CODE_TTL_MS = 10 * 60 * 1000;
+const SIGNUP_RESEND_COOLDOWN_MS = 60 * 1000;
+const SIGNUP_MAX_ATTEMPTS = 5;
+
+function generateSignupCode(): string {
+	const buffer = new Uint32Array(1);
+	crypto.getRandomValues(buffer);
+	return String(100000 + (buffer[0] % 900000));
+}
+
+function signupCodeHash(email: string, code: string): Promise<string> {
+	return sha256Hex(`mqa-signup:${email}:${code}`);
+}
+
+const SIGNUP_CODE_EMAIL_TEXT = (code: string, name: string): string =>
+	[
+		`Hi ${name || "there"},`,
+		"",
+		`Your MQA MacLite verification code is: ${code}`,
+		"",
+		"The code expires in 10 minutes. Enter it on the sign-up page to finish creating your account.",
+		"If you did not try to create an account, you can safely ignore this email.",
+		"",
+		"— MQA MacLite",
+	].join("\n");
+
+/** Step 1 of sign-up: validate the form, send a 6-digit code to the email address. */
+async function registerStart(request: Request): Promise<Response> {
 	const body = await readJson<unknown>(request);
 	const fields = isRecord(body) ? body : {};
 
@@ -670,26 +704,128 @@ async function registerUser(request: Request, ctx: ExecutionContext): Promise<Re
 		throw new ApiError(409, "email_taken", "An account with this email already exists");
 	}
 
+	const now = Date.now();
+	const existing = await findPendingRegistration(email);
+	if (existing && now - Date.parse(existing.last_sent_at) < SIGNUP_RESEND_COOLDOWN_MS) {
+		throw new ApiError(
+			429,
+			"code_cooldown",
+			"Please wait a moment before requesting another verification code.",
+		);
+	}
+	const emailHash = await sha256Hex(`mqa-signup-email:${email}`);
+	const codeQuota = await consumeRateLimit("signup-code", emailHash, 5, 60 * 60 * 1000);
+	if (!codeQuota.allowed) {
+		throw new ApiError(429, "rate_limited", "Too many codes requested. Please try again later.");
+	}
+
+	const code = generateSignupCode();
 	const passwordHash = await hashPassword(password);
-	let user;
-	try {
-		user = await createUser({
-			name,
-			email,
-			passwordHash,
-			createdAt: new Date().toISOString(),
-		});
-	} catch {
-		// Unique constraint: another request registered the same email at the same time.
+	await upsertPendingRegistration({
+		email,
+		name,
+		passwordHash,
+		codeHash: await signupCodeHash(email, code),
+		createdAt: new Date(now).toISOString(),
+		lastSentAt: new Date(now).toISOString(),
+		expiresAt: new Date(now + SIGNUP_CODE_TTL_MS).toISOString(),
+	});
+
+	const sent = await sendEmail({
+		to: email,
+		subject: `Your MQA MacLite verification code: ${code}`,
+		text: SIGNUP_CODE_EMAIL_TEXT(code, name),
+	});
+	if (!sent) {
+		throw new ApiError(
+			503,
+			"email_send_failed",
+			"Could not send the verification email. Please try again later.",
+		);
+	}
+
+	const payload: Record<string, unknown> = {
+		ok: true,
+		email,
+		expiresInSeconds: SIGNUP_CODE_TTL_MS / 1000,
+	};
+	if (env.LOCAL_DEV === "true") payload.devCode = code;
+	return json(payload);
+}
+
+/** Step 2 of sign-up: check the emailed 6-digit code, create the verified account and sign in. */
+async function registerVerify(request: Request): Promise<Response> {
+	const body = await readJson<unknown>(request);
+	const fields = isRecord(body) ? body : {};
+	const email = asString(fields.email, 160).toLowerCase();
+	const code = asString(fields.code, 10).replace(/\s+/g, "");
+
+	if (!EMAIL_PATTERN.test(email) || !/^\d{6}$/.test(code)) {
+		throw new ApiError(400, "code_invalid", "The verification code is incorrect.");
+	}
+
+	const ipHash = await sha256Hex(`mqa-register-verify:${clientIp(request)}`);
+	const ipQuota = await consumeRateLimit("signup-verify-ip", ipHash, 30, 60 * 60 * 1000);
+	if (!ipQuota.allowed) {
+		throw new ApiError(429, "rate_limited", "Too many attempts. Please try again later.");
+	}
+
+	const pending = await findPendingRegistration(email);
+	if (!pending) {
+		throw new ApiError(
+			400,
+			"code_expired",
+			"This code is no longer valid. Please request a new verification code.",
+		);
+	}
+	if (pending.attempts >= SIGNUP_MAX_ATTEMPTS) {
+		throw new ApiError(
+			429,
+			"code_attempts",
+			"Too many incorrect attempts. Please request a new verification code.",
+		);
+	}
+	if (
+		!Number.isFinite(Date.parse(pending.expires_at)) ||
+		Date.parse(pending.expires_at) <= Date.now()
+	) {
+		await deletePendingRegistration(email);
+		throw new ApiError(
+			400,
+			"code_expired",
+			"The verification code has expired. Please request a new one.",
+		);
+	}
+
+	const providedHash = await signupCodeHash(email, code);
+	if (!(await timingSafeEqual(providedHash, pending.code_hash))) {
+		await incrementPendingRegistrationAttempts(email);
+		throw new ApiError(400, "code_invalid", "The verification code is incorrect.");
+	}
+
+	if (await findUserByEmail(email)) {
+		await deletePendingRegistration(email);
 		throw new ApiError(409, "email_taken", "An account with this email already exists");
 	}
 
-	const session = await issueUserSession(user.id);
-	if (emailConfigured()) {
-		ctx.waitUntil(sendVerificationLink(user.id, user.name, user.email, siteUrlFor(request)));
+	let user;
+	try {
+		user = await createUser({
+			name: pending.name,
+			email,
+			passwordHash: pending.password_hash,
+			createdAt: new Date().toISOString(),
+		});
+	} catch {
+		await deletePendingRegistration(email);
+		throw new ApiError(409, "email_taken", "An account with this email already exists");
 	}
+	await setEmailVerified(user.id);
+	await deletePendingRegistration(email);
+	const verifiedUser = (await findUserById(user.id)) ?? user;
+	const session = await issueUserSession(verifiedUser.id);
 	return json(
-		{ user: toPublicUser(user), token: session.token, expiresAt: session.expiresAt },
+		{ user: toPublicUser(verifiedUser), token: session.token, expiresAt: session.expiresAt },
 		{ status: 201 },
 	);
 }

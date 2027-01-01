@@ -99,9 +99,67 @@
     }
 
     window.onTurnstileLoad = function () {
-        if (!authView || !authView.hidden) renderTurnstile();
-        else renderTurnstile();
+        renderTurnstile();
     };
+
+    // 注册两步流程：填写信息 → 收邮箱验证码 → 完成注册
+    const registerStep1 = document.getElementById('register-step-1');
+    const registerStep2 = document.getElementById('register-step-2');
+    const registerCode = document.getElementById('register-code');
+    const registerVerifyBtn = document.getElementById('register-verify-btn');
+    const registerVerifyStatus = document.getElementById('register-verify-status');
+    const registerResend = document.getElementById('register-resend');
+    const registerBack = document.getElementById('register-back');
+    const registerCodeNote = document.getElementById('register-code-note');
+    const registerSendBtn = registerForm ? registerForm.querySelector('#register-step-1 .form-submit') : null;
+    let signupDraft = null;
+    let signupEmail = '';
+
+    function showRegisterStep(step) {
+        if (registerStep1) registerStep1.hidden = step !== 1;
+        if (registerStep2) registerStep2.hidden = step !== 2;
+    }
+
+    function resetRegisterFlow() {
+        signupDraft = null;
+        signupEmail = '';
+        showRegisterStep(1);
+        if (registerCode) registerCode.value = '';
+        if (registerVerifyStatus) setStatus(registerVerifyStatus, '', '');
+    }
+
+    function setSendBusy(busy) {
+        if (!registerSendBtn) return;
+        registerSendBtn.disabled = busy;
+        registerSendBtn.textContent = busy ? t('acct.wait') : t('acct.register.sendcode');
+    }
+
+    function requestSignupCode(payload) {
+        const token = turnstileToken();
+        if (!token) {
+            setStatus(registerStatus, t('acct.captcha.wait'), 'error');
+            renderTurnstile();
+            return;
+        }
+        const body = Object.assign({}, payload, { turnstileToken: token });
+        setSendBusy(true);
+        setStatus(registerStatus, '', '');
+        MQA.registerStart(body).then(function () {
+            resetTurnstile();
+            signupDraft = payload;
+            signupEmail = payload.email;
+            if (registerCodeNote) registerCodeNote.textContent = t('acct.register.sent', { email: payload.email });
+            if (registerCode) registerCode.value = '';
+            if (registerVerifyStatus) setStatus(registerVerifyStatus, '', '');
+            showRegisterStep(2);
+            if (registerCode) registerCode.focus();
+        }).catch(function (error) {
+            resetTurnstile();
+            setStatus(registerStatus, describeError(error), 'error');
+        }).then(function () {
+            setSendBusy(false);
+        });
+    }
 
 
     function formatDate(value) {
@@ -133,6 +191,7 @@
         if (name === 'register') {
             authTitle.textContent = t('acct.register.title');
             authSubtitle.textContent = t('acct.register.subtitle');
+            resetRegisterFlow();
             renderTurnstile();
         } else {
             authTitle.textContent = t('acct.welcome.title');
@@ -252,31 +311,55 @@
             registerForm.reportValidity();
             return;
         }
-        const token = turnstileToken();
-        if (!token) {
-            setStatus(registerStatus, t('acct.captcha.wait'), 'error');
-            renderTurnstile();
-            return;
-        }
-        const payload = {
+        requestSignupCode({
             name: registerForm.elements.name.value.trim(),
             email: registerForm.elements.email.value.trim(),
-            password: registerForm.elements.password.value,
-            turnstileToken: token
-        };
-        setBusy(registerForm, true, t('acct.tab.register'));
-        setStatus(registerStatus, '', '');
-        MQA.register(payload).then(function (user) {
-            registerForm.reset();
-            resetTurnstile();
-            showProfile(user);
-        }).catch(function (error) {
-            setStatus(registerStatus, describeError(error), 'error');
-            resetTurnstile();
-        }).then(function () {
-            setBusy(registerForm, false, t('acct.tab.register'));
+            password: registerForm.elements.password.value
         });
     });
+
+    if (registerVerifyBtn) {
+        registerVerifyBtn.addEventListener('click', function () {
+            const code = (registerCode ? registerCode.value : '').replace(/\s+/g, '');
+            if (!/^\d{6}$/.test(code)) {
+                setStatus(registerVerifyStatus, t('acct.register.code.invalid'), 'error');
+                if (registerCode) registerCode.focus();
+                return;
+            }
+            const idle = t('acct.register.verify');
+            registerVerifyBtn.disabled = true;
+            registerVerifyBtn.textContent = t('acct.wait');
+            setStatus(registerVerifyStatus, '', '');
+            MQA.registerVerify(signupEmail, code).then(function (user) {
+                registerForm.reset();
+                resetTurnstile();
+                resetRegisterFlow();
+                showProfile(user);
+            }).catch(function (error) {
+                setStatus(registerVerifyStatus, describeError(error), 'error');
+                if (registerCode) registerCode.focus();
+            }).then(function () {
+                registerVerifyBtn.disabled = false;
+                registerVerifyBtn.textContent = idle;
+            });
+        });
+    }
+
+    if (registerResend) {
+        registerResend.addEventListener('click', function () {
+            if (!signupDraft) return;
+            setStatus(registerVerifyStatus, '', '');
+            requestSignupCode(signupDraft);
+        });
+    }
+
+    if (registerBack) {
+        registerBack.addEventListener('click', function () {
+            resetRegisterFlow();
+            renderTurnstile();
+            if (registerForm.elements.email) registerForm.elements.email.focus();
+        });
+    }
 
     logoutBtn.addEventListener('click', function () {
         logoutBtn.disabled = true;

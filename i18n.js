@@ -824,6 +824,28 @@
         'acct.captcha.wait': '请先完成人机验证。'
     });
 
+    Object.assign(DICT.en, {
+        'acct.register.sendcode': 'Send verification code',
+        'acct.register.code': 'Verification code',
+        'acct.register.code.ph': '6-digit code',
+        'acct.register.verify': 'Verify & create account',
+        'acct.register.resend': 'Resend code',
+        'acct.register.back': 'Change email',
+        'acct.register.sent': 'We sent a 6-digit code to {email}. Enter it below to finish creating your account.',
+        'acct.register.code.invalid': 'Enter the 6-digit code from your email.'
+    });
+
+    Object.assign(DICT.zh, {
+        'acct.register.sendcode': '发送邮箱验证码',
+        'acct.register.code': '邮箱验证码',
+        'acct.register.code.ph': '6 位数字验证码',
+        'acct.register.verify': '验证并创建账号',
+        'acct.register.resend': '重新发送验证码',
+        'acct.register.back': '修改邮箱',
+        'acct.register.sent': '我们已把 6 位验证码发送到 {email}，在下方输入即可完成注册。',
+        'acct.register.code.invalid': '请输入邮箱里的 6 位数字验证码。'
+    });
+
     // 后端返回的常见错误码 → 中文提示
     const ERROR_ZH = {
         invalid_credentials: '邮箱或密码不正确',
@@ -873,7 +895,12 @@
         captcha_required: '请先完成人机验证',
         captcha_invalid: '人机验证失败，请再试一次',
         captcha_unavailable: '验证服务暂时不可用，请稍后再试',
-        captcha_not_configured: '人机验证还没配置好，请稍后再试'
+        captcha_not_configured: '人机验证还没配置好，请稍后再试',
+        code_invalid: '验证码不正确，请检查后重试',
+        code_expired: '验证码已失效，请重新发送',
+        code_cooldown: '发送太频繁，请稍等 1 分钟再试',
+        code_attempts: '输错次数太多，请重新发送验证码',
+        email_send_failed: '验证邮件发送失败，请稍后再试'
     };
 
     function getLang() {

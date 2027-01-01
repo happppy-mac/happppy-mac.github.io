@@ -1400,3 +1400,67 @@ export async function applyUpdateToSubmission(
 		)
 		.run();
 }
+
+// ---------- Pending email registrations (6-digit sign-up code) ----------
+
+export type PendingRegistration = {
+	id: number;
+	email: string;
+	name: string;
+	password_hash: string;
+	code_hash: string;
+	attempts: number;
+	created_at: string;
+	last_sent_at: string;
+	expires_at: string;
+};
+
+export async function findPendingRegistration(email: string): Promise<PendingRegistration | null> {
+	return await env.DB.prepare("SELECT * FROM pending_registrations WHERE email = ? LIMIT 1")
+		.bind(email)
+		.first<PendingRegistration>();
+}
+
+export async function upsertPendingRegistration(input: {
+	email: string;
+	name: string;
+	passwordHash: string;
+	codeHash: string;
+	createdAt: string;
+	lastSentAt: string;
+	expiresAt: string;
+}): Promise<void> {
+	await env.DB.prepare(
+		`INSERT INTO pending_registrations
+		   (email, name, password_hash, code_hash, attempts, created_at, last_sent_at, expires_at)
+		 VALUES (?, ?, ?, ?, 0, ?, ?, ?)
+		 ON CONFLICT(email) DO UPDATE SET
+		   name = excluded.name,
+		   password_hash = excluded.password_hash,
+		   code_hash = excluded.code_hash,
+		   attempts = 0,
+		   created_at = excluded.created_at,
+		   last_sent_at = excluded.last_sent_at,
+		   expires_at = excluded.expires_at`,
+	)
+		.bind(
+			input.email,
+			input.name,
+			input.passwordHash,
+			input.codeHash,
+			input.createdAt,
+			input.lastSentAt,
+			input.expiresAt,
+		)
+		.run();
+}
+
+export async function incrementPendingRegistrationAttempts(email: string): Promise<void> {
+	await env.DB.prepare("UPDATE pending_registrations SET attempts = attempts + 1 WHERE email = ?")
+		.bind(email)
+		.run();
+}
+
+export async function deletePendingRegistration(email: string): Promise<void> {
+	await env.DB.prepare("DELETE FROM pending_registrations WHERE email = ?").bind(email).run();
+}

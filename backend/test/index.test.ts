@@ -28,6 +28,14 @@ function postJson(path: string, body: unknown, headers: Record<string, string> =
 	});
 }
 
+async function postRegister(body: unknown, headers: Record<string, string> = {}) {
+	const start = await postJson("/v1/auth/register/start", body, headers);
+	if (start.status !== 200) return start;
+	const data = (await start.json()) as { devCode?: string };
+	const email = String((body as { email?: string }).email ?? "").toLowerCase();
+	return await postJson("/v1/auth/register/verify", { email, code: data.devCode ?? "" }, headers);
+}
+
 function adminHeaders(extra: Record<string, string> = {}) {
 	// Dedicated IP so admin failure throttling tests don't interfere with these calls.
 	return { "x-admin-token": ADMIN_TOKEN, "cf-connecting-ip": "203.0.113.30", ...extra };
@@ -318,15 +326,15 @@ it("validates registration, creates an account and returns the session user", as
 	const ip = { "cf-connecting-ip": "203.0.113.60" };
 	const base = { name: "Alice", email: "Alice@Example.com", password: "supersecret1" };
 
-	const badEmail = await postJson("/v1/auth/register", { ...base, email: "nope" }, ip);
+	const badEmail = await postRegister({ ...base, email: "nope" }, ip);
 	expect(badEmail.status).toBe(400);
 	expect(await errorCode(badEmail)).toBe("email_invalid");
 
-	const shortPassword = await postJson("/v1/auth/register", { ...base, password: "short" }, ip);
+	const shortPassword = await postRegister({ ...base, password: "short" }, ip);
 	expect(shortPassword.status).toBe(400);
 	expect(await errorCode(shortPassword)).toBe("password_too_short");
 
-	const created = await postJson("/v1/auth/register", base, ip);
+	const created = await postRegister(base, ip);
 	expect(created.status).toBe(201);
 	const account = (await created.json()) as AuthResponse & { user: Record<string, unknown> };
 	expect(account.user.email).toBe("alice@example.com");
@@ -353,8 +361,7 @@ it("validates registration, creates an account and returns the session user", as
 	expect(meBody.user).toMatchObject({ email: "alice@example.com", name: "Alice" });
 
 	// Duplicate email (any case) is refused.
-	const duplicate = await postJson(
-		"/v1/auth/register",
+	const duplicate = await postRegister(
 		{ ...base, email: "ALICE@example.com" },
 		{ "cf-connecting-ip": "203.0.113.61" },
 	);
@@ -377,8 +384,7 @@ it("validates registration, creates an account and returns the session user", as
 });
 
 it("logs in, rejects wrong passwords and throttles repeated failures", async () => {
-	const registered = await postJson(
-		"/v1/auth/register",
+	const registered = await postRegister(
 		{ name: "Bob", email: "bob@example.com", password: "bobpassword1" },
 		{ "cf-connecting-ip": "203.0.113.62" },
 	);
@@ -424,8 +430,7 @@ it("logs in, rejects wrong passwords and throttles repeated failures", async () 
 });
 
 it("logs out and invalidates the session token", async () => {
-	const registered = await postJson(
-		"/v1/auth/register",
+	const registered = await postRegister(
 		{ name: "Cara", email: "cara@example.com", password: "carapassword1" },
 		{ "cf-connecting-ip": "203.0.113.66" },
 	);
@@ -448,15 +453,13 @@ it("logs out and invalidates the session token", async () => {
 it("rate limits registration per IP", async () => {
 	const ip = { "cf-connecting-ip": "203.0.113.67" };
 	for (let index = 0; index < 3; index += 1) {
-		const created = await postJson(
-			"/v1/auth/register",
+		const created = await postRegister(
 			{ name: `User ${index}`, email: `signup${index}@example.com`, password: "password123" },
 			ip,
 		);
 		expect(created.status).toBe(201);
 	}
-	const limited = await postJson(
-		"/v1/auth/register",
+	const limited = await postRegister(
 		{ name: "User 4", email: "signup4@example.com", password: "password123" },
 		ip,
 	);
@@ -465,8 +468,7 @@ it("rate limits registration per IP", async () => {
 });
 
 it("lets a signed-in user rename themselves, change password and delete the account", async () => {
-	const registered = await postJson(
-		"/v1/auth/register",
+	const registered = await postRegister(
 		{ name: "Dana", email: "dana@example.com", password: "danapassword1" },
 		{ "cf-connecting-ip": "203.0.113.70" },
 	);
@@ -572,8 +574,7 @@ it("lets a signed-in user rename themselves, change password and delete the acco
 });
 
 it("signs out other devices while keeping the current session", async () => {
-	const registered = await postJson(
-		"/v1/auth/register",
+	const registered = await postRegister(
 		{ name: "Evan", email: "evan@example.com", password: "evanpassword1" },
 		{ "cf-connecting-ip": "203.0.113.80" },
 	);
@@ -609,8 +610,7 @@ it("signs out other devices while keeping the current session", async () => {
 });
 
 it("lets users rate and review an app, and lets the admin moderate", async () => {
-	const regA = await postJson(
-		"/v1/auth/register",
+	const regA = await postRegister(
 		{ name: "Rita", email: "rita@example.com", password: "ritapassword1" },
 		{ "cf-connecting-ip": "203.0.113.90" },
 	);
@@ -661,8 +661,7 @@ it("lets users rate and review an app, and lets the admin moderate", async () =>
 	expect(edited.status).toBe(200);
 	expect(((await edited.json()) as { created: boolean }).created).toBe(false);
 
-	const regB = await postJson(
-		"/v1/auth/register",
+	const regB = await postRegister(
 		{ name: "Sam", email: "sam.review@example.com", password: "sampassword1" },
 		{ "cf-connecting-ip": "203.0.113.91" },
 	);
@@ -712,8 +711,7 @@ it("lets users rate and review an app, and lets the admin moderate", async () =>
 
 it("resets a forgotten password and verifies an email address", async () => {
 	const ip = { "cf-connecting-ip": "203.0.113.100" };
-	const registered = await postJson(
-		"/v1/auth/register",
+	const registered = await postRegister(
 		{ name: "Remy", email: "remy@example.com", password: "remypassword1" },
 		ip,
 	);
@@ -779,33 +777,13 @@ it("resets a forgotten password and verifies an email address", async () => {
 	// Resetting the password also marks the email as verified
 	expect(loginBody.user).toMatchObject({ emailVerified: true });
 
-	// Email verification flow for a fresh account
-	const registered2 = await postJson(
-		"/v1/auth/register",
+	// New accounts are email-verified immediately: sign-up itself requires the emailed code.
+	const registered2 = await postRegister(
 		{ name: "Vera", email: "vera@example.com", password: "verapassword1" },
 		{ "cf-connecting-ip": "203.0.113.104" },
 	);
 	const token2 = ((await registered2.json()) as AuthResponse).token;
 	const auth2 = { authorization: `Bearer ${token2}` };
-
-	const meBefore = await SELF.fetch(`${BASE}/v1/auth/me`, { headers: auth2 });
-	expect(((await meBefore.json()) as { user: { emailVerified: boolean } }).user.emailVerified).toBe(
-		false,
-	);
-
-	const sent = await postJson(
-		"/v1/auth/verify-email/send",
-		{},
-		{ ...auth2, "cf-connecting-ip": "203.0.113.104" },
-	);
-	expect(sent.status).toBe(200);
-	const verifyLink = ((await sent.json()) as { devLink?: string }).devLink;
-	expect(verifyLink).toContain("?verify=");
-	const verifyToken = new URL(verifyLink as string).searchParams.get("verify") as string;
-
-	const verified = await postJson("/v1/auth/verify-email", { token: verifyToken }, ip);
-	expect(verified.status).toBe(200);
-
 	const meAfter = await SELF.fetch(`${BASE}/v1/auth/me`, { headers: auth2 });
 	expect(((await meAfter.json()) as { user: { emailVerified: boolean } }).user.emailVerified).toBe(
 		true,
@@ -1036,8 +1014,7 @@ function fakeZip(name = "focus-notes.zip"): File {
 }
 
 it("lets signed-in users submit an app, serves uploaded files and lists it after approval", async () => {
-	const reg = await postJson(
-		"/v1/auth/register",
+	const reg = await postRegister(
 		{ name: "Sam", email: "sam@example.com", password: "samspassword1" },
 		{ "cf-connecting-ip": "203.0.113.140" },
 	);
@@ -1290,8 +1267,7 @@ it("lets signed-in users submit an app, serves uploaded files and lists it after
 });
 
 it("lets users resubmit after rejection and delete their own pending submissions", async () => {
-	const reg = await postJson(
-		"/v1/auth/register",
+	const reg = await postRegister(
 		{ name: "Tina", email: "tina@example.com", password: "tinapassword1" },
 		{ "cf-connecting-ip": "203.0.113.150" },
 	);
@@ -1299,8 +1275,7 @@ it("lets users resubmit after rejection and delete their own pending submissions
 	const token = ((await reg.json()) as AuthResponse).token;
 	const authHeaders = { authorization: `Bearer ${token}`, "cf-connecting-ip": "203.0.113.150" };
 
-	const otherReg = await postJson(
-		"/v1/auth/register",
+	const otherReg = await postRegister(
 		{ name: "Oscar", email: "oscar@example.com", password: "oscarpassword1" },
 		{ "cf-connecting-ip": "203.0.113.151" },
 	);
@@ -1734,8 +1709,7 @@ it("flags package contents that do not match the submitted name or version", () 
 });
 
 it("records package inspection results on submissions", async () => {
-	const reg = await postJson(
-		"/v1/auth/register",
+	const reg = await postRegister(
 		{ name: "Pack", email: "pack@example.com", password: "packpassword123" },
 		{ "cf-connecting-ip": "203.0.113.160" },
 	);
@@ -1791,8 +1765,7 @@ it("records package inspection results on submissions", async () => {
 });
 
 it("lets owners stage updates for published apps within the shared daily upload quota", async () => {
-	const reg = await postJson(
-		"/v1/auth/register",
+	const reg = await postRegister(
 		{ name: "Uma", email: "uma@example.com", password: "umapassword123" },
 		{ "cf-connecting-ip": "203.0.113.161" },
 	);
@@ -2019,8 +1992,7 @@ it("rejects adult content in text and reports image moderation unavailable witho
 });
 
 it("accepts GitHub Releases links up to 1 GB and rejects other hosts", async () => {
-	const reg = await postJson(
-		"/v1/auth/register",
+	const reg = await postRegister(
 		{ name: "Linky", email: "linky@example.com", password: "linkypassword123" },
 		{ "cf-connecting-ip": "203.0.113.170" },
 	);
@@ -2117,6 +2089,93 @@ it("builds valid plain-text SMTP messages with UTF-8 headers and base64 body", (
 		text: "hi",
 	});
 	expect(plain).toContain("Subject: Plain subject");
+});
+
+it("requires an emailed 6-digit code to finish sign-up", async () => {
+	const ip = { "cf-connecting-ip": "203.0.113.180" };
+	const base = { name: "Cody", email: "cody@example.com", password: "codypassword1" };
+
+	const start = await postJson("/v1/auth/register/start", base, ip);
+	expect(start.status).toBe(200);
+	const started = (await start.json()) as {
+		ok: boolean;
+		devCode?: string;
+		expiresInSeconds: number;
+	};
+	expect(started.ok).toBe(true);
+	expect(started.devCode).toMatch(/^\d{6}$/);
+	expect(started.expiresInSeconds).toBe(600);
+
+	// No account exists yet.
+	expect(
+		(
+			await postJson(
+				"/v1/auth/login",
+				{ email: base.email, password: base.password },
+				{ "cf-connecting-ip": "203.0.113.181" },
+			)
+		).status,
+	).toBe(401);
+
+	// Immediate resend is throttled.
+	const again = await postJson("/v1/auth/register/start", base, ip);
+	expect(again.status).toBe(429);
+	expect(await errorCode(again)).toBe("code_cooldown");
+
+	// Wrong code is rejected.
+	const wrong = await postJson(
+		"/v1/auth/register/verify",
+		{ email: base.email, code: "000000" },
+		ip,
+	);
+	expect(wrong.status).toBe(400);
+	expect(await errorCode(wrong)).toBe("code_invalid");
+
+	// Correct code creates a verified account and signs in.
+	const verified = await postJson(
+		"/v1/auth/register/verify",
+		{ email: base.email.toUpperCase(), code: started.devCode },
+		ip,
+	);
+	expect(verified.status).toBe(201);
+	const account = (await verified.json()) as AuthResponse & { user: { emailVerified: boolean } };
+	expect(account.user.email).toBe("cody@example.com");
+	expect(account.user.emailVerified).toBe(true);
+	expect(account.token.length).toBeGreaterThan(30);
+
+	// Once registered, starting again reports the email as taken.
+	const duplicate = await postJson(
+		"/v1/auth/register/start",
+		{ ...base, email: "CODY@example.com" },
+		{ "cf-connecting-ip": "203.0.113.182" },
+	);
+	expect(duplicate.status).toBe(409);
+	expect(await errorCode(duplicate)).toBe("email_taken");
+
+	// Too many wrong attempts locks the pending code.
+	const ip2 = { "cf-connecting-ip": "203.0.113.183" };
+	const start2 = await postJson(
+		"/v1/auth/register/start",
+		{ name: "Ada", email: "ada@example.com", password: "adapassword123" },
+		ip2,
+	);
+	expect(start2.status).toBe(200);
+	const code2 = ((await start2.json()) as { devCode?: string }).devCode ?? "";
+	for (let i = 0; i < 5; i += 1) {
+		const bad = await postJson(
+			"/v1/auth/register/verify",
+			{ email: "ada@example.com", code: "111111" },
+			ip2,
+		);
+		expect(bad.status).toBe(400);
+	}
+	const locked = await postJson(
+		"/v1/auth/register/verify",
+		{ email: "ada@example.com", code: code2 },
+		ip2,
+	);
+	expect(locked.status).toBe(429);
+	expect(await errorCode(locked)).toBe("code_attempts");
 });
 
 async function errorCode(response: Response): Promise<string> {

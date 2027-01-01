@@ -357,3 +357,16 @@ backend/
 - 所需的 Worker 变量：`SMTP_HOST`（默认 `smtp.mail.me.com`）、`SMTP_PORT`（默认 465）、`SMTP_USER`（邮箱地址）、`SMTP_PASS`（密钥，iCloud「App 专用密码」），发件人 `MAIL_FROM` 设为同一邮箱
 - iCloud 邮箱：Apple ID 开启双重认证 → appleid.apple.com「App 专用密码」生成一串 xxxx-xxxx-xxxx-xxxx → 填入 `SMTP_PASS`
 - 测试 `buildSmtpMessage` 的 UTF-8 主题编码、base64 换行与点号转义（32 个测试通过）
+
+## 补充（0008）：注册时邮箱验证码（先验证邮箱，再创建账号）
+
+新增迁移：`migrations/0008_email_signup.sql`（`pending_registrations` 表：邮箱、名字、密码哈希、验证码哈希、尝试次数、过期时间）。
+
+原来的「先注册、登录后再点 Verify email」改为**注册两步**：
+
+1. `POST /v1/auth/register/start`：`{name, email, password, turnstileToken}`，校验字段 / Turnstile / 同 IP 注册限流 / 邮箱未占用；生成 6 位数字验证码（`crypto.getRandomValues`），只存 `sha256(email:code)`；60 秒内不能重复发送、同一邮箱每小时最多 5 次；用当前邮件通道（iCloud SMTP）发出验证码邮件，发信失败返回 `503 email_send_failed`。本地开发返回 `devCode` 方便测试
+2. `POST /v1/auth/register/verify`：`{email, code}`，校验验证码（10 分钟有效、最多输错 5 次，超限 `429 code_attempts`，过期 `code_expired`，错误 `code_invalid`）；通过后创建账号并直接标记 `email_verified = 1`，签发登录会话返回 `{user, token, expiresAt}`
+
+- 旧的 `POST /v1/auth/register` 已移除；`/v1/auth/verify-email/*` 保留给历史未验证账号
+- `register` 按 IP 限流仍作用于 start 步骤，verify 另有按 IP 30 次/小时保护
+- 前端 `account.html` 注册表单分两步：填写信息 → 输入 6 位验证码（可重新发送或修改邮箱），人机验证组件两步共用

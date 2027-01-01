@@ -29,7 +29,7 @@
 
     <!-- 引入 CSS -->
     <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="style.css?v=45">
+    <link rel="stylesheet" href="style.css?v=46">
 </head>
 <body>
 
@@ -303,28 +303,45 @@
 
                 <!-- 注册 -->
                 <form id="register-form" class="auth-form" novalidate hidden>
-                    <div class="form-field">
-                        <label for="register-name" data-i18n="acct.name">Name</label>
-                        <input id="register-name" name="name" type="text" autocomplete="name" required maxlength="60" placeholder="What should I call you?" data-i18n-placeholder="acct.name.ph">
+                    <div id="register-step-1">
+                        <div class="form-field">
+                            <label for="register-name" data-i18n="acct.name">Name</label>
+                            <input id="register-name" name="name" type="text" autocomplete="name" required maxlength="60" placeholder="What should I call you?" data-i18n-placeholder="acct.name.ph">
+                        </div>
+                        <div class="form-field">
+                            <label for="register-email" data-i18n="acct.email">Email</label>
+                            <input id="register-email" name="email" type="email" autocomplete="email" required maxlength="160" placeholder="you@example.com" data-i18n-placeholder="form.email.ph">
+                        </div>
+                        <div class="form-field">
+                            <label for="register-password"><span data-i18n="acct.password">Password</span> <span class="form-optional" data-i18n="acct.password.hint">at least 8 characters</span></label>
+                            <div class="password-wrap">
+                                <input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Choose a password" data-i18n-placeholder="acct.choose.password">
+                                <button type="button" class="password-toggle" data-password-toggle aria-label="Show password" data-i18n-aria-label="acct.pw.show" aria-pressed="false">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                            </div>
+                        </div>
+                        <button type="submit" class="form-submit" data-i18n="acct.register.sendcode">Send verification code</button>
+                        <p class="form-status" id="register-status" role="status" aria-live="polite"></p>
                     </div>
-                    <div class="form-field">
-                        <label for="register-email" data-i18n="acct.email">Email</label>
-                        <input id="register-email" name="email" type="email" autocomplete="email" required maxlength="160" placeholder="you@example.com" data-i18n-placeholder="form.email.ph">
-                    </div>
-                    <div class="form-field">
-                        <label for="register-password"><span data-i18n="acct.password">Password</span> <span class="form-optional" data-i18n="acct.password.hint">at least 8 characters</span></label>
-                        <div class="password-wrap">
-                            <input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Choose a password" data-i18n-placeholder="acct.choose.password">
-                            <button type="button" class="password-toggle" data-password-toggle aria-label="Show password" data-i18n-aria-label="acct.pw.show" aria-pressed="false">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
-                        </button>
+
+                    <div id="register-step-2" hidden>
+                        <p class="register-code-note" id="register-code-note" role="status" aria-live="polite"></p>
+                        <div class="form-field">
+                            <label for="register-code" data-i18n="acct.register.code">Verification code</label>
+                            <input id="register-code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code" data-i18n-placeholder="acct.register.code.ph">
+                        </div>
+                        <button type="button" class="form-submit" id="register-verify-btn" data-i18n="acct.register.verify">Verify &amp; create account</button>
+                        <p class="form-status" id="register-verify-status" role="status" aria-live="polite"></p>
+                        <div class="register-code-actions">
+                            <button type="button" class="link-btn" id="register-resend" data-i18n="acct.register.resend">Resend code</button>
+                            <button type="button" class="link-btn" id="register-back" data-i18n="acct.register.back">Change email</button>
                         </div>
                     </div>
+
                     <div class="captcha-box">
                         <div id="register-turnstile" class="register-turnstile" data-sitekey="0x4AAAAAAHLLpxyctB01E7XB"></div>
                     </div>
-                    <button type="submit" class="form-submit" data-i18n="acct.tab.register">Create account</button>
-                    <p class="form-status" id="register-status" role="status" aria-live="polite"></p>
                 </form>
 
                 <p class="account-notice" id="account-notice" hidden></p>
@@ -389,9 +406,9 @@
 
     <!-- 引入 JS -->
     <script src="script.js?v=2"></script>
-    <script src="site-content.js?v=5"></script>
-    <script src="i18n.js?v=19"></script>
+    <script src="site-content.js?v=6"></script>
+    <script src="i18n.js?v=20"></script>
     <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" async defer></script>
-    <script src="account.js?v=13"></script>
+    <script src="account.js?v=14"></script>
 </body>
 </html>
