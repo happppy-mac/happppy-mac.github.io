@@ -280,13 +280,13 @@ async function route(
 
 	// Accounts
 	if (method === "POST" && path === "/v1/auth/register/start") {
-		return await registerStart(request);
+		return await registerStart(request, ctx);
 	}
 	if (method === "POST" && path === "/v1/auth/register/verify") {
 		return await registerVerify(request);
 	}
 	if (method === "POST" && path === "/v1/auth/forgot") {
-		return await forgotPassword(request);
+		return await forgotPassword(request, ctx);
 	}
 	if (method === "POST" && path === "/v1/auth/reset-password") {
 		return await resetPassword(request);
@@ -671,7 +671,7 @@ const SIGNUP_CODE_EMAIL_TEXT = (code: string, name: string): string =>
 	].join("\n");
 
 /** Step 1 of sign-up: validate the form, send a 6-digit code to the email address. */
-async function registerStart(request: Request): Promise<Response> {
+async function registerStart(request: Request, ctx: ExecutionContext): Promise<Response> {
 	const body = await readJson<unknown>(request);
 	const fields = isRecord(body) ? body : {};
 
@@ -731,18 +731,24 @@ async function registerStart(request: Request): Promise<Response> {
 		expiresAt: new Date(now + SIGNUP_CODE_TTL_MS).toISOString(),
 	});
 
-	const sent = await sendEmail({
+	const mail = {
 		to: email,
 		subject: `Your MQA MacLite verification code: ${code}`,
 		text: SIGNUP_CODE_EMAIL_TEXT(code, name),
-	});
-	if (!sent) {
-		// Do not leave a pending code behind: otherwise the resend cooldown would block an immediate retry.
-		await deletePendingRegistration(email).catch(() => undefined);
-		throw new ApiError(
-			503,
-			"email_send_failed",
-			"Could not send the verification email. Please try again later.",
+	};
+	if (env.LOCAL_DEV === "true") {
+		await sendEmail(mail);
+	} else {
+		// Respond immediately; the SMTP round trip happens in the background.
+		ctx.waitUntil(
+			sendEmail(mail)
+				.then(async (ok) => {
+					if (!ok) {
+						console.error(JSON.stringify({ message: "signup code email failed", email }));
+						await deletePendingRegistration(email).catch(() => undefined);
+					}
+				})
+				.catch(() => undefined),
 		);
 	}
 
@@ -1227,7 +1233,7 @@ async function sendVerificationLink(
 	return link;
 }
 
-async function forgotPassword(request: Request): Promise<Response> {
+async function forgotPassword(request: Request, ctx: ExecutionContext): Promise<Response> {
 	const body = await readJson<unknown>(request);
 	const fields = isRecord(body) ? body : {};
 	const email = asString(fields.email, 160).toLowerCase();
@@ -1256,12 +1262,18 @@ async function forgotPassword(request: Request): Promise<Response> {
 		if (emailQuota.allowed) {
 			const token = await issueEmailToken(user.id, "reset", 30 * 60 * 1000);
 			const link = `${siteUrlFor(request)}/account.html?reset=${token}`;
-			await sendEmail({
+			const mail = {
 				to: email,
 				subject: "Reset your MQA MacLite password",
 				text: `Hi ${user.name},\n\nUse this link to choose a new password (valid for 30 minutes):\n${link}\n\nIf you did not ask for this, you can ignore this email.`,
-			});
-			if (env.LOCAL_DEV === "true") response.devLink = link;
+			};
+			if (env.LOCAL_DEV === "true") {
+				await sendEmail(mail);
+				response.devLink = link;
+			} else {
+				// Respond immediately; deliver the email in the background.
+				ctx.waitUntil(sendEmail(mail).catch(() => undefined));
+			}
 		}
 	}
 	return json(response);
