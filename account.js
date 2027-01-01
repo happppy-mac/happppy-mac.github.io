@@ -264,16 +264,6 @@
         const auth = MQA.getAuth ? MQA.getAuth() : null;
         if (infoEmail) infoEmail.textContent = user.email || '—';
         if (infoJoined) infoJoined.textContent = formatDate(user.createdAt);
-        if (infoId) infoId.textContent = user.id != null ? '#' + user.id : '—';
-        if (infoSession) infoSession.textContent = auth && auth.expiresAt ? formatDate(auth.expiresAt) : '—';
-        if (infoVerified) {
-            infoVerified.textContent = user.emailVerified ? t('acct.verified') : t('acct.unverified');
-            infoVerified.className = user.emailVerified ? 'is-verified' : 'is-unverified';
-        }
-        if (verifyRow) verifyRow.hidden = !!user.emailVerified;
-        if (profileNotice && !user.emailVerified) {
-            profileNotice.hidden = true;
-        }
         if (sessionNote) {
             sessionNote.textContent = auth && auth.expiresAt
                 ? t('acct.pw.sessions.note', { date: formatDate(auth.expiresAt) })
@@ -383,7 +373,7 @@
     });
 
     // ---------- 设置分页切换（记住当前分页，刷新或切换语言后仍停留在这一页） ----------
-    const SETTINGS_PANE_NAMES = ['profile', 'preferences', 'password', 'danger'];
+    const SETTINGS_PANE_NAMES = ['profile', 'password', 'danger'];
 
     function selectSettingsPane(target, updateHash) {
         if (SETTINGS_PANE_NAMES.indexOf(target) === -1) target = 'profile';
@@ -472,23 +462,6 @@
             });
         });
     }
-
-    // ---------- 偏好设置开关 ----------
-    function renderPrefs() {
-        if (!MQA.getPrefs) return;
-        const prefs = MQA.getPrefs();
-        prefSwitches.forEach(function (input) {
-            const key = input.getAttribute('data-pref');
-            if (Object.prototype.hasOwnProperty.call(prefs, key)) input.checked = !!prefs[key];
-        });
-    }
-
-    prefSwitches.forEach(function (input) {
-        input.addEventListener('change', function () {
-            if (MQA.setPref) MQA.setPref(input.getAttribute('data-pref'), input.checked);
-        });
-    });
-    renderPrefs();
 
     // ---------- 设置：显示名称 ----------
     function refreshNameButton() {
@@ -670,24 +643,6 @@
                 setStatus(resetStatus, MQA.errorMessage(error), 'error');
             }).then(function () {
                 setBusy(resetForm, false, t('acct.reset.submit'));
-            });
-        });
-    }
-
-    if (verifyEmailBtn) {
-        verifyEmailBtn.addEventListener('click', function () {
-            if (!MQA.sendVerifyEmail) return;
-            verifyEmailBtn.disabled = true;
-            setStatus(verifyStatus, '', '');
-            MQA.sendVerifyEmail().then(function (data) {
-                let html = MQA.escapeHtml(t('acct.verify.sent'));
-                if (data && data.devLink) html += ' <a href="' + MQA.escapeHtml(data.devLink) + '">Local dev link</a>';
-                verifyStatus.innerHTML = html;
-                verifyStatus.className = 'form-status is-success';
-            }).catch(function (error) {
-                setStatus(verifyStatus, MQA.errorMessage(error), 'error');
-            }).then(function () {
-                verifyEmailBtn.disabled = false;
             });
         });
     }
