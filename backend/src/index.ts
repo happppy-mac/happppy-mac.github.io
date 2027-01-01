@@ -868,7 +868,7 @@ async function registerStart(request: Request, ctx: ExecutionContext): Promise<R
 		);
 	}
 	const emailHash = await sha256Hex(`mqa-signup-email:${email}`);
-	const codeQuota = await consumeRateLimit("signup-code", emailHash, 5, 60 * 60 * 1000);
+	const codeQuota = await consumeRateLimit("signup-code", emailHash, 10, 60 * 60 * 1000);
 	if (!codeQuota.allowed) {
 		throw new ApiError(429, "rate_limited", "Too many codes requested. Please try again later.");
 	}
@@ -1396,7 +1396,7 @@ async function forgotPassword(request: Request, ctx: ExecutionContext): Promise<
 	}
 
 	const ipHash = await sha256Hex(`mqa-forgot:${clientIp(request)}`);
-	const quota = await consumeRateLimit("forgot-ip", ipHash, 5, 60 * 60 * 1000);
+	const quota = await consumeRateLimit("forgot-ip", ipHash, 20, 60 * 60 * 1000);
 	if (!quota.allowed) {
 		throw new ApiError(429, "rate_limited", "Too many requests. Please try again later.");
 	}
@@ -1412,7 +1412,7 @@ async function forgotPassword(request: Request, ctx: ExecutionContext): Promise<
 	const user = await findUserByEmail(email);
 	if (user) {
 		const emailHash = await sha256Hex(`mqa-forgot-email:${email}`);
-		const emailQuota = await consumeRateLimit("forgot-email", emailHash, 3, 60 * 60 * 1000);
+		const emailQuota = await consumeRateLimit("forgot-email", emailHash, 10, 60 * 60 * 1000);
 		if (emailQuota.allowed) {
 			const token = await issueEmailToken(user.id, "reset", 30 * 60 * 1000);
 			const link = `${siteUrlFor(request)}/account.html?reset=${token}`;
