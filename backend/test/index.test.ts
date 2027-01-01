@@ -29,11 +29,7 @@ function postJson(path: string, body: unknown, headers: Record<string, string> =
 }
 
 async function postRegister(body: unknown, headers: Record<string, string> = {}) {
-	const start = await postJson("/v1/auth/register/start", body, headers);
-	if (start.status !== 200) return start;
-	const data = (await start.json()) as { devCode?: string };
-	const email = String((body as { email?: string }).email ?? "").toLowerCase();
-	return await postJson("/v1/auth/register/verify", { email, code: data.devCode ?? "" }, headers);
+	return await postJson("/v1/auth/register", body, headers);
 }
 
 function adminHeaders(extra: Record<string, string> = {}) {
@@ -777,13 +773,32 @@ it("resets a forgotten password and verifies an email address", async () => {
 	// Resetting the password also marks the email as verified
 	expect(loginBody.user).toMatchObject({ emailVerified: true });
 
-	// New accounts are email-verified immediately: sign-up itself requires the emailed code.
+	// Email verification flow for a fresh account
 	const registered2 = await postRegister(
 		{ name: "Vera", email: "vera@example.com", password: "verapassword1" },
 		{ "cf-connecting-ip": "203.0.113.104" },
 	);
 	const token2 = ((await registered2.json()) as AuthResponse).token;
 	const auth2 = { authorization: `Bearer ${token2}` };
+
+	const meBefore = await SELF.fetch(`${BASE}/v1/auth/me`, { headers: auth2 });
+	expect(((await meBefore.json()) as { user: { emailVerified: boolean } }).user.emailVerified).toBe(
+		false,
+	);
+
+	const sent = await postJson(
+		"/v1/auth/verify-email/send",
+		{},
+		{ ...auth2, "cf-connecting-ip": "203.0.113.104" },
+	);
+	expect(sent.status).toBe(200);
+	const verifyLink = ((await sent.json()) as { devLink?: string }).devLink;
+	expect(verifyLink).toContain("?verify=");
+	const verifyToken = new URL(verifyLink as string).searchParams.get("verify") as string;
+
+	const verified = await postJson("/v1/auth/verify-email", { token: verifyToken }, ip);
+	expect(verified.status).toBe(200);
+
 	const meAfter = await SELF.fetch(`${BASE}/v1/auth/me`, { headers: auth2 });
 	expect(((await meAfter.json()) as { user: { emailVerified: boolean } }).user.emailVerified).toBe(
 		true,

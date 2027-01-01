@@ -279,6 +279,9 @@ async function route(
 	}
 
 	// Accounts
+	if (method === "POST" && path === "/v1/auth/register") {
+		return await registerUser(request);
+	}
 	if (method === "POST" && path === "/v1/auth/register/start") {
 		return await registerStart(request, ctx);
 	}
@@ -642,6 +645,60 @@ async function verifyTurnstile(request: Request, token: string): Promise<void> {
 	if (!ok) {
 		throw new ApiError(400, "captcha_invalid", "Human verification failed. Please try again.");
 	}
+}
+
+/** Simple one-step sign-up (no email code required): Turnstile + rate limit only. */
+async function registerUser(request: Request): Promise<Response> {
+	const body = await readJson<unknown>(request);
+	const fields = isRecord(body) ? body : {};
+
+	const name = asString(fields.name, 60);
+	const email = asString(fields.email, 160).toLowerCase();
+	const password = typeof fields.password === "string" ? fields.password : "";
+
+	if (!name) {
+		throw new ApiError(400, "name_required", "Please enter your name");
+	}
+	if (!EMAIL_PATTERN.test(email)) {
+		throw new ApiError(400, "email_invalid", "Please enter a valid email address");
+	}
+	if (password.length < 8) {
+		throw new ApiError(400, "password_too_short", "Password must be at least 8 characters");
+	}
+	if (password.length > 128) {
+		throw new ApiError(400, "password_too_long", "Password is too long");
+	}
+
+	await verifyTurnstile(request, asString(fields.turnstileToken, 2048));
+
+	const ipHash = await sha256Hex(`mqa-register:${clientIp(request)}`);
+	const quota = await consumeRateLimit("register", ipHash, registerRateLimit(), 60 * 60 * 1000);
+	if (!quota.allowed) {
+		throw new ApiError(429, "rate_limited", "Too many sign-up attempts. Please try again later.");
+	}
+
+	if (await findUserByEmail(email)) {
+		throw new ApiError(409, "email_taken", "An account with this email already exists");
+	}
+
+	const passwordHash = await hashPassword(password);
+	let user;
+	try {
+		user = await createUser({
+			name,
+			email,
+			passwordHash,
+			createdAt: new Date().toISOString(),
+		});
+	} catch {
+		throw new ApiError(409, "email_taken", "An account with this email already exists");
+	}
+
+	const session = await issueUserSession(user.id);
+	return json(
+		{ user: toPublicUser(user), token: session.token, expiresAt: session.expiresAt },
+		{ status: 201 },
+	);
 }
 
 const SIGNUP_CODE_TTL_MS = 10 * 60 * 1000;

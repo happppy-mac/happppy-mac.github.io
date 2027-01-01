@@ -370,3 +370,10 @@ backend/
 - 旧的 `POST /v1/auth/register` 已移除；`/v1/auth/verify-email/*` 保留给历史未验证账号
 - `register` 按 IP 限流仍作用于 start 步骤，verify 另有按 IP 30 次/小时保护
 - 前端 `account.html` 注册表单分两步：填写信息 → 输入 6 位验证码（可重新发送或修改邮箱），人机验证组件两步共用
+
+## 注册恢复为一步完成（不强制邮箱验证码）
+
+- 前端注册表单恢复为：名字 / 邮箱 / 密码 + Turnstile → 直接创建账号并登录（调用 `POST /v1/auth/register`），不再要求输入邮箱验证码，避免依赖邮件送达
+- `POST /v1/auth/register` 已重新加入（`registerUser`，验证字段 + Turnstile + IP 限流 + 邮箱占用检查）
+- 之前的 `register/start`、`register/verify`（邮箱验证码两步注册）保留可用，以后想重新启用随时可切回
+- 忘记密码仍通过邮件（iCloud SMTP）发送重置链接
