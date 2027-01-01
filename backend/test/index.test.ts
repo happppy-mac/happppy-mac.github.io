@@ -2193,6 +2193,16 @@ it("requires an emailed 6-digit code to finish sign-up", async () => {
 	expect(await errorCode(locked)).toBe("code_attempts");
 });
 
+it("rejects disposable email domains at sign-up", async () => {
+	const res = await postJson(
+		"/v1/auth/register",
+		{ name: "Temp", email: "someone@mailinator.com", password: "password123" },
+		{ "cf-connecting-ip": "203.0.113.190" },
+	);
+	expect(res.status).toBe(400);
+	expect(await errorCode(res)).toBe("email_disposable");
+});
+
 async function errorCode(response: Response): Promise<string> {
 	return ((await response.json()) as { error: { code: string } }).error.code;
 }

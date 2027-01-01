@@ -647,6 +647,101 @@ async function verifyTurnstile(request: Request, token: string): Promise<void> {
 	}
 }
 
+const DISPOSABLE_EMAIL_DOMAINS = new Set([
+	"mailinator.com",
+	"guerrillamail.com",
+	"guerrillamailblock.com",
+	"sharklasers.com",
+	"10minutemail.com",
+	"tempmail.com",
+	"temp-mail.org",
+	"yopmail.com",
+	"trashmail.com",
+	"throwawaymail.com",
+	"getnada.com",
+	"dispostable.com",
+	"maildrop.cc",
+	"mintemail.com",
+	"fakeinbox.com",
+	"mailnesia.com",
+	"tempmailo.com",
+	"burnermail.io",
+]);
+
+/**
+ * Lightweight email-domain checks so that fake addresses are less likely:
+ * - reject well-known disposable/temporary mail providers
+ * - in production, check via DNS-over-HTTPS that the domain has a usable MX record
+ *   (fails open if the DNS lookup itself fails, so sign-up never breaks)
+ */
+async function validateEmailDomain(email: string): Promise<void> {
+	const domain = email.split("@")[1]?.toLowerCase() ?? "";
+	if (!domain) return;
+	if (DISPOSABLE_EMAIL_DOMAINS.has(domain)) {
+		throw new ApiError(
+			400,
+			"email_disposable",
+			"Please use a permanent email address, not a temporary mail service.",
+		);
+	}
+	if (env.LOCAL_DEV === "true") return;
+	try {
+		const res = await fetch(
+			`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=MX`,
+			{
+				headers: { accept: "application/dns-json" },
+				signal: AbortSignal.timeout(3000),
+			},
+		);
+		if (!res.ok) return;
+		const data = (await res.json()) as {
+			Status?: number;
+			Answer?: Array<{ type?: number; data?: string }>;
+		};
+		if (data.Status !== 0) {
+			throw new ApiError(
+				400,
+				"email_domain_invalid",
+				"This email domain does not exist. Please check the address.",
+			);
+		}
+		const mx = (data.Answer ?? []).filter((a) => a.type === 15 && typeof a.data === "string");
+		const usable = mx.some((a) => {
+			const host = String(a.data).trim().split(/\s+/).pop() ?? "";
+			return host !== "" && host !== ".";
+		});
+		if (mx.length === 0) {
+			// Some domains accept mail on their A record; treat only explicit null MX ("0 .") as invalid.
+			const aRes = await fetch(
+				`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=A`,
+				{ headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(3000) },
+			);
+			if (aRes.ok) {
+				const aData = (await aRes.json()) as { Answer?: Array<{ type?: number }> };
+				const hasA = (aData.Answer ?? []).some((a) => a.type === 1);
+				if (!hasA) {
+					throw new ApiError(
+						400,
+						"email_domain_invalid",
+						"This email domain cannot receive mail. Please check the address.",
+					);
+				}
+			}
+			return;
+		}
+		if (!usable) {
+			throw new ApiError(
+				400,
+				"email_domain_invalid",
+				"This email domain cannot receive mail. Please check the address.",
+			);
+		}
+	} catch (error) {
+		if (error instanceof ApiError) throw error;
+		// DNS lookup failed (network issue): allow the sign-up rather than block it.
+	}
+}
+
 /** Simple one-step sign-up (no email code required): Turnstile + rate limit only. */
 async function registerUser(request: Request): Promise<Response> {
 	const body = await readJson<unknown>(request);
@@ -662,6 +757,7 @@ async function registerUser(request: Request): Promise<Response> {
 	if (!EMAIL_PATTERN.test(email)) {
 		throw new ApiError(400, "email_invalid", "Please enter a valid email address");
 	}
+	await validateEmailDomain(email);
 	if (password.length < 8) {
 		throw new ApiError(400, "password_too_short", "Password must be at least 8 characters");
 	}
@@ -742,6 +838,7 @@ async function registerStart(request: Request, ctx: ExecutionContext): Promise<R
 	if (!EMAIL_PATTERN.test(email)) {
 		throw new ApiError(400, "email_invalid", "Please enter a valid email address");
 	}
+	await validateEmailDomain(email);
 	if (password.length < 8) {
 		throw new ApiError(400, "password_too_short", "Password must be at least 8 characters");
 	}
