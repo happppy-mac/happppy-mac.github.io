@@ -155,6 +155,18 @@
             if (registerCode) registerCode.focus();
         }).catch(function (error) {
             resetTurnstile();
+            if (error && error.code === 'code_cooldown') {
+                // A code was already sent in the last minute: go to the code step instead of looking stuck.
+                signupDraft = payload;
+                signupEmail = payload.email;
+                if (registerCodeNote) registerCodeNote.textContent = t('acct.register.already.sent', { email: payload.email });
+                if (registerCode) registerCode.value = '';
+                if (registerVerifyStatus) setStatus(registerVerifyStatus, '', '');
+                setStatus(registerStatus, '', '');
+                showRegisterStep(2);
+                if (registerCode) registerCode.focus();
+                return;
+            }
             setStatus(registerStatus, describeError(error), 'error');
         }).then(function () {
             setSendBusy(false);

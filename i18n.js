@@ -832,6 +832,7 @@
         'acct.register.resend': 'Resend code',
         'acct.register.back': 'Change email',
         'acct.register.sent': 'We sent a 6-digit code to {email}. Enter it below to finish creating your account.',
+        'acct.register.already.sent': 'A code was already sent to {email} recently. Enter it below — you can resend a new one in about a minute.',
         'acct.register.code.invalid': 'Enter the 6-digit code from your email.'
     });
 
@@ -843,6 +844,7 @@
         'acct.register.resend': '重新发送验证码',
         'acct.register.back': '修改邮箱',
         'acct.register.sent': '我们已把 6 位验证码发送到 {email}，在下方输入即可完成注册。',
+        'acct.register.already.sent': '验证码刚刚已发送到 {email}，请在下方输入；大约 1 分钟后可以重新发送。',
         'acct.register.code.invalid': '请输入邮箱里的 6 位数字验证码。'
     });
 

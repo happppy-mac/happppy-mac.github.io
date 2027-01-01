@@ -737,6 +737,8 @@ async function registerStart(request: Request): Promise<Response> {
 		text: SIGNUP_CODE_EMAIL_TEXT(code, name),
 	});
 	if (!sent) {
+		// Do not leave a pending code behind: otherwise the resend cooldown would block an immediate retry.
+		await deletePendingRegistration(email).catch(() => undefined);
 		throw new ApiError(
 			503,
 			"email_send_failed",
