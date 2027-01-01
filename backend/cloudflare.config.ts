@@ -46,6 +46,11 @@ export default defineConfig(({ mode }) => {
 				SMTP_PORT: bindings.text("465"),
 				SMTP_USER: bindings.text("maxtt.q@icloud.com"),
 				SMTP_PASS: bindings.secret(),
+				// EmailJS (user-facing emails: sign-up codes and password resets)
+				EMAILJS_SERVICE_ID: bindings.text("service_2kk7i6u"),
+				EMAILJS_TEMPLATE_ID: bindings.text(""),
+				EMAILJS_PUBLIC_KEY: bindings.text(""),
+				EMAILJS_PRIVATE_KEY: bindings.secret(),
 				MAIL_FROM: bindings.text("MQA MacLite <maxtt.q@icloud.com>"),
 				// GitHub OAuth app (Settings -> Developer settings -> OAuth Apps)
 				GITHUB_CLIENT_ID: bindings.text("Ov23likIWTZX2v8j2B1n"),

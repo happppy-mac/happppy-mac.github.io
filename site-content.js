@@ -280,14 +280,6 @@
         return auth ? auth.user : null;
     }
 
-    // 一步注册（不需要邮箱验证码）
-    function register(payload) {
-        return apiRequest('/v1/auth/register', { method: 'POST', body: payload }).then(function (data) {
-            saveAuth({ token: data.token, user: data.user, expiresAt: data.expiresAt });
-            return data.user;
-        });
-    }
-
     // 注册第一步：校验表单并发送 6 位邮箱验证码
     function registerStart(payload) {
         return apiRequest('/v1/auth/register/start', { method: 'POST', body: payload });
@@ -511,7 +503,6 @@
         trackDownload: trackDownload,
         getAuth: getAuth,
         currentUser: currentUser,
-        register: register,
         registerStart: registerStart,
         registerVerify: registerVerify,
         login: login,

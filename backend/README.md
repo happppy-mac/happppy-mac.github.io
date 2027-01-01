@@ -377,3 +377,10 @@ backend/
 - `POST /v1/auth/register` 已重新加入（`registerUser`，验证字段 + Turnstile + IP 限流 + 邮箱占用检查）
 - 之前的 `register/start`、`register/verify`（邮箱验证码两步注册）保留可用，以后想重新启用随时可切回
 - 忘记密码仍通过邮件（iCloud SMTP）发送重置链接
+
+## EmailJS 通道（用户邮件：注册验证码 / 忘记密码）
+
+- `mail.ts` 新增 `sendUserEmail()`：优先用 EmailJS（`POST https://api.emailjs.com/api/v1.0/email/send`，`service_id` + `template_id` + `user_id`(Public Key) + 可选 `accessToken`(Private Key)，`template_params: {to_email, subject, message}`）；未配置 EmailJS 时回退到原来的 iCloud SMTP
+- 站长通知（留言/订阅/提交审核/群发）仍走原来的 `sendEmail`（iCloud SMTP）
+- 配置：`EMAILJS_SERVICE_ID`（已填 service_2kk7i6u）、`EMAILJS_TEMPLATE_ID`、`EMAILJS_PUBLIC_KEY`（文本）、`EMAILJS_PRIVATE_KEY`（密钥）；模板的 To Email 需为 `{{to_email}}`、Subject `{{subject}}`、Body `{{message}}`
+- 前端恢复两步注册（填资料 → 邮箱 6 位验证码 → 验证并创建账号）

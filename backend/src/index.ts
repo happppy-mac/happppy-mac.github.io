@@ -109,7 +109,7 @@ import {
 	isPlaceholderSecret,
 	notifyOwner,
 	sendBroadcast,
-	sendEmail,
+	sendUserEmail,
 } from "./mail.ts";
 import { aiAutoApprove, moderateImages, reviewSubmission } from "./ai.ts";
 import type { ImageInput } from "./ai.ts";
@@ -891,11 +891,11 @@ async function registerStart(request: Request, ctx: ExecutionContext): Promise<R
 		text: SIGNUP_CODE_EMAIL_TEXT(code, name),
 	};
 	if (env.LOCAL_DEV === "true") {
-		await sendEmail(mail);
+		await sendUserEmail(mail);
 	} else {
-		// Respond immediately; the SMTP round trip happens in the background.
+		// Respond immediately; the email round trip happens in the background.
 		ctx.waitUntil(
-			sendEmail(mail)
+			sendUserEmail(mail)
 				.then(async (ok) => {
 					if (!ok) {
 						console.error(JSON.stringify({ message: "signup code email failed", email }));
@@ -1379,7 +1379,7 @@ async function sendVerificationLink(
 ): Promise<string> {
 	const token = await issueEmailToken(userId, "verify", 24 * 60 * 60 * 1000);
 	const link = `${baseUrl}/account.html?verify=${token}`;
-	await sendEmail({
+	await sendUserEmail({
 		to: email,
 		subject: "Verify your MQA MacLite email",
 		text: `Hi ${name},\n\nPlease confirm your email address by opening this link (valid for 24 hours):\n${link}\n\nIf you did not create an account, you can ignore this email.`,
@@ -1422,11 +1422,11 @@ async function forgotPassword(request: Request, ctx: ExecutionContext): Promise<
 				text: `Hi ${user.name},\n\nUse this link to choose a new password (valid for 30 minutes):\n${link}\n\nIf you did not ask for this, you can ignore this email.`,
 			};
 			if (env.LOCAL_DEV === "true") {
-				await sendEmail(mail);
+				await sendUserEmail(mail);
 				response.devLink = link;
 			} else {
 				// Respond immediately; deliver the email in the background.
-				ctx.waitUntil(sendEmail(mail).catch(() => undefined));
+				ctx.waitUntil(sendUserEmail(mail).catch(() => undefined));
 			}
 		}
 	}

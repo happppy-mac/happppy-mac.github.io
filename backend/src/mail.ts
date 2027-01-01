@@ -320,6 +320,71 @@ function devLog(input: MailInput): boolean {
  * Send a plain-text email through Brevo or Resend (see mailProvider()).
  * Without any provider configured nothing is sent: in local dev it is logged instead.
  */
+// ---------- EmailJS (user-facing emails: sign-up codes, password resets) ----------
+
+export function emailjsConfigured(): boolean {
+	return !!(
+		(env.EMAILJS_SERVICE_ID ?? "").trim() &&
+		(env.EMAILJS_TEMPLATE_ID ?? "").trim() &&
+		(env.EMAILJS_PUBLIC_KEY ?? "").trim()
+	);
+}
+
+async function sendViaEmailJS(input: MailInput): Promise<boolean> {
+	const serviceId = (env.EMAILJS_SERVICE_ID ?? "").trim();
+	const templateId = (env.EMAILJS_TEMPLATE_ID ?? "").trim();
+	const publicKey = (env.EMAILJS_PUBLIC_KEY ?? "").trim();
+	const privateKey = (env.EMAILJS_PRIVATE_KEY ?? "").trim();
+	const payload: Record<string, unknown> = {
+		service_id: serviceId,
+		template_id: templateId,
+		user_id: publicKey,
+		template_params: {
+			to_email: input.to,
+			subject: input.subject,
+			message: input.text,
+		},
+	};
+	if (!isPlaceholderSecret(privateKey)) payload.accessToken = privateKey;
+	try {
+		const response = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify(payload),
+		});
+		if (!response.ok) {
+			const detail = await response.text().catch(() => "");
+			console.error(
+				JSON.stringify({
+					message: "emailjs send failed",
+					status: response.status,
+					detail: detail.slice(0, 300),
+				}),
+			);
+			return false;
+		}
+		return true;
+	} catch (error) {
+		console.error(
+			JSON.stringify({
+				message: "emailjs request error",
+				error: error instanceof Error ? error.message : String(error),
+			}),
+		);
+		return false;
+	}
+}
+
+/**
+ * Send a user-facing email (sign-up code / password reset / verification).
+ * Uses EmailJS when configured, otherwise falls back to the regular provider.
+ */
+export async function sendUserEmail(input: MailInput): Promise<boolean> {
+	if (env.LOCAL_DEV === "true") return devLog(input);
+	if (emailjsConfigured()) return await sendViaEmailJS(input);
+	return await sendEmail(input);
+}
+
 export async function sendEmail(input: MailInput): Promise<boolean> {
 	// Local dev and the test suite must NEVER send real email, even if a real
 	// provider secret happens to be present in the local environment.
